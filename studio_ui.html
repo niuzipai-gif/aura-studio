@@ -665,11 +665,12 @@
   .combo-chip .x { width: 16px; height: 16px; border-radius: 50%; border: none; background: transparent; color: var(--ink-3); cursor: pointer; display: grid; place-items: center; }
   .combo-chip .x:hover { background: var(--fill); color: var(--ink); }
   .ref-strip {
-    display: none; align-items: center; justify-content: space-between; gap: 10px;
-    margin-bottom: 8px; padding: 7px 10px; border-radius: 14px;
+    display: none; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 8px; padding: 6px 10px; border-radius: 14px;
     background: var(--white); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
   }
-  .ref-left { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .ref-left { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; overflow-x: auto; }
+  .ref-left .seg-b { padding: 0 8px; white-space: nowrap; font-size: 11.5px; }
   .ref-thumb { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; border: 1px solid var(--line); }
   .ref-next-btn {
     height: 26px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--accent-line);
@@ -1484,13 +1485,13 @@
           <div class="ref-left">
             <img id="refThumb" class="ref-thumb" src="" />
             <span id="refLabel" style="font-size:12px;color:var(--ink);font-weight:600;white-space:nowrap;">修改当前图</span>
-            <div class="seg" style="width:236px;">
+            <div class="seg" style="grid-template-columns:repeat(4,auto);width:auto;">
               <button class="seg-b on" data-rm="img2img" onclick="setRefMode('img2img')" title="以当前图为底稿进行指令修改">改图重绘</button>
               <button class="seg-b" data-rm="pose" onclick="setRefMode('pose')" title="ControlNet OpenPose 锁姿势">锁姿势</button>
               <button class="seg-b" data-rm="depth" onclick="setRefMode('depth')" title="ControlNet Depth 锁构图">锁构图</button>
               <button class="seg-b" data-rm="face" onclick="setRefMode('face')" title="IP-Adapter Plus Face 锁人脸">锁人脸</button>
             </div>
-            <div id="refDenoiseSeg" class="seg" style="width:168px;">
+            <div id="refDenoiseSeg" class="seg" style="grid-template-columns:repeat(3,auto);width:auto;">
               <button class="seg-b" data-d="0.42" onclick="setDenoise(0.42)" title="轻度修改，最大程度保留原图构图">轻改</button>
               <button class="seg-b on" data-d="0.58" onclick="setDenoise(0.58)" title="平衡原图结构与新指令改动">推荐</button>
               <button class="seg-b" data-d="0.78" onclick="setDenoise(0.78)" title="较大幅度重绘画面与构图">大改</button>
@@ -2626,7 +2627,7 @@ function updatePromptPlaceholder() {
   if (refNextTarget === "characters" && !activeChar) {
     promptEl.placeholder = "输入想换进去的角色和背景，或点上方「去选要换的角色 →」";
   } else if (effRef) {
-    promptEl.placeholder = "输入对当前图的修改指令（如：换黑色皮衣、背景改雨夜），按 Enter 修改，点左侧「生成新图」画新图";
+    promptEl.placeholder = "输入对当前图的修改指令（如：换黑色皮衣、背景改雨夜），Enter 立即改图";
   } else if (activeChar || activeStyle) {
     promptEl.placeholder = "可继续补充中文场景/动作/表情（也可留空直接按 Enter 生成）";
   } else if (document.getElementById("ovModel")?.value === "auto_spicy") {
