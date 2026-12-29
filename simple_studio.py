@@ -2810,6 +2810,20 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
+        if parsed.path == "/favicon.ico":
+            fav_path = os.path.join(ASSETS_DIR, "favicon.ico")
+            if not os.path.isfile(fav_path):
+                fav_path = os.path.join(ASSETS_DIR, "aura_chibi_avatar.png")
+            if os.path.isfile(fav_path):
+                with open(fav_path, "rb") as f:
+                    data = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/x-icon" if fav_path.endswith(".ico") else "image/png")
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
         if parsed.path.startswith("/assets/"):
             rel = urllib.parse.unquote(parsed.path[8:])
             full = _safe_join(ASSETS_DIR, rel)
