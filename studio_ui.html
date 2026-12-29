@@ -3,73 +3,190 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>画廊工作室</title>
+<title>Aura 画廊 · Atelier Studio</title>
 <style>
   :root {
-    --bg: #f5f5f7;
-    --glass: rgba(255, 255, 255, 0.78);
+    /* 默认主题：Kuro Atelier 绯蓝画室 */
+    --bg: #f4f8ff;
+    --bg-grad:
+      radial-gradient(circle at 16% 10%, rgba(196, 224, 255, 0.72) 0, transparent 36%),
+      radial-gradient(circle at 86% 6%, rgba(255, 220, 234, 0.68) 0, transparent 32%),
+      radial-gradient(circle at 52% 96%, rgba(220, 234, 255, 0.58) 0, transparent 40%),
+      linear-gradient(135deg, #f8fbff 0%, #eef5ff 46%, #fff9fb 100%);
+    --glass: rgba(255, 255, 255, 0.76);
     --glass-strong: rgba(255, 255, 255, 0.92);
     --white: #ffffff;
-    --fill: rgba(0, 0, 0, 0.045);
-    --fill-hover: rgba(0, 0, 0, 0.075);
-    --line: rgba(0, 0, 0, 0.07);
-    --line-strong: rgba(0, 0, 0, 0.12);
+    --surface: #f4f8ff;
+    --fill: rgba(94, 157, 255, 0.09);
+    --fill-hover: rgba(94, 157, 255, 0.16);
+    --line: rgba(185, 206, 238, 0.7);
+    --line-strong: rgba(154, 180, 222, 0.82);
+    --ink: #17213f;
+    --ink-2: #5b6a92;
+    --ink-3: #8391b5;
+    --blue: #5e9dff;
+    --blue-hover: #478cff;
+    --rose: #d56786;
+    --crimson: #9c2335;
+    --grad-brand: linear-gradient(135deg, #5f9fff 0%, #c44e6d 100%);
+    --ok: #28cd41;
+    --warn: #ff9500;
+    --err: #e5465f;
+    --shadow-sm: 0 3px 12px rgba(68, 91, 139, 0.06), 0 1px 2px rgba(68, 91, 139, 0.04);
+    --shadow-md: 0 14px 40px rgba(68, 91, 139, 0.10), 0 3px 10px rgba(68, 91, 139, 0.05);
+    --shadow-lg: 0 26px 70px rgba(68, 91, 139, 0.16), 0 6px 18px rgba(68, 91, 139, 0.07);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  body[data-theme="apple"] {
+    --bg: #f5f5f7;
+    --bg-grad: linear-gradient(180deg, #f5f5f7 0%, #f0f1f5 100%);
+    --glass: rgba(255, 255, 255, 0.78);
+    --glass-strong: rgba(255, 255, 255, 0.94);
+    --white: #ffffff;
+    --surface: #f5f5f7;
+    --fill: rgba(0, 0, 0, 0.048);
+    --fill-hover: rgba(0, 0, 0, 0.082);
+    --line: rgba(0, 0, 0, 0.075);
+    --line-strong: rgba(0, 0, 0, 0.13);
     --ink: #1d1d1f;
     --ink-2: #6e6e73;
     --ink-3: #86868b;
     --blue: #0071e3;
     --blue-hover: #0077ed;
-    --ok: #28cd41;
-    --warn: #ff9500;
-    --err: #ff3b30;
-    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.045), 0 1px 2px rgba(0, 0, 0, 0.03);
-    --shadow-md: 0 12px 36px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04);
-    --shadow-lg: 0 22px 60px rgba(0, 0, 0, 0.13), 0 4px 16px rgba(0, 0, 0, 0.05);
+    --rose: #0071e3;
+    --crimson: #0058b0;
+    --grad-brand: linear-gradient(135deg, #0071e3 0%, #34aadc 100%);
   }
+  body[data-theme="midnight"] {
+    --bg: #0e1324;
+    --bg-grad:
+      radial-gradient(circle at 18% 12%, rgba(94, 157, 255, 0.16) 0, transparent 36%),
+      radial-gradient(circle at 84% 10%, rgba(213, 103, 134, 0.16) 0, transparent 34%),
+      linear-gradient(145deg, #0b1020 0%, #121933 50%, #161429 100%);
+    --glass: rgba(20, 27, 50, 0.76);
+    --glass-strong: rgba(24, 32, 58, 0.94);
+    --white: #19223e;
+    --surface: #131a31;
+    --fill: rgba(130, 165, 255, 0.12);
+    --fill-hover: rgba(130, 165, 255, 0.22);
+    --line: rgba(130, 160, 224, 0.18);
+    --line-strong: rgba(145, 175, 240, 0.28);
+    --ink: #eef3ff;
+    --ink-2: #a9b8de;
+    --ink-3: #7c8cb8;
+    --blue: #70a8ff;
+    --blue-hover: #88b7ff;
+    --rose: #eb7c9c;
+    --crimson: #ff7a98;
+    --grad-brand: linear-gradient(135deg, #5f9fff 0%, #d56786 100%);
+    --shadow-sm: 0 3px 12px rgba(0, 0, 0, 0.28);
+    --shadow-md: 0 14px 40px rgba(0, 0, 0, 0.42);
+    --shadow-lg: 0 28px 72px rgba(0, 0, 0, 0.56);
+  }
+  body[data-theme="midnight"] .sidebar,
+  body[data-theme="midnight"] .gal-search-wrap,
+  body[data-theme="midnight"] .gal-filters { background: rgba(16, 22, 42, 0.72); }
+  body[data-theme="midnight"] .popover,
+  body[data-theme="midnight"] .help-pop,
+  body[data-theme="midnight"] .toast,
+  body[data-theme="midnight"] .busy-cancel { background: rgba(22, 30, 56, 0.96); color: var(--ink); }
+  body[data-theme="midnight"] .busy-veil { background: rgba(12, 17, 34, 0.82); }
+  body[data-theme="midnight"] .field-input,
+  body[data-theme="midnight"] .gal-search,
+  body[data-theme="midnight"] .gal-chip,
+  body[data-theme="midnight"] .gal-mini,
+  body[data-theme="midnight"] .meta-code,
+  body[data-theme="midnight"] #localLlmBox,
+  body[data-theme="midnight"] .lora-chip { background: #121931 !important; color: var(--ink); border-color: var(--line); }
+  body[data-theme="midnight"] .gal-mini:hover { background: rgba(130, 165, 255, 0.24) !important; color: #fff; }
+  body[data-theme="midnight"] .gal-chip.on { background: var(--grad-brand) !important; color: #fff; }
+  body[data-theme="midnight"] .action-bar { border-color: rgba(145, 175, 240, 0.22); }
+  body[data-theme="midnight"] .img-frame { background-image: none; background-color: #151c33; border-color: rgba(145, 175, 240, 0.16); }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; overflow: hidden; }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Microsoft YaHei UI", sans-serif;
-    background: var(--bg);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+    background: var(--bg-grad);
     color: var(--ink);
     display: flex;
     flex-direction: column;
     -webkit-font-smoothing: antialiased;
     font-size: 13.5px;
+    position: relative;
+    transition: background 0.35s ease, color 0.25s ease;
+  }
+  /* 极光呼吸光晕背景（借鉴 Kuro Atelier 氛围光层） */
+  body::before, body::after {
+    content: "";
+    position: fixed;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+    filter: blur(72px);
+    opacity: 0.42;
+    animation: auroraDrift 16s ease-in-out infinite alternate;
+  }
+  body::before {
+    width: 440px; height: 440px; left: -120px; top: -110px;
+    background: radial-gradient(circle, rgba(94, 157, 255, 0.32), transparent 68%);
+  }
+  body::after {
+    width: 420px; height: 420px; right: 140px; bottom: -140px;
+    background: radial-gradient(circle, rgba(213, 103, 134, 0.28), transparent 68%);
+    animation-delay: -7s;
+  }
+  body[data-theme="apple"]::before, body[data-theme="apple"]::after { opacity: 0; }
+  @keyframes auroraDrift {
+    0% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(34px, 24px) scale(1.12); }
   }
   svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 
-  /* 顶部 macOS 毛玻璃导航栏 */
+  /* 顶部 Kuro × macOS 毛玻璃导航栏 */
   .bar {
-    height: 52px;
-    padding: 0 22px;
+    height: 54px;
+    padding: 0 20px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     background: var(--glass);
-    backdrop-filter: saturate(180%) blur(20px);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(22px);
+    -webkit-backdrop-filter: saturate(180%) blur(22px);
     border-bottom: 1px solid var(--line);
     flex-shrink: 0;
     z-index: 20;
+    position: relative;
   }
-  .bar-left { display: flex; align-items: center; gap: 14px; }
+  .bar-left { display: flex; align-items: center; gap: 12px; }
   .brand {
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: -0.015em;
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
     color: var(--ink);
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 10px;
+    cursor: pointer;
+    user-select: none;
   }
-  .brand-dot {
-    width: 24px; height: 24px; border-radius: 7px;
-    background: #1d1d1f; color: #fff;
-    display: grid; place-items: center;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+  .brand-avatar {
+    width: 34px; height: 34px; border-radius: 11px;
+    overflow: hidden;
+    border: 1.5px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 6px 18px rgba(196, 78, 109, 0.24), 0 0 0 1px rgba(94, 157, 255, 0.25);
+    background: linear-gradient(135deg, #fff, #eaf3ff);
+    transition: transform 0.35s var(--ease-spring), box-shadow 0.25s ease;
+    flex-shrink: 0;
   }
-  .brand-dot svg { width: 13px; height: 13px; stroke-width: 2; }
+  .brand:hover .brand-avatar { transform: scale(1.09) rotate(-4deg); box-shadow: 0 10px 24px rgba(196, 78, 109, 0.34); }
+  .brand-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .brand-sub {
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em;
+    padding: 2px 7px; border-radius: 99px;
+    background: var(--grad-brand); color: #fff;
+    box-shadow: 0 3px 10px rgba(111, 116, 210, 0.24);
+  }
   .status-pill {
     display: inline-flex; align-items: center; gap: 7px;
     padding: 4px 11px; border-radius: 99px;
@@ -88,47 +205,48 @@
 
   /* 顶部引擎体检与显存释放悬浮卡片 */
   .health-pop {
-    display: none; position: fixed; top: 58px; left: 22px; z-index: 130;
-    width: 388px; max-height: calc(100vh - 84px); overflow-y: auto;
-    padding: 16px; border-radius: 18px;
-    background: rgba(255, 255, 255, 0.97);
+    display: none; position: fixed; top: 60px; left: 20px; z-index: 130;
+    width: 392px; max-height: calc(100vh - 156px); overflow-y: auto;
+    padding: 16px; border-radius: 20px;
+    background: var(--glass-strong);
     backdrop-filter: saturate(180%) blur(24px);
     -webkit-backdrop-filter: saturate(180%) blur(24px);
     border: 1px solid var(--line); box-shadow: var(--shadow-lg);
   }
-  .health-pop.open { display: block; animation: pop 0.16s ease; }
+  .health-pop.open { display: block; animation: springPop 0.28s var(--ease-spring); }
   .health-pop::-webkit-scrollbar { width: 4px; }
-  .health-pop::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.14); border-radius: 99px; }
+  .health-pop::-webkit-scrollbar-thumb { background: rgba(94, 157, 255, 0.25); border-radius: 99px; }
   .health-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-  .health-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .health-title { font-size: 14px; font-weight: 700; color: var(--ink); }
   .vram-card {
-    background: #f5f5f7; border: 1px solid var(--line); border-radius: 13px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
     padding: 11px 12px; margin-bottom: 10px;
   }
   .vram-top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; margin-bottom: 7px; }
   .vram-gpu { font-weight: 600; color: var(--ink); }
   .vram-num { color: var(--ink-2); font-variant-numeric: tabular-nums; }
-  .vram-track { height: 7px; border-radius: 99px; background: rgba(0, 0, 0, 0.08); overflow: hidden; }
-  .vram-fill { height: 100%; width: 0%; border-radius: 99px; background: var(--blue); transition: width 0.35s ease, background 0.25s ease; }
+  .vram-track { height: 7px; border-radius: 99px; background: var(--fill); overflow: hidden; }
+  .vram-fill { height: 100%; width: 0%; border-radius: 99px; background: var(--grad-brand); transition: width 0.45s var(--ease-smooth), background 0.25s ease; }
   .vram-fill.warn { background: #ff9f0a; }
   .vram-fill.hot { background: var(--err); }
   .vram-sub { margin-top: 6px; font-size: 11px; color: var(--ink-3); display: flex; justify-content: space-between; }
   .health-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
   .h-btn {
-    height: 32px; border-radius: 10px; border: 1px solid var(--line);
-    background: var(--white); color: var(--ink); font-size: 12px; font-weight: 500;
+    height: 33px; border-radius: 11px; border: 1px solid var(--line);
+    background: var(--white); color: var(--ink); font-size: 12px; font-weight: 600;
     cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-    transition: background 0.14s, color 0.14s, border-color 0.14s;
+    transition: transform 0.16s var(--ease-spring), background 0.16s, color 0.16s, border-color 0.16s;
   }
-  .h-btn:hover { background: var(--fill); }
-  .h-btn.primary { background: rgba(0, 113, 227, 0.1); color: var(--blue); border-color: rgba(0, 113, 227, 0.22); }
-  .h-btn.primary:hover { background: rgba(0, 113, 227, 0.18); }
-  .h-btn.danger:hover { background: rgba(255, 59, 48, 0.1); color: var(--err); border-color: rgba(255, 59, 48, 0.25); }
+  .h-btn:hover { background: var(--fill); transform: translateY(-1px); }
+  .h-btn:active { transform: scale(0.96); }
+  .h-btn.primary { background: var(--grad-brand); color: #fff; border: 0; box-shadow: 0 8px 20px rgba(111, 116, 210, 0.24); }
+  .h-btn.primary:hover { filter: brightness(1.06); }
+  .h-btn.danger:hover { background: rgba(229, 70, 95, 0.12); color: var(--err); border-color: rgba(229, 70, 95, 0.35); }
   .health-sec { font-size: 11.5px; font-weight: 600; color: var(--ink-3); margin: 10px 0 6px; display: flex; justify-content: space-between; }
   .health-list { display: flex; flex-direction: column; gap: 5px; }
   .health-row {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 6px 9px; border-radius: 9px; background: #f8f8fa;
+    padding: 6px 9px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line);
     font-size: 12px; color: var(--ink);
   }
   .health-row-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
@@ -231,9 +349,243 @@
     max-height: calc(100vh - 330px);
     object-fit: contain;
     cursor: zoom-in;
-    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: stageIn 0.34s var(--ease-smooth);
+    transition: transform 0.28s var(--ease-smooth);
+  }
+  @keyframes stageIn {
+    from { opacity: 0; transform: scale(0.975) translateY(6px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  @keyframes springPop {
+    0% { opacity: 0; transform: translateY(8px) scale(0.95); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
   }
   .sidebar.collapsed ~ .stage-col .stage-img { max-width: calc(100vw - 96px); }
+
+  /* Kuro Atelier 空画布 Hero 欢迎卡片 */
+  .hero-welcome {
+    width: min(820px, 92%);
+    display: grid; grid-template-columns: 1.15fr 0.85fr;
+    border-radius: 28px; overflow: hidden;
+    background: var(--glass-strong);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-lg);
+    position: relative;
+    animation: stageIn 0.45s var(--ease-smooth);
+  }
+  .hero-welcome::before {
+    content: ""; position: absolute; inset: -15%;
+    background:
+      radial-gradient(circle at 78% 24%, rgba(213, 103, 134, 0.14), transparent 24%),
+      radial-gradient(circle at 72% 62%, rgba(94, 157, 255, 0.18), transparent 32%);
+    pointer-events: none;
+  }
+  .hero-copy { position: relative; z-index: 2; padding: 34px 32px 30px; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+  .hero-eyebrow { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: var(--rose); text-transform: uppercase; }
+  .hero-title {
+    font-size: 30px; font-weight: 800; line-height: 1.18; letter-spacing: -0.025em;
+    background: var(--grad-brand); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero-lead { font-size: 13px; line-height: 1.7; color: var(--ink-2); }
+  .hero-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
+  .hero-chip {
+    padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line);
+    background: var(--white); color: var(--ink); font-size: 12px; font-weight: 500;
+    cursor: pointer; transition: transform 0.2s var(--ease-spring), border-color 0.16s, box-shadow 0.16s;
+  }
+  .hero-chip:hover { transform: translateY(-2px); border-color: var(--rose); box-shadow: var(--shadow-sm); }
+  .hero-mascot-col {
+    position: relative; z-index: 2; min-height: 310px;
+    display: flex; align-items: flex-end; justify-content: flex-start;
+    padding: 18px 18px 0 12px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(220, 236, 255, 0.25));
+  }
+  .hero-mascot-col img {
+    max-height: 295px; width: auto; object-fit: contain;
+    filter: drop-shadow(0 22px 32px rgba(32, 42, 74, 0.22));
+    animation: mascotFloat 4.2s ease-in-out infinite;
+    cursor: pointer;
+  }
+  .hero-mascot-bubble {
+    position: absolute; top: 18px; right: 16px; width: 174px;
+    background: var(--glass-strong); backdrop-filter: blur(16px);
+    border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px;
+    box-shadow: var(--shadow-md); font-size: 12px; line-height: 1.55; color: var(--ink-2);
+  }
+  .hero-mascot-bubble b { display: block; color: var(--rose); font-size: 11.5px; margin-bottom: 3px; }
+
+  /* 画布左下角常驻可折叠互动看板娘（Aura 酱） */
+  .mascot-dock {
+    position: absolute; left: 16px; bottom: 16px; z-index: 12;
+    display: flex; align-items: flex-end; gap: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.35s var(--ease-spring);
+  }
+  .mascot-dock.hidden-hero { opacity: 0; pointer-events: none; transform: translateY(16px) scale(0.92); }
+  .mascot-figure {
+    position: relative; pointer-events: auto; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center;
+    transition: transform 0.28s var(--ease-spring);
+  }
+  .mascot-img {
+    height: 184px; width: auto; object-fit: contain; display: block;
+    user-select: none; -webkit-user-drag: none;
+    filter: drop-shadow(0 14px 24px rgba(52, 72, 118, 0.24));
+    transform-origin: center bottom;
+    animation: mascotFloat 4.2s ease-in-out infinite;
+    transition: filter 0.3s ease, transform 0.25s var(--ease-spring);
+  }
+  .mascot-figure:hover .mascot-img {
+    filter: drop-shadow(0 18px 28px rgba(196, 78, 109, 0.32));
+  }
+  .mascot-dock[data-mood="thinking"] .mascot-img { animation: mascotThink 1.8s ease-in-out infinite; filter: drop-shadow(0 12px 26px rgba(94, 157, 255, 0.45)); }
+  .mascot-dock[data-mood="painting"] .mascot-img { animation: mascotPaint 0.9s ease-in-out infinite; filter: drop-shadow(0 14px 28px rgba(213, 103, 134, 0.48)); }
+  .mascot-dock[data-mood="done"] .mascot-img { animation: mascotCelebrate 0.72s var(--ease-spring) 2; }
+  .mascot-dock[data-mood="sleep"] .mascot-img { animation: mascotSleep 5.6s ease-in-out infinite; opacity: 0.9; }
+  .mascot-dock[data-mood="error"] .mascot-img { animation: mascotShake 0.45s ease 2; }
+  .mascot-dock.bouncing .mascot-img { animation: mascotCelebrate 0.62s var(--ease-spring) 1 !important; }
+  @keyframes mascotFloat {
+    0%, 100% { transform: translateY(0px) rotate(0deg); }
+    50% { transform: translateY(-7px) rotate(0.8deg); }
+  }
+  @keyframes mascotThink {
+    0%, 100% { transform: translateY(0px) rotate(-2.5deg); }
+    50% { transform: translateY(-5px) rotate(2.5deg); }
+  }
+  @keyframes mascotPaint {
+    0%, 100% { transform: translateY(0px) scale(1, 1) rotate(-1.5deg); }
+    45% { transform: translateY(-9px) scale(1.03, 0.98) rotate(2.2deg); }
+  }
+  @keyframes mascotCelebrate {
+    0%, 100% { transform: translateY(0) scale(1); }
+    40% { transform: translateY(-16px) scale(1.06, 0.96); }
+    70% { transform: translateY(-4px) scale(0.98, 1.03); }
+  }
+  @keyframes mascotSleep {
+    0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+    50% { transform: translateY(-3px) rotate(1deg); }
+  }
+  @keyframes mascotShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px) rotate(-2deg); }
+    75% { transform: translateX(6px) rotate(2deg); }
+  }
+  .mascot-collapse-btn {
+    position: absolute; top: 6px; left: 2px;
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 1px solid var(--line); background: var(--glass-strong);
+    color: var(--ink-3); font-size: 13px; line-height: 1;
+    cursor: pointer; display: grid; place-items: center;
+    opacity: 0; transition: opacity 0.18s, transform 0.2s var(--ease-spring), color 0.15s;
+    box-shadow: var(--shadow-sm);
+  }
+  .mascot-figure:hover .mascot-collapse-btn { opacity: 1; }
+  .mascot-collapse-btn:hover { color: var(--rose); transform: scale(1.1); }
+  /* 看板娘对话气泡（人物在左、气泡在右上，严格遵循 Kuro 防遮挡规范） */
+  .mascot-bubble {
+    pointer-events: auto;
+    position: absolute; left: 112px; bottom: 118px;
+    width: 224px; padding: 10px 12px; border-radius: 16px 16px 16px 4px;
+    background: var(--glass-strong);
+    backdrop-filter: saturate(180%) blur(18px);
+    -webkit-backdrop-filter: saturate(180%) blur(18px);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-md);
+    font-size: 12px; line-height: 1.55; color: var(--ink);
+    opacity: 0; transform: translateY(8px) scale(0.94); pointer-events: none;
+    transition: opacity 0.24s ease, transform 0.28s var(--ease-spring);
+  }
+  .mascot-bubble.show, .mascot-dock:hover .mascot-bubble {
+    opacity: 1; transform: translateY(0) scale(1); pointer-events: auto;
+  }
+  .mascot-bubble-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .mascot-bubble-name { font-size: 11px; font-weight: 800; color: var(--rose); letter-spacing: 0.03em; }
+  .mascot-bubble-tag { font-size: 10px; padding: 1px 6px; border-radius: 99px; background: var(--fill); color: var(--blue); font-weight: 600; }
+  .mascot-bubble-actions { display: flex; gap: 5px; margin-top: 7px; }
+  .mascot-mini-act {
+    flex: 1; height: 24px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--white); color: var(--ink-2); font-size: 11px; font-weight: 600;
+    cursor: pointer; transition: all 0.16s ease;
+  }
+  .mascot-mini-act:hover { background: var(--grad-brand); color: #fff; border-color: transparent; }
+  /* 折叠后的 Q 版悬浮圆球 */
+  .mascot-orb {
+    display: none; pointer-events: auto;
+    width: 48px; height: 48px; border-radius: 50%; padding: 2px;
+    background: var(--grad-brand);
+    box-shadow: 0 10px 26px rgba(196, 78, 109, 0.34);
+    cursor: pointer; transition: transform 0.28s var(--ease-spring);
+  }
+  .mascot-orb:hover { transform: scale(1.1) translateY(-2px); }
+  .mascot-orb img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2px solid #fff; display: block; }
+  .mascot-dock.collapsed .mascot-figure,
+  .mascot-dock.collapsed .mascot-bubble { display: none !important; }
+  .mascot-dock.collapsed .mascot-orb { display: block; animation: springPop 0.3s var(--ease-spring); }
+  /* 完成星光粒子 */
+  .sparkle-layer { position: fixed; inset: 0; pointer-events: none; z-index: 200; overflow: hidden; }
+  .sparkle-dot {
+    position: absolute; width: 8px; height: 8px; border-radius: 50%;
+    animation: sparkleFly 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  @keyframes sparkleFly {
+    0% { opacity: 1; transform: translate(0, 0) scale(1); }
+    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2) rotate(180deg); }
+  }
+
+  /* 实时潜空间预览图 */
+  .live-preview-img {
+    display: none;
+    max-width: 280px; max-height: 280px; border-radius: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 16px 40px rgba(94, 157, 255, 0.26);
+    object-fit: contain;
+    animation: stageIn 0.25s ease;
+  }
+  .live-preview-img.show { display: block; }
+
+  /* 队列连发条 & 历史提示词卡片 */
+  .queue-strip {
+    display: none; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 8px; padding: 7px 12px; border-radius: 14px;
+    background: var(--glass-strong); border: 1px solid rgba(94, 157, 255, 0.35);
+    box-shadow: var(--shadow-sm); font-size: 12px; color: var(--ink);
+    animation: springPop 0.24s var(--ease-spring);
+  }
+  .queue-strip.show { display: flex; }
+  .queue-items { display: flex; align-items: center; gap: 6px; overflow: hidden; flex: 1; min-width: 0; }
+  .queue-chip {
+    padding: 2px 9px; border-radius: 99px; background: var(--fill); color: var(--ink-2);
+    font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px;
+  }
+  .hist-pop {
+    display: none; position: absolute; bottom: calc(100% + 12px); left: 0;
+    width: min(460px, 92vw); max-height: 360px; overflow-y: auto;
+    background: var(--glass-strong); backdrop-filter: saturate(180%) blur(24px);
+    border: 1px solid var(--line); border-radius: 18px; padding: 12px;
+    box-shadow: var(--shadow-lg); z-index: 32;
+  }
+  .hist-pop.open { display: block; animation: springPop 0.24s var(--ease-spring); }
+  .hist-row {
+    display: flex; align-items: center; gap: 10px; padding: 7px 8px;
+    border-radius: 11px; cursor: pointer; transition: background 0.14s, transform 0.16s;
+  }
+  .hist-row:hover { background: var(--fill); transform: translateX(2px); }
+  .hist-thumb { width: 38px; height: 38px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: var(--surface); }
+  .hist-txt { flex: 1; min-width: 0; }
+  .hist-main { font-size: 12px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hist-sub { font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .act.fav-on { color: #f59e0b; background: rgba(245, 158, 11, 0.14); }
+  .act.fav-on svg { fill: #f59e0b; stroke: #f59e0b; }
+  .thumb-fav {
+    position: absolute; top: 5px; left: 5px;
+    width: 19px; height: 19px; border-radius: 50%;
+    background: rgba(245, 158, 11, 0.92); color: #fff;
+    display: grid; place-items: center; font-size: 11px; line-height: 1;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22); pointer-events: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
 
   .empty {
     text-align: center; max-width: 380px; color: var(--ink-2);
@@ -433,15 +785,24 @@
   #prompt::placeholder { color: var(--ink-3); }
   .btn-primary {
     height: 38px; padding: 0 20px; border-radius: 99px; border: none;
-    background: var(--blue); color: #ffffff;
-    font-size: 13.5px; font-weight: 600;
+    background: var(--grad-brand); color: #ffffff;
+    font-size: 13.5px; font-weight: 700; letter-spacing: 0.01em;
     cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-    transition: background 0.15s, transform 0.12s, opacity 0.15s;
+    box-shadow: 0 10px 26px rgba(111, 116, 210, 0.28);
+    position: relative; overflow: hidden;
+    transition: transform 0.22s var(--ease-spring), box-shadow 0.2s ease, filter 0.16s;
     flex-shrink: 0;
   }
-  .btn-primary:hover { background: var(--blue-hover); }
-  .btn-primary:active { transform: scale(0.97); }
-  .btn-primary:disabled { opacity: 0.45; cursor: wait; }
+  .btn-primary::after {
+    content: ""; position: absolute; top: 0; left: -120%; width: 65%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.34), transparent);
+    transform: skewX(-24deg);
+    transition: left 0.55s ease;
+  }
+  .btn-primary:hover { transform: translateY(-1.5px); filter: brightness(1.05); box-shadow: 0 14px 32px rgba(196, 78, 109, 0.34); }
+  .btn-primary:hover::after { left: 150%; }
+  .btn-primary:active { transform: scale(0.95); }
+  .btn-primary.queue-mode { background: linear-gradient(135deg, #5e9dff, #6d78ff); }
 
   .dock-foot {
     display: flex; align-items: center; justify-content: space-between;
@@ -698,14 +1059,19 @@
     transition: all 0.14s; white-space: nowrap;
   }
   .gal-chip:hover { color: var(--ink); border-color: rgba(0, 0, 0, 0.2); }
-  .gal-chip.on { background: var(--blue); border-color: var(--blue); color: #fff; }
   .thumb {
     position: relative;
-    width: 100%; height: 100%; border-radius: 12px; overflow: hidden;
-    border: 2px solid transparent; background: #e8e8ed;
-    cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-    transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s;
+    width: 100%; height: 100%; border-radius: 13px; overflow: hidden;
+    border: 2px solid transparent; background: var(--surface);
+    cursor: pointer; box-shadow: var(--shadow-sm);
+    animation: thumbPop 0.3s var(--ease-smooth) backwards;
+    transition: transform 0.22s var(--ease-spring), border-color 0.16s, box-shadow 0.2s;
   }
+  @keyframes thumbPop {
+    from { opacity: 0; transform: translateY(8px) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .gal-chip.on { background: var(--grad-brand); border-color: transparent; color: #fff; box-shadow: 0 4px 12px rgba(111, 116, 210, 0.24); }
   .thumb-tag {
     position: absolute; left: 5px; bottom: 5px;
     padding: 2px 6px; border-radius: 6px;
@@ -889,14 +1255,15 @@
   .toast.ok { color: #166534; border-color: rgba(40, 205, 65, 0.3); }
 </style>
 </head>
-<body>
+<body data-theme="kuro">
   <header class="bar">
     <div class="bar-left">
-      <div class="brand">
-        <span class="brand-dot">
-          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-4.5-4.5L6 21"/></svg>
+      <div class="brand" onclick="showWelcomeHero()" title="点击查看 Aura 看板娘欢迎页">
+        <span class="brand-avatar">
+          <img src="/assets/aura_chibi_avatar.png" alt="Aura" onerror="this.style.display='none'" />
         </span>
-        画廊工作室
+        Aura 画廊
+        <span class="brand-sub">Atelier</span>
       </div>
       <button id="healthBtn" class="status-pill" onclick="toggleHealth(event)" title="查看显卡显存、一键释放显存与模型就绪体检">
         <span id="engineDot" class="led"></span>
@@ -905,6 +1272,13 @@
       </button>
     </div>
     <div class="bar-right">
+      <button id="themeBtn" class="btn-soft" onclick="cycleTheme()" title="切换界面主题（绯蓝画室 / 苹果极简 / 暗夜画室）">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        <span id="themeText">绯蓝画室</span>
+      </button>
+      <button id="soundBtn" class="btn-soft" onclick="toggleSound()" title="出图完成轻柔风铃音效开关">
+        <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+      </button>
       <button id="helpBtn" class="btn-soft" onclick="toggleHelp(event)" title="10 秒上手指南">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2.2-2.3 3.7"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
         怎么用
@@ -945,6 +1319,10 @@
         </div>
 
         <div id="actionBar" class="action-bar">
+          <button id="actFavBtn" class="act" onclick="toggleFavoriteCurrent()" title="收藏/取消收藏当前作品">
+            <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            收藏
+          </button>
           <button class="act" onclick="reroll()" title="同词换随机种子">
             <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
             再来一张
@@ -990,8 +1368,30 @@
           </button>
         </div>
 
+        <div id="mascotDock" class="mascot-dock" data-mood="idle">
+          <div class="mascot-figure" onclick="onMascotClick()">
+            <button class="mascot-collapse-btn" onclick="toggleMascotCollapse(event)" title="收起看板娘为 Q 版悬浮球">–</button>
+            <img id="mascotImg" class="mascot-img" src="/assets/aura_mascot.png" alt="Aura 看板娘" draggable="false" />
+          </div>
+          <div id="mascotBubble" class="mascot-bubble">
+            <div class="mascot-bubble-head">
+              <span class="mascot-bubble-name">Aura 酱</span>
+              <span id="mascotTag" class="mascot-bubble-tag">待命</span>
+            </div>
+            <div id="mascotText">今天想画点什么呀？点我一下给你随机灵感，出图时也可以继续打下一条直接排队哦~</div>
+            <div class="mascot-bubble-actions">
+              <button class="mascot-mini-act" onclick="mascotGiveIdea(event)">✨ 给我灵感</button>
+              <button class="mascot-mini-act" onclick="mascotFreeVram(event)">🧹 释显存</button>
+            </div>
+          </div>
+          <div class="mascot-orb" onclick="toggleMascotCollapse(event)" title="唤出 Aura 看板娘">
+            <img src="/assets/aura_chibi_avatar.png" alt="Aura" />
+          </div>
+        </div>
+
         <div id="busyVeil" class="busy-veil">
-          <div class="spinner"></div>
+          <img id="livePreviewImg" class="live-preview-img" src="" alt="实时采样预览" />
+          <div id="busySpinner" class="spinner"></div>
           <div id="busyLabel" class="busy-label">正在生成...</div>
           <div id="busyProgWrap" class="busy-prog-wrap"><div id="busyProgFill" class="busy-prog-fill"></div></div>
           <div id="busyProgText" class="busy-prog-text"></div>
@@ -1094,6 +1494,23 @@
             </div>
           </div>
 
+          <div id="histPop" class="hist-pop">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding:0 4px;">
+              <b style="font-size:13px;color:var(--ink);">最近提示词历史</b>
+              <span style="font-size:11px;color:var(--ink-3);">点击一键回填</span>
+            </div>
+            <div id="histBody"></div>
+          </div>
+
+          <div id="queueStrip" class="queue-strip">
+            <div class="queue-items">
+              <span class="led busy"></span>
+              <b id="queueCountText" style="white-space:nowrap;">排队中 0 条</b>
+              <div id="queueChips" style="display:flex;gap:5px;overflow:hidden;"></div>
+            </div>
+            <button class="gal-mini danger" onclick="clearQueue()">清空队列</button>
+          </div>
+
           <div id="comboBar" class="combo-bar"></div>
 
           <div id="refStrip" class="ref-strip">
@@ -1123,6 +1540,15 @@
                 <button class="preset" onclick="applyPresetAnima()" title="自动切换 Anima Aesthetic 1.1（二次元 无限制）">Anima 二次元</button>
               </div>
               <div class="ctrl-row">
+                <button id="histBtn" class="ctrl-btn" onclick="toggleHistPop(event)" title="最近用过的提示词，点击一键回填">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+                  历史词
+                </button>
+                <label class="ctrl-btn" title="读取任意 ComfyUI / WebUI / Aura PNG 里的提示词与种子一键复刻">
+                  <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  读图参数
+                  <input type="file" accept="image/png,image/webp" style="display:none" onchange="readPngInfo(this.files[0]);this.value=''" />
+                </label>
                 <button id="inspireBtn" class="ctrl-btn" onclick="openInspire()" title="72 套精选画风与 136 位内置角色词库">
                   <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
                   灵感
@@ -1249,6 +1675,7 @@
       </div>
     </aside>
   </div>
+  <div id="sparkleLayer" class="sparkle-layer"></div>
   <div id="toasts" class="toasts"></div>
 
 <script>
@@ -1287,6 +1714,196 @@ let compareMode = false;
 let comparePct = 50;
 let compareDragging = false;
 let healthData = null;
+let curTheme = "kuro";
+let soundEnabled = true;
+let mascotCollapsed = false;
+let mascotHideTimer = null;
+let lastPreviewSeq = 0;
+let isServerBusy = false;
+
+const THEME_LIST = [
+  { id: "kuro", label: "绯蓝画室" },
+  { id: "apple", label: "苹果极简" },
+  { id: "midnight", label: "暗夜画室" },
+];
+
+const AURA_IDEAS = [
+  "樱花雨下的江南水乡少女，青石板微湿反光，柔和电影晨光，写实摄影质感",
+  "赛博东京霓虹雨夜，穿机能风透明雨衣的银发少女撑伞回眸，精致二次元插画",
+  "午后海边落地窗咖啡馆，阳光透过白纱照在微风吹起的黑长直发丝上，胶片人像抓拍",
+  "星空下的浮空水晶图书馆，穿星月长袍的少女手捧发光魔法书，细腻幻想插画",
+  "秋日银杏大道，米色羊绒大衣与围巾，落叶飞舞，浅景深自然抓拍人像",
+  "白色蕾丝画室里，阳光斜射在油画架和花瓶上，温柔法式复古人像摄影",
+];
+
+const AURA_IDLE_LINES = [
+  "点一下「✨ 给我灵感」，我帮你挑一个绝美画面词~",
+  "画图时不用干等，直接继续打下一条按 Enter 就能自动排队连出！",
+  "修脸或超分完记得点「原图对比」，左右拖滑块看五官蜕变超解压~",
+  "Ctrl+V 直接粘贴截图设参考图，按住 Shift 拖图还能秒抠透明 PNG！",
+  "想打游戏腾显存？点左上角显卡胶囊，一键释放 6GB+ 显存秒回血！",
+];
+
+function applyTheme(id) {
+  curTheme = THEME_LIST.some(t => t.id === id) ? id : "kuro";
+  document.body.setAttribute("data-theme", curTheme);
+  const meta = THEME_LIST.find(t => t.id === curTheme) || THEME_LIST[0];
+  const el = document.getElementById("themeText");
+  if (el) el.textContent = meta.label;
+  try { localStorage.setItem("aura_theme_v7", curTheme); } catch (e) {}
+}
+
+function cycleTheme() {
+  const idx = THEME_LIST.findIndex(t => t.id === curTheme);
+  const next = THEME_LIST[(idx + 1) % THEME_LIST.length];
+  applyTheme(next.id);
+  toast(`已切换至「${next.label}」主题`, "ok");
+  setMascotMood("idle", `换上「${next.label}」新皮肤啦，感觉怎么样？✨`, "换装", 3500);
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  const btn = document.getElementById("soundBtn");
+  if (btn) btn.classList.toggle("on", soundEnabled);
+  try { localStorage.setItem("aura_sound_v7", soundEnabled ? "1" : "0"); } catch (e) {}
+  if (soundEnabled) { playChime("done"); toast("已开启完成提示音", "ok"); }
+  else toast("已静音", "");
+}
+
+function playChime(kind = "done") {
+  if (!soundEnabled) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const now = ctx.currentTime;
+    const notes = kind === "done" ? [587.33, 880.0] : [440.0];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + i * 0.09);
+      gain.gain.setValueAtTime(0.001, now + i * 0.09);
+      gain.gain.exponentialRampToValueAtTime(0.055, now + i * 0.09 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.09 + 0.32);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.09);
+      osc.stop(now + i * 0.09 + 0.34);
+    });
+    setTimeout(() => { try { ctx.close(); } catch (e) {} }, 600);
+  } catch (e) {}
+}
+
+function setMascotMood(mood, text, tag = "", autoHideMs = 4500) {
+  const dock = document.getElementById("mascotDock");
+  const bub = document.getElementById("mascotBubble");
+  const txt = document.getElementById("mascotText");
+  const tagEl = document.getElementById("mascotTag");
+  if (!dock) return;
+  dock.setAttribute("data-mood", mood || "idle");
+  if (text && txt) txt.textContent = text;
+  if (tag && tagEl) tagEl.textContent = tag;
+  if (bub && text) {
+    bub.classList.add("show");
+    clearTimeout(mascotHideTimer);
+    if (autoHideMs > 0) {
+      mascotHideTimer = setTimeout(() => bub.classList.remove("show"), autoHideMs);
+    }
+  }
+}
+
+function onMascotClick() {
+  const dock = document.getElementById("mascotDock");
+  if (!dock) return;
+  dock.classList.remove("bouncing");
+  void dock.offsetWidth;
+  dock.classList.add("bouncing");
+  setTimeout(() => dock.classList.remove("bouncing"), 680);
+  const line = AURA_IDEAS.length && Math.random() < 0.35
+    ? "悄悄告诉你：点击下方的「✨ 给我灵感」可以直接生成超绝画面词哦~"
+    : AURA_IDLE_LINES[Math.floor(Math.random() * AURA_IDLE_LINES.length)];
+  setMascotMood("idle", line, "互动", 6500);
+}
+
+function toggleMascotCollapse(e) {
+  if (e) e.stopPropagation();
+  mascotCollapsed = !mascotCollapsed;
+  const dock = document.getElementById("mascotDock");
+  if (dock) dock.classList.toggle("collapsed", mascotCollapsed);
+  try { localStorage.setItem("aura_mascot_collapsed_v7", mascotCollapsed ? "1" : "0"); } catch (err) {}
+}
+
+function mascotGiveIdea(e) {
+  if (e) e.stopPropagation();
+  const idea = AURA_IDEAS[Math.floor(Math.random() * AURA_IDEAS.length)];
+  quick(idea);
+  setMascotMood("done", "灵感已装填进输入框啦，按 Enter 就能直接开画！✨", "灵感", 4000);
+}
+
+function mascotFreeVram(e) {
+  if (e) e.stopPropagation();
+  freeVramNow();
+}
+
+function burstSparkles() {
+  const layer = document.getElementById("sparkleLayer");
+  const dock = document.getElementById("mascotDock");
+  if (!layer) return;
+  const r = dock ? dock.getBoundingClientRect() : { left: 100, top: window.innerHeight - 160, width: 120, height: 120 };
+  const cx = r.left + r.width * 0.5;
+  const cy = r.top + r.height * 0.35;
+  const colors = ["#5e9dff", "#d56786", "#ffd166", "#70e1f5", "#c44e6d"];
+  for (let i = 0; i < 16; i++) {
+    const dot = document.createElement("span");
+    dot.className = "sparkle-dot";
+    const angle = (Math.PI * 2 * i) / 16 + (Math.random() - 0.5) * 0.35;
+    const dist = 48 + Math.random() * 88;
+    dot.style.left = `${cx}px`;
+    dot.style.top = `${cy}px`;
+    dot.style.background = colors[i % colors.length];
+    dot.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
+    dot.style.setProperty("--dy", `${Math.sin(angle) * dist - 26}px`);
+    layer.appendChild(dot);
+    setTimeout(() => dot.remove(), 950);
+  }
+}
+
+function showWelcomeHero() {
+  currentRel = "";
+  currentMeta = null;
+  compareMode = false;
+  document.getElementById("actionBar").classList.remove("show");
+  document.getElementById("metaBar").style.display = "none";
+  document.querySelectorAll(".thumb").forEach(el => el.classList.remove("active"));
+  const dock = document.getElementById("mascotDock");
+  if (dock) dock.classList.add("hidden-hero");
+  const stage = document.getElementById("stageContent");
+  stage.className = "hero-welcome";
+  stage.innerHTML = `<div class="hero-copy">
+      <div class="hero-eyebrow">AURA ATELIER EDITION · v7.0</div>
+      <div class="hero-title">灵感落笔，即刻成画</div>
+      <div class="hero-lead">内置纯离线破甲 LLM 智能翻译、9 大官方 Blueprint 底模、YOLO 局部修脸、实时潜空间预览与队列连发。直接输入中文按 <b>Enter</b> 开始，或点下面任意灵感试一试：</div>
+      <div class="hero-chips">
+        ${AURA_IDEAS.slice(0, 4).map(t => `<button class="hero-chip" onclick="quick('${escHtml(t).replace(/'/g, "\\'")}')">${escHtml(t.slice(0, 14))}…</button>`).join("")}
+      </div>
+    </div>
+    <div class="hero-mascot-col">
+      <img src="/assets/aura_mascot.png" alt="Aura 看板娘" onclick="mascotGiveIdea(event)" title="点我获取随机出图灵感" />
+      <div class="hero-mascot-bubble">
+        <b>Aura 酱 · 画室向导</b>
+        欢迎回来！右侧图库随时可切回作品，需要我帮忙想词就直接点我吧 ✨
+      </div>
+    </div>`;
+}
+
+// 看板娘跟随鼠标轻微 3D 视差倾斜
+document.addEventListener("mousemove", (e) => {
+  const img = document.getElementById("mascotImg");
+  if (!img || mascotCollapsed) return;
+  const rx = ((e.clientX / Math.max(1, window.innerWidth)) - 0.5) * 4;
+  img.style.marginLeft = `${rx.toFixed(1)}px`;
+});
 
 const promptEl = document.getElementById("prompt");
 promptEl.addEventListener("input", () => {
@@ -1307,6 +1924,7 @@ document.addEventListener("keydown", (e) => {
     document.getElementById("helpPop").classList.remove("open");
     document.getElementById("healthPop").classList.remove("open");
     document.getElementById("healthBtn").classList.remove("open");
+    document.getElementById("histPop").classList.remove("open");
     return;
   }
   if (tag === "TEXTAREA" || tag === "INPUT") return;
@@ -1369,7 +1987,108 @@ document.addEventListener("click", (e) => {
     ep.classList.remove("open");
     eb.classList.remove("open");
   }
+  const hip = document.getElementById("histPop");
+  const hib = document.getElementById("histBtn");
+  if (hip && hip.classList.contains("open") && !hip.contains(e.target) && !hib.contains(e.target)) {
+    hip.classList.remove("open");
+  }
 });
+
+async function toggleHistPop(e) {
+  e.stopPropagation();
+  document.getElementById("advPopover").classList.remove("open");
+  document.getElementById("helpPop").classList.remove("open");
+  const pop = document.getElementById("histPop");
+  const willOpen = !pop.classList.contains("open");
+  pop.classList.toggle("open", willOpen);
+  if (!willOpen) return;
+  const box = document.getElementById("histBody");
+  box.innerHTML = `<div style="padding:14px;text-align:center;color:var(--ink-3);font-size:12px;">读取历史提示词中...</div>`;
+  try {
+    const res = await fetch("/api/prompt_history").then(r => r.json());
+    const items = res.items || [];
+    if (!items.length) {
+      box.innerHTML = `<div style="padding:16px;text-align:center;color:var(--ink-3);font-size:12px;">暂无历史记录</div>`;
+      return;
+    }
+    box.innerHTML = items.map(it => {
+      const txt = it.raw_text || it.prompt;
+      const safeTxt = escHtml(txt).replace(/'/g, "\\'").replace(/\n/g, " ");
+      return `<div class="hist-row" onclick="pickHistPrompt('${safeTxt}')">
+        <img class="hist-thumb" src="/img_thumb/${encodeURI(it.rel)}" loading="lazy" onerror="this.style.visibility='hidden'" />
+        <div class="hist-txt">
+          <div class="hist-main">${escHtml(txt)}</div>
+          <div class="hist-sub">${escHtml(it.target_name || it.target || "")}${it.seed ? ` · Seed ${it.seed}` : ""}</div>
+        </div>
+      </div>`;
+    }).join("");
+  } catch (err) {
+    box.innerHTML = `<div style="padding:14px;text-align:center;color:var(--err);font-size:12px;">读取失败</div>`;
+  }
+}
+
+function pickHistPrompt(txt) {
+  document.getElementById("histPop").classList.remove("open");
+  quick(txt);
+  toast("已回填历史提示词", "ok");
+}
+
+async function readPngInfo(file) {
+  if (!file) return;
+  toast("正在解析图片元数据...", "");
+  try {
+    const buf = await file.arrayBuffer();
+    const res = await fetch("/api/png_info", {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: buf,
+    }).then(r => r.json());
+    if (!res.ok) { toast(res.error || "未找到提示词元数据", "err"); return; }
+    if (res.positive) quick(res.positive);
+    if (res.negative) document.getElementById("ovNeg").value = res.negative;
+    if (res.seed) document.getElementById("ovSeed").value = res.seed;
+    if (res.steps) document.getElementById("ovSteps").value = res.steps;
+    if (res.cfg) document.getElementById("ovCfg").value = res.cfg;
+    updateOverrideBadge();
+    setMascotMood("done", `已从 ${res.source || "PNG"} 提取提示词与种子参数，随时可以复刻！`, "读图成功", 4500);
+    toast(`已提取 ${res.source || "PNG"} 参数（Seed ${res.seed || "随机"}）`, "ok");
+  } catch (err) {
+    toast("解析 PNG 元数据失败", "err");
+  }
+}
+
+async function clearQueue() {
+  try {
+    const res = await fetch("/api/queue/clear", { method: "POST", headers: {"Content-Type": "application/json"}, body: "{}" }).then(r => r.json());
+    toast(`已清空 ${res.cleared || 0} 条排队任务`, "ok");
+    poll();
+  } catch (e) {}
+}
+
+function updateFavButton() {
+  const btn = document.getElementById("actFavBtn");
+  if (!btn) return;
+  const it = galleryItems.find(x => x.rel === currentRel);
+  const isFav = Boolean((currentMeta && currentMeta.favorite) || (it && it.favorite));
+  btn.classList.toggle("fav-on", isFav);
+}
+
+async function toggleFavoriteCurrent() {
+  if (!currentRel) return;
+  const res = await fetch("/api/favorite", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ file: currentRel }),
+  }).then(r => r.json());
+  if (!res.ok) { toast(res.error || "操作失败", "err"); return; }
+  if (currentMeta) currentMeta.favorite = res.favorite;
+  const it = galleryItems.find(x => x.rel === currentRel);
+  if (it) it.favorite = res.favorite;
+  updateFavButton();
+  toast(res.favorite ? "★ 已加入星标收藏夹" : "已取消收藏", "ok");
+  if (res.favorite) setMascotMood("done", "神图收进星标收藏夹啦，绝不会弄丢！★", "收藏", 3000);
+  loadGallery();
+}
 
 function toggleHelp(e) {
   e.stopPropagation();
@@ -1480,6 +2199,7 @@ async function freeVramNow() {
     const res = await fetch("/api/free_vram", { method: "POST", headers: {"Content-Type": "application/json"}, body: "{}" }).then(r => r.json());
     if (!res.ok) { toast(res.error || "释放失败", "err"); return; }
     toast(res.msg || "显存已释放", "ok");
+    setMascotMood("sleep", `显存已经腾出 ${Number(res.freed_gb || 0).toFixed(1)} GB 啦，我先打个盹 Zzz~`, "已释放", 5000);
     loadHealth(false);
     poll();
   } catch (e) { toast("释放显存失败", "err"); }
@@ -2085,7 +2805,10 @@ function showImage(rel) {
   if (!rel) return;
   currentRel = rel;
   compareMode = false;
+  const dock = document.getElementById("mascotDock");
+  if (dock) dock.classList.remove("hidden-hero");
   updateCompareButton();
+  updateFavButton();
   renderStageMedia();
   document.getElementById("actionBar").classList.add("show");
   document.querySelectorAll(".thumb").forEach(el => el.classList.toggle("active", el.dataset.rel === rel));
@@ -2094,6 +2817,7 @@ function showImage(rel) {
     currentMeta = res.meta || null;
     renderMeta(currentMeta);
     updateCompareButton();
+    updateFavButton();
     if (lbOpen) renderLbInfo();
   }).catch(() => {});
   if (lbOpen) updateLightboxMedia();
@@ -2181,7 +2905,8 @@ function renderLbThumbs() {
   if (!box) return;
   const q = (document.getElementById("galSearch")?.value || "").trim().toLowerCase();
   const shown = galleryItems.filter(it => {
-    if (galleryFilter !== "all" && it.cat !== galleryFilter) return false;
+    if (galleryFilter === "fav") { if (!it.favorite) return false; }
+    else if (galleryFilter !== "all" && it.cat !== galleryFilter) return false;
     if (!q) return true;
     const blob = it.search_blob || `${it.rel} ${it.cat_label || ""} ${it.target_name || ""}`.toLowerCase();
     return blob.includes(q);
@@ -2347,6 +3072,7 @@ function reuseMetaPrompt() {
 
 const GAL_CAT_ORDER = [
   ["all", "全部"],
+  ["fav", "★ 收藏"],
   ["anime", "二次元"],
   ["real", "真人写实"],
   ["video", "视频"],
@@ -2416,7 +3142,8 @@ function renderGallery() {
   }
   const q = (document.getElementById("galSearch")?.value || "").trim().toLowerCase();
   const shown = galleryItems.filter(it => {
-    if (galleryFilter !== "all" && it.cat !== galleryFilter) return false;
+    if (galleryFilter === "fav") { if (!it.favorite) return false; }
+    else if (galleryFilter !== "all" && it.cat !== galleryFilter) return false;
     if (!q) return true;
     const blob = it.search_blob || `${it.rel} ${it.cat_label || ""} ${it.target_name || ""}`.toLowerCase();
     return blob.includes(q);
@@ -2444,14 +3171,16 @@ function renderGallery() {
   document.getElementById("galTitle").textContent = `图库（${shown.length}/${galleryItems.length}）`;
   const grid = document.getElementById("gallery");
   grid.classList.toggle("selecting", galSelectMode);
-  grid.innerHTML = shown.map(it => {
+  grid.innerHTML = shown.map((it, idx) => {
     const safeRel = escHtml(it.rel).replace(/'/g, "\\'");
     const isSel = galSelected.has(it.rel);
+    const delay = Math.min(idx, 12) * 24;
     const mediaHtml = isVideoFile(it.rel)
       ? `<video src="/img/${encodeURI(it.rel)}#t=0.2" muted preload="metadata"></video>`
       : `<img src="/img_thumb/${encodeURI(it.rel)}" loading="lazy" />`;
-    return `<div class="thumb ${it.rel === currentRel ? "active" : ""} ${isSel ? "selected" : ""}" data-rel="${escHtml(it.rel)}" onclick="onThumbClick('${safeRel}')">
+    return `<div class="thumb ${it.rel === currentRel ? "active" : ""} ${isSel ? "selected" : ""}" style="animation-delay:${delay}ms;" data-rel="${escHtml(it.rel)}" onclick="onThumbClick('${safeRel}')">
       ${mediaHtml}
+      ${it.favorite ? `<span class="thumb-fav">★</span>` : ""}
       <span class="thumb-check">${isSel ? "✓" : ""}</span>
       <span class="thumb-tag">${escHtml(it.cat_label || "")}</span>
     </div>`;
@@ -2465,6 +3194,7 @@ async function loadGallery() {
   if (galleryFilter !== "all" && !(galleryCounts[galleryFilter] > 0)) galleryFilter = "all";
   renderGallery();
   if (!currentRel && galleryFiles.length) showImage(galleryFiles[0]);
+  else if (!currentRel && !galleryFiles.length) showWelcomeHero();
 }
 
 function buildComposedPrompt() {
@@ -2504,6 +3234,14 @@ async function generate() {
     })
   }).then(r => r.json());
   if (!res.ok) { toast(res.error || "提交失败", "err"); return; }
+  if (res.queued) {
+    toast(`已加入后台队列（当前排队 ${res.queue_len} 条）`, "ok");
+    promptEl.value = "";
+    promptEl.style.height = "auto";
+    setMascotMood("painting", `收到！已帮你排进队列第 ${res.queue_len} 位，画完这张马上接着画~`, "队列 +1", 4000);
+  } else {
+    setMascotMood("thinking", "正在用本地破甲大脑精准编译提示词与构图…", "思考中", 0);
+  }
   poll();
 }
 
@@ -2568,7 +3306,8 @@ function onDropFile(e) {
   document.getElementById("viewport").classList.remove("dragover");
   const f = e.dataTransfer?.files?.[0];
   if (!f || !f.type.startsWith("image/")) return;
-  if (e.shiftKey) uploadForCutout(f);
+  if (e.altKey) readPngInfo(f);
+  else if (e.shiftKey) uploadForCutout(f);
   else uploadForRef(f);
 }
 
@@ -2672,23 +3411,54 @@ async function poll() {
     } else {
       dot.className = "led"; txt.textContent = "待机（按需启动）";
     }
-    document.getElementById("goBtn").disabled = s.busy;
+    isServerBusy = Boolean(s.busy);
+    const goBtn = document.getElementById("goBtn");
+    if (goBtn) {
+      goBtn.disabled = false;
+      goBtn.classList.toggle("queue-mode", isServerBusy);
+      goBtn.textContent = isServerBusy ? "+ 入队" : "生成";
+      goBtn.title = isServerBusy ? "当前正在出图，点击或按 Enter 可继续加入队列连发" : "按 Enter 直接生成";
+    }
+    const qStrip = document.getElementById("queueStrip");
+    const qLen = Number(s.queue_len || 0);
+    if (qStrip) {
+      qStrip.classList.toggle("show", qLen > 0);
+      if (qLen > 0) {
+        document.getElementById("queueCountText").textContent = `排队中 ${qLen} 条`;
+        document.getElementById("queueChips").innerHTML = (s.queue_previews || []).map(p => `<span class="queue-chip">${escHtml(p)}</span>`).join("");
+      }
+    }
     const veil = document.getElementById("busyVeil");
     veil.classList.toggle("show", s.busy);
+    const liveImg = document.getElementById("livePreviewImg");
+    const spin = document.getElementById("busySpinner");
     if (s.busy) {
       document.getElementById("busyLabel").textContent = s.msg || "正在生成...";
       document.getElementById("busyTime").textContent = `${Number(s.elapsed || 0).toFixed(1)}s`;
       const pw = document.getElementById("busyProgWrap");
       const pf = document.getElementById("busyProgFill");
       const pt = document.getElementById("busyProgText");
+      if (s.preview_seq > 0) {
+        if (s.preview_seq !== lastPreviewSeq) {
+          lastPreviewSeq = s.preview_seq;
+          liveImg.src = `/api/live_preview?seq=${s.preview_seq}`;
+        }
+        liveImg.classList.add("show");
+        if (spin) spin.style.display = "none";
+      } else {
+        liveImg.classList.remove("show");
+        if (spin) spin.style.display = "block";
+      }
       if (s.progress_max > 0) {
         pw.classList.add("show");
         pf.style.width = `${s.progress_pct}%`;
         pt.textContent = `采样进度 ${s.progress_val} / ${s.progress_max} 步 · ${s.progress_pct}%`;
+        setMascotMood("painting", `画笔全速运转中！进度 ${s.progress_pct}%（${s.progress_val}/${s.progress_max} 步）✨`, "绘图中", 0);
       } else {
         pw.classList.remove("show");
         pf.style.width = "0%";
         pt.textContent = s.stage === 1 ? "提示词解析与模型路由中..." : "正在加载模型权重到显存...";
+        if (s.stage === 1) setMascotMood("thinking", "正在用本地破甲大脑编译提示词与自动选模…", "思考中", 0);
       }
       setStageDots(s.stage || 1);
       if (s.route_info) renderMeta(s.route_info);
@@ -2697,11 +3467,20 @@ async function poll() {
         lastSeenFile = s.last_file;
         loadGallery();
       }
+    } else {
+      lastPreviewSeq = 0;
+      if (liveImg) liveImg.classList.remove("show");
+      if (spin) spin.style.display = "block";
     }
     if (wasBusy && !s.busy) {
-      if (s.error) toast("出错：" + s.error, "err");
-      else {
+      if (s.error) {
+        toast("出错：" + s.error, "err");
+        setMascotMood("error", `哎呀遇到一点小问题：${String(s.error).slice(0, 48)}`, "出错啦", 6500);
+      } else {
         toast(s.msg || "完成", "ok");
+        playChime("done");
+        burstSparkles();
+        setMascotMood("done", "大功告成！快点成图放大或「原图对比」看看细节吧 ✨", "完成", 5000);
         if (s.route_info) renderMeta(s.route_info);
         if (s.last_file) {
           lastSeenFile = s.last_file;
@@ -2716,12 +3495,23 @@ async function poll() {
   } catch (e) {}
 }
 
+// 恢复主题、音效与看板娘折叠偏好
+try {
+  applyTheme(localStorage.getItem("aura_theme_v7") || "kuro");
+  soundEnabled = localStorage.getItem("aura_sound_v7") !== "0";
+  const sb = document.getElementById("soundBtn");
+  if (sb) sb.classList.toggle("on", soundEnabled);
+  mascotCollapsed = localStorage.getItem("aura_mascot_collapsed_v7") === "1";
+  const md = document.getElementById("mascotDock");
+  if (md) md.classList.toggle("collapsed", mascotCollapsed);
+} catch (e) {}
+
 loadPrefs();
 loadLoras();
 loadGallery();
 loadHealth(false);
 poll();
-setInterval(poll, 1000);
+setInterval(poll, 850);
 </script>
 </body>
 </html>

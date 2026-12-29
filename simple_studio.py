@@ -12,6 +12,7 @@ Aura Studio / 极简 AI 画布后端（v4）
 import base64
 import hashlib
 import importlib.util
+import io
 import json
 import mimetypes
 import os
@@ -60,11 +61,13 @@ if not os.path.isfile(LOCAL_GGUF_PATH):
     if os.path.isfile(fallback_gguf):
         LOCAL_GGUF_PATH = fallback_gguf
 UI_HTML_PATH = os.path.join(BASE_DIR, "studio_ui.html")
+ASSETS_DIR = os.path.join(BASE_DIR, "assets")
 HISTORY_PATH = os.path.join(BASE_DIR, "Data", "studio_history.json")
 ASSET_THUMB_DIR = os.path.join(BASE_DIR, "Data", "asset_thumbs")
 MY_ASSET_ROOTS = _CFG.get("my_asset_roots") or []
 
 os.makedirs(OUT_DIR, exist_ok=True)
+os.makedirs(ASSETS_DIR, exist_ok=True)
 os.makedirs(os.path.dirname(HISTORY_PATH), exist_ok=True)
 os.makedirs(ASSET_THUMB_DIR, exist_ok=True)
 
@@ -88,12 +91,15 @@ SIZE_MAP = {
 }
 
 STATE_LOCK = threading.Lock()
-HISTORY_LOCK = threading.Lock()
+HISTORY_LOCK = threading.RLock()
+QUEUE_LOCK = threading.Lock()
 CANCEL_EVENT = threading.Event()
-_COMFY_CLIENT_ID = "aura_studio_v6"
+_COMFY_CLIENT_ID = "aura_studio_v7"
 _COMFY_ALIVE_CACHE = {"ts": 0.0, "ok": False}
 _GPU_STATS_CACHE = {"ts": 0.0, "data": None}
 _OBJ_INFO_CACHE = {"ts": 0.0, "keys": set()}
+_LIVE_PREVIEW = {"seq": 0, "ctype": "image/jpeg", "data": b""}
+JOB_QUEUE = []
 STATE = {
     "busy": False,
     "stage": 0,
@@ -109,6 +115,7 @@ STATE = {
     "progress_max": 0,
     "progress_pct": 0,
     "progress_node": "",
+    "preview_seq": 0,
 }
 LAST_RUN = None
 _LORA_CACHE = {}
@@ -484,6 +491,9 @@ def _reset_progress():
         STATE["progress_max"] = 0
         STATE["progress_pct"] = 0
         STATE["progress_node"] = ""
+        STATE["preview_seq"] = 0
+        _LIVE_PREVIEW["seq"] = 0
+        _LIVE_PREVIEW["data"] = b""
 
 
 def _shorten_gpu_name(raw_name):
@@ -626,6 +636,19 @@ def _comfy_ws_watcher_loop():
                     except Exception:
                         break
                     continue
+                if opcode == 0x2:  # binary frame: ComfyUI live latent preview
+                    if len(payload) > 8:
+                        ev_type, img_type = struct.unpack("!II", payload[:8])
+                        if ev_type == 1 and img_type in (1, 2):
+                            ctype = "image/jpeg" if img_type == 1 else "image/png"
+                            img_bytes = payload[8:]
+                            with STATE_LOCK:
+                                if STATE["busy"]:
+                                    _LIVE_PREVIEW["seq"] += 1
+                                    _LIVE_PREVIEW["ctype"] = ctype
+                                    _LIVE_PREVIEW["data"] = img_bytes
+                                    STATE["preview_seq"] = _LIVE_PREVIEW["seq"]
+                    continue
                 if opcode != 0x1:  # only parse text JSON frames
                     continue
                 try:
@@ -709,7 +732,7 @@ def get_health_report():
     yolo_ok = os.path.isfile(os.path.join(COMFY_DIR, "models", "ultralytics", "bbox", "face_yolov8n.pt"))
     return {
         "ok": True,
-        "version": "6.0",
+        "version": "7.0",
         "comfy_ok": comfy_ok,
         "gpu": gpu,
         "llm_ok": bool(llm_probe.get("ok")),
@@ -816,6 +839,7 @@ def ensure_comfy_started():
         [
             COMFY_PY, "-s", "main.py", "--windows-standalone-build",
             "--listen", "127.0.0.1", "--port", "8188",
+            "--preview-method", "latent2rgb",
             "--output-directory", OUT_DIR,
         ],
         cwd=COMFY_DIR,
@@ -1223,6 +1247,162 @@ def _classify_gallery_item(rel, meta):
     return "other"
 
 
+def toggle_favorite(rel_file):
+    if not rel_file:
+        return {"ok": False, "error": "未指定文件"}
+    with HISTORY_LOCK:
+        data = load_history()
+        entry = dict(data.get(rel_file) or {})
+        new_val = not bool(entry.get("favorite"))
+        entry["favorite"] = new_val
+        if "ts" not in entry:
+            entry["ts"] = int(time.time())
+        data[rel_file] = entry
+        _write_history_atomic(data)
+    return {"ok": True, "file": rel_file, "favorite": new_val}
+
+
+def list_prompt_history(limit=24):
+    hist = load_history()
+    rows = []
+    seen = set()
+    entries = sorted(hist.items(), key=lambda kv: int((kv[1] or {}).get("ts") or 0), reverse=True)
+    for rel, m in entries:
+        if not isinstance(m, dict):
+            continue
+        raw = str(m.get("raw_text") or "").strip()
+        prm = str(m.get("prompt") or "").strip()
+        key = (raw or prm)[:160].lower()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        rows.append({
+            "rel": rel,
+            "raw_text": raw,
+            "prompt": prm,
+            "target": m.get("target", ""),
+            "target_name": m.get("target_name", ""),
+            "seed": m.get("seed", ""),
+            "ts": int(m.get("ts") or 0),
+        })
+        if len(rows) >= limit:
+            break
+    return {"ok": True, "items": rows}
+
+
+def extract_png_info(raw_bytes):
+    """读取 ComfyUI / A1111 / Forge PNG 元数据，提取正负面提示词、Seed、步数与 CFG。"""
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as im:
+            info = dict(im.info or {})
+    except Exception as e:
+        return {"ok": False, "error": f"无法解析图片: {e}"}
+
+    out = {"ok": True, "positive": "", "negative": "", "seed": "", "steps": "", "cfg": "", "model": "", "source": ""}
+    # 1. ComfyUI prompt JSON
+    if "prompt" in info:
+        try:
+            graph = json.loads(info["prompt"]) if isinstance(info["prompt"], str) else info["prompt"]
+            if isinstance(graph, dict):
+                out["source"] = "ComfyUI"
+                pos_ids, neg_ids = set(), set()
+                for _nid, node in graph.items():
+                    ct = str((node or {}).get("class_type") or "")
+                    inp = (node or {}).get("inputs") or {}
+                    if "KSampler" in ct or "FaceDetailer" in ct:
+                        if not out["seed"] and inp.get("seed") is not None:
+                            out["seed"] = str(inp.get("seed"))
+                        if not out["steps"] and inp.get("steps") is not None:
+                            out["steps"] = str(inp.get("steps"))
+                        if not out["cfg"] and inp.get("cfg") is not None:
+                            out["cfg"] = str(inp.get("cfg"))
+                        if isinstance(inp.get("positive"), list) and inp["positive"]:
+                            pos_ids.add(str(inp["positive"][0]))
+                        if isinstance(inp.get("negative"), list) and inp["negative"]:
+                            neg_ids.add(str(inp["negative"][0]))
+                    elif ct in ("CheckpointLoaderSimple", "UNETLoader") and not out["model"]:
+                        out["model"] = str(inp.get("ckpt_name") or inp.get("unet_name") or "")
+                texts = []
+                for nid, node in graph.items():
+                    ct = str((node or {}).get("class_type") or "")
+                    inp = (node or {}).get("inputs") or {}
+                    if "CLIPTextEncode" in ct and isinstance(inp.get("text"), str) and inp["text"].strip():
+                        t = inp["text"].strip()
+                        if str(nid) in pos_ids and not out["positive"]:
+                            out["positive"] = t
+                        elif str(nid) in neg_ids and not out["negative"]:
+                            out["negative"] = t
+                        else:
+                            texts.append(t)
+                if not out["positive"] and texts:
+                    out["positive"] = texts[0]
+                if not out["negative"] and len(texts) > 1:
+                    out["negative"] = texts[1]
+        except Exception:
+            pass
+
+    # 2. A1111 / Forge parameters text
+    if not out["positive"] and "parameters" in info:
+        p = str(info["parameters"] or "").strip()
+        if p:
+            out["source"] = "A1111/WebUI"
+            parts = p.split("Negative prompt:")
+            out["positive"] = parts[0].strip()
+            if len(parts) > 1:
+                rest = parts[1]
+                m_steps = re.search(r"\bSteps:\s*(\d+)", rest)
+                if m_steps:
+                    out["negative"] = rest[:m_steps.start()].strip()
+                    out["steps"] = m_steps.group(1)
+                else:
+                    out["negative"] = rest.strip()
+                m_cfg = re.search(r"CFG scale:\s*([0-9.]+)", rest)
+                if m_cfg:
+                    out["cfg"] = m_cfg.group(1)
+                m_seed = re.search(r"Seed:\s*(\d+)", rest)
+                if m_seed:
+                    out["seed"] = m_seed.group(1)
+                m_model = re.search(r"Model:\s*([^,\n]+)", rest)
+                if m_model:
+                    out["model"] = m_model.group(1).strip()
+
+    if not out["positive"] and not out["seed"]:
+        return {"ok": False, "error": "该图片未包含 ComfyUI 或 WebUI 提示词元数据"}
+    return out
+
+
+def _drain_next_queued_job():
+    """当前任务结束后，若队列仍有待出图任务则无缝拉起下一条。"""
+    if CANCEL_EVENT.is_set():
+        return
+    with QUEUE_LOCK:
+        if not JOB_QUEUE:
+            return
+        next_body = JOB_QUEUE.pop(0)
+    with STATE_LOCK:
+        if STATE["busy"]:
+            with QUEUE_LOCK:
+                JOB_QUEUE.insert(0, next_body)
+            return
+        STATE["busy"] = True
+        STATE["stage"] = 1
+        STATE["error"] = ""
+        STATE["elapsed"] = 0.0
+        STATE["started_at"] = time.time()
+        STATE["completed"] = 0
+        STATE["batch_total"] = max(1, min(4, int(next_body.get("batch") or 1)))
+        STATE["msg"] = "自动接续队列中的下一个任务..."
+    _reset_progress()
+    threading.Thread(target=_run_job_then_drain, args=(run_smart_job, next_body), daemon=True).start()
+
+
+def _run_job_then_drain(fn, *args):
+    try:
+        fn(*args)
+    finally:
+        _drain_next_queued_job()
+
+
 def list_gallery_items(limit=240):
     hist = load_history()
     raw = []
@@ -1234,18 +1414,22 @@ def list_gallery_items(limit=240):
                 raw.append((os.path.getmtime(full), rel))
     raw.sort(key=lambda x: x[0], reverse=True)
     items = []
-    counts = {"all": 0}
+    counts = {"all": 0, "fav": 0}
     for mtime, rel in raw[:limit]:
         meta = hist.get(rel) or {}
         is_video = rel.lower().endswith(_ALLOWED_VIDEO_EXTS)
         cat = "video" if is_video else _classify_gallery_item(rel, meta)
         cat_label = "视频" if is_video else _GALLERY_CAT_LABELS.get(cat, "其他作品")
+        fav = bool(meta.get("favorite"))
         counts["all"] += 1
+        if fav:
+            counts["fav"] += 1
         counts[cat] = counts.get(cat, 0) + 1
         items.append({
             "rel": rel,
             "cat": cat,
             "cat_label": cat_label,
+            "favorite": fav,
             "media": "video" if is_video else "image",
             "target_name": meta.get("target_name", ""),
             "search_blob": " ".join([
@@ -2001,10 +2185,46 @@ class Handler(BaseHTTPRequestHandler):
             comfy_ok = comfy_alive(use_cache=True)
             snap["comfy_ok"] = comfy_ok
             snap["gpu"] = get_gpu_stats(use_cache=True) if comfy_ok else None
+            with QUEUE_LOCK:
+                snap["queue_len"] = len(JOB_QUEUE)
+                snap["queue_previews"] = [str(q.get("prompt") or q.get("text") or "参考图重绘")[:28] for q in JOB_QUEUE[:5]]
             self._send_json(snap)
             return
         if parsed.path == "/api/health":
             self._send_json(get_health_report())
+            return
+        if parsed.path == "/api/prompt_history":
+            self._send_json(list_prompt_history())
+            return
+        if parsed.path == "/api/live_preview":
+            with STATE_LOCK:
+                data = _LIVE_PREVIEW["data"]
+                ctype = _LIVE_PREVIEW["ctype"]
+            if not data:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if parsed.path.startswith("/assets/"):
+            rel = urllib.parse.unquote(parsed.path[8:])
+            full = _safe_join(ASSETS_DIR, rel)
+            if not full or not os.path.isfile(full):
+                self.send_error(404)
+                return
+            ctype, _ = mimetypes.guess_type(full)
+            with open(full, "rb") as f:
+                data = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", ctype or "application/octet-stream")
+            self.send_header("Cache-Control", "public, max-age=3600")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
             return
         if parsed.path == "/api/gallery":
             self._send_json(list_gallery_items())
@@ -2144,6 +2364,14 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json({"ok": True, "file": ref_name})
             return
 
+        if self.path == "/api/png_info":
+            raw = self.rfile.read(length) if length else b""
+            if not raw:
+                self._send_json({"ok": False, "error": "空文件"})
+                return
+            self._send_json(extract_png_info(raw))
+            return
+
         try:
             body = json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
         except Exception:
@@ -2153,12 +2381,30 @@ class Handler(BaseHTTPRequestHandler):
             cancel_active_job()
             self._send_json({"ok": True})
             return
+        if self.path == "/api/queue/clear":
+            with QUEUE_LOCK:
+                n = len(JOB_QUEUE)
+                JOB_QUEUE.clear()
+            self._send_json({"ok": True, "cleared": n})
+            return
+        if self.path == "/api/favorite":
+            self._send_json(toggle_favorite(body.get("file", "")))
+            return
         if self.path == "/api/generate":
-            CANCEL_EVENT.clear()
             with STATE_LOCK:
-                if STATE["busy"]:
-                    self._send_json({"ok": False, "error": "当前已有任务在生成中，请稍候"})
-                    return
+                is_busy = STATE["busy"]
+            if is_busy:
+                with QUEUE_LOCK:
+                    if len(JOB_QUEUE) >= 10:
+                        self._send_json({"ok": False, "error": "队列已满（最多排队 10 条任务）"})
+                        return
+                    JOB_QUEUE.append(body)
+                    qlen = len(JOB_QUEUE)
+                self._send_json({"ok": True, "queued": True, "queue_len": qlen})
+                return
+            CANCEL_EVENT.clear()
+            _reset_progress()
+            with STATE_LOCK:
                 STATE["busy"] = True
                 STATE["stage"] = 1
                 STATE["error"] = ""
@@ -2167,8 +2413,8 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["completed"] = 0
                 STATE["batch_total"] = max(1, min(4, int(body.get("batch") or 1)))
                 STATE["msg"] = "准备中..."
-            threading.Thread(target=run_smart_job, args=(body,), daemon=True).start()
-            self._send_json({"ok": True})
+            threading.Thread(target=_run_job_then_drain, args=(run_smart_job, body), daemon=True).start()
+            self._send_json({"ok": True, "queued": False, "queue_len": 0})
             return
         if self.path == "/api/reroll":
             if not LAST_RUN:
@@ -2300,7 +2546,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     _start_comfy_ws_watcher()
-    print(f"[Aura Studio v6.0] 启动成功: http://{HOST}:{PORT}", flush=True)
+    print(f"[Aura Studio v7.0 · Kuro Atelier Edition] 启动成功: http://{HOST}:{PORT}", flush=True)
     print(f"[存储分层] 热模型: D盘固态  |  作品与透明抠图: {OUT_DIR}", flush=True)
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     srv.serve_forever()
