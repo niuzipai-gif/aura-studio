@@ -786,22 +786,64 @@
   .char-en { font-size: 11px; color: var(--ink-3); }
   .char-cue { font-size: 11.5px; color: var(--ink-2); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
-  /* ── 右侧极净美术馆图库栏（零黑色遮挡文字条） ── */
+  /* ── 右侧极净美术馆图库栏（可拖拽调宽 + 自动多列 + 拖选多图） ── */
   .sidebar {
-    width: 252px; flex-shrink: 0; min-height: 0; height: 100%; overflow: hidden;
+    position: relative;
+    width: var(--side-w, 256px); flex-shrink: 0; min-height: 0; height: 100%; overflow: visible;
     border-left: 1px solid var(--line);
     background: var(--rail);
     display: flex; flex-direction: column;
-    transition: width 0.24s var(--ease), opacity 0.18s ease;
+    transition: width 0.22s var(--ease), opacity 0.18s ease;
   }
-  .sidebar.collapsed { width: 0; border-left: none; opacity: 0; overflow: hidden; }
+  .sidebar.resizing { transition: none !important; user-select: none; }
+  .sidebar.collapsed { width: 0 !important; border-left: none; opacity: 0; overflow: hidden; }
+  .side-resizer {
+    position: absolute; top: 0; left: -5px; bottom: 0; width: 10px;
+    cursor: col-resize; z-index: 35;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .side-resizer::before {
+    content: ""; width: 2px; height: 100%; background: transparent;
+    transition: background 0.16s ease;
+  }
+  .side-resizer::after {
+    content: ""; position: absolute; width: 3px; height: 38px; border-radius: 99px;
+    background: var(--line-strong); opacity: 0.55;
+    transition: opacity 0.16s ease, background 0.16s ease, height 0.16s ease;
+  }
+  .side-resizer:hover::before, .sidebar.resizing .side-resizer::before { background: var(--accent-line); }
+  .side-resizer:hover::after, .sidebar.resizing .side-resizer::after {
+    opacity: 1; background: var(--accent); height: 54px;
+  }
   .side-head {
-    height: 48px; padding: 0 10px 0 12px; flex-shrink: 0;
+    height: 48px; padding: 0 10px 0 14px; flex-shrink: 0;
     display: flex; align-items: center; justify-content: space-between; gap: 6px;
     border-bottom: 1px solid var(--line);
-    font-size: 12px; font-weight: 600; color: var(--ink);
+    font-size: 12.5px; font-weight: 600; color: var(--ink);
   }
-  #galTitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .side-title-wrap { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .gal-count-badge {
+    font-family: var(--font-mono); font-size: 10.5px; font-weight: 500;
+    color: var(--ink-3); background: var(--surface); border: 1px solid var(--line);
+    padding: 1px 6px; border-radius: 99px; font-variant-numeric: tabular-nums;
+  }
+  .side-head-acts { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .gal-sel-pill {
+    height: 26px; padding: 0 10px; border-radius: 8px; white-space: nowrap; flex-shrink: 0;
+    border: 1px solid var(--line); background: var(--white);
+    color: var(--ink-2); font-family: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer;
+    box-shadow: var(--shadow-sm); transition: all 0.14s ease;
+  }
+  .gal-sel-pill:hover { color: var(--ink); border-color: var(--line-strong); }
+  .gal-sel-pill.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); font-weight: 600; }
+  .gal-icon-btn {
+    width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0;
+    border: 1px solid transparent; background: transparent; color: var(--ink-2);
+    display: grid; place-items: center; cursor: pointer;
+    transition: background 0.14s, color 0.14s, border-color 0.14s;
+  }
+  .gal-icon-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+  .gal-icon-btn:hover { background: var(--white); color: var(--ink); border-color: var(--line); }
   .gal-search-wrap { padding: 9px 10px 4px; display: flex; align-items: center; gap: 6px; }
   .gal-search {
     flex: 1; min-width: 0; height: 29px; padding: 0 10px; border-radius: 8px;
@@ -814,9 +856,12 @@
     height: 29px; padding: 0 8px; border-radius: 8px; flex-shrink: 0; white-space: nowrap;
     border: 1px solid var(--line); background: var(--white); color: var(--ink-2);
     font-family: inherit; font-size: 11px; font-weight: 500; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px;
     transition: border-color 0.14s, color 0.14s;
   }
+  .gal-trash-btn svg { width: 12.5px; height: 12.5px; stroke: currentColor; fill: none; stroke-width: 1.85; }
   .gal-trash-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+  .gal-trash-btn.has-items { color: var(--accent); border-color: var(--accent-line); background: var(--accent-soft); }
   .gal-filters {
     padding: 6px 10px 8px; display: flex; flex-wrap: wrap; gap: 5px;
     border-bottom: 1px solid var(--line);
@@ -847,16 +892,24 @@
   .gal-batch-btns { display: flex; gap: 4px; }
   .gal-grid {
     flex: 1; min-height: 0; overflow-y: auto; padding: 10px;
-    display: grid; grid-template-columns: repeat(2, 1fr); grid-auto-rows: 109px; gap: 8px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    grid-auto-rows: auto; gap: 8px;
     align-content: start;
+    user-select: none; -webkit-user-select: none;
   }
   .gal-grid::-webkit-scrollbar { width: 4px; }
   .gal-grid::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 99px; }
   .thumb {
-    position: relative; width: 100%; height: 100%; border-radius: 11px; overflow: hidden;
+    position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 11px; overflow: hidden;
     border: 2px solid transparent; background: var(--surface);
     cursor: pointer;
     transition: border-color 0.14s, box-shadow 0.18s;
+  }
+  .gal-marquee {
+    position: fixed; z-index: 80; pointer-events: none; display: none;
+    border: 1.5px solid var(--accent);
+    background: var(--accent-soft);
+    border-radius: 6px;
   }
   @keyframes thumbFade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
   .thumb:hover { box-shadow: var(--shadow-md); }
@@ -963,13 +1016,12 @@
 
   /* 窄屏与半屏分屏响应式断点：保证中栏画布永远宽敞 */
   @media (max-width: 1280px) {
-    .app-shell { grid-template-columns: 196px 1fr 224px; }
-    .gal-grid { grid-auto-rows: 94px; }
+    .left-rail { width: 204px; padding: 14px 10px 12px; }
   }
   @media (max-width: 1024px) {
-    .app-shell { grid-template-columns: 176px 1fr 0px; }
+    .left-rail { width: 184px; padding: 12px 8px 10px; }
     .sidebar { display: none; }
-    .sidebar.mobile-open { display: flex; position: fixed; right: 0; top: 0; bottom: 0; width: 256px; z-index: 50; box-shadow: var(--shadow-lg); }
+    .sidebar.mobile-open { display: flex; position: fixed; right: 0; top: 0; bottom: 0; width: 268px; z-index: 50; box-shadow: var(--shadow-lg); }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1350,19 +1402,30 @@
     </div>
   </section>
 
-  <!-- 右栏：极净美术馆图库 -->
+  <!-- 右栏：极净美术馆图库（可拖拽调宽 + 框选多图） -->
   <aside id="sidebar" class="sidebar">
+    <div id="sideResizer" class="side-resizer" title="左右拖动调宽图库（双击恢复默认宽度）"></div>
     <div class="side-head">
-      <span id="galTitle">图库</span>
-      <div style="display:flex;align-items:center;gap:2px;flex-shrink:0;">
-        <button id="galSelectBtn" class="gal-mini" onclick="toggleSelectMode()">选择</button>
-        <button class="gal-mini" onclick="openFullscreenGallery()">全屏</button>
-        <button class="gal-mini" onclick="loadGallery()">刷新</button>
+      <div class="side-title-wrap">
+        <span>图库</span>
+        <span id="galTitle" class="gal-count-badge">0</span>
+      </div>
+      <div class="side-head-acts">
+        <button id="galSelectBtn" class="gal-sel-pill" onclick="toggleSelectMode()" title="进入多选模式（也支持直接长按拖动框选）">多选</button>
+        <button class="gal-icon-btn" onclick="openFullscreenGallery()" title="全屏细节浏览">
+          <svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </button>
+        <button class="gal-icon-btn" onclick="loadGallery()" title="刷新图库">
+          <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        </button>
       </div>
     </div>
     <div class="gal-search-wrap">
       <input id="galSearch" class="gal-search" placeholder="搜索提示词、模型..." oninput="renderGallery()" />
-      <button id="trashBtn" class="gal-trash-btn" onclick="toggleTrashPop(event)" title="查看软删除回收站，支持一键恢复">回收站</button>
+      <button id="trashBtn" class="gal-trash-btn" onclick="toggleTrashPop(event)" title="软删除回收站（可一键恢复）">
+        <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        <span id="trashLabel">回收站</span>
+      </button>
     </div>
     <div id="galFilters" class="gal-filters"></div>
     <div id="galBatch" class="gal-batch">
@@ -1471,6 +1534,7 @@
   </aside>
 </div>
 <div id="sparkleLayer" class="sparkle-layer"></div>
+<div id="galMarquee" class="gal-marquee"></div>
 <div id="toasts" class="toasts"></div>
 
 <script>
@@ -3041,7 +3105,7 @@ function syncGallerySelectionUI() {
   const selBtn = document.getElementById("galSelectBtn");
   if (selBtn) {
     selBtn.classList.toggle("on", galSelectMode);
-    selBtn.textContent = galSelectMode ? "取消" : "选择";
+    selBtn.textContent = galSelectMode ? "完成" : "多选";
   }
   const batchBar = document.getElementById("galBatch");
   if (batchBar) batchBar.classList.toggle("show", galSelectMode);
@@ -3064,15 +3128,26 @@ function syncGallerySelectionUI() {
   }
 }
 
+let lastSelectedIdx = -1;
+let suppressNextThumbClick = false;
+
 function toggleSelectMode() {
   galSelectMode = !galSelectMode;
-  if (!galSelectMode) galSelected.clear();
+  if (!galSelectMode) { galSelected.clear(); lastSelectedIdx = -1; }
   syncGallerySelectionUI();
 }
 
-function toggleSelectItem(rel) {
-  if (galSelected.has(rel)) galSelected.delete(rel);
-  else galSelected.add(rel);
+function toggleSelectItem(rel, shiftKey = false) {
+  const idx = galleryFiles.indexOf(rel);
+  if (shiftKey && lastSelectedIdx >= 0 && idx >= 0) {
+    const a = Math.min(lastSelectedIdx, idx);
+    const b = Math.max(lastSelectedIdx, idx);
+    for (let i = a; i <= b; i++) galSelected.add(galleryFiles[i]);
+  } else {
+    if (galSelected.has(rel)) galSelected.delete(rel);
+    else galSelected.add(rel);
+    lastSelectedIdx = idx;
+  }
   syncGallerySelectionUI();
 }
 
@@ -3083,10 +3158,147 @@ function toggleSelectAll() {
   syncGallerySelectionUI();
 }
 
-function onThumbClick(rel) {
-  if (galSelectMode) toggleSelectItem(rel);
-  else showImage(rel);
+function onThumbClick(rel, ev) {
+  if (suppressNextThumbClick) { suppressNextThumbClick = false; return; }
+  if (galSelectMode || (ev && ev.shiftKey)) {
+    if (!galSelectMode) galSelectMode = true;
+    toggleSelectItem(rel, !!(ev && ev.shiftKey));
+  } else {
+    showImage(rel);
+  }
 }
+
+// 1) 右侧图库拖拽拉宽（支持 236px–880px，自动多列展示，双击恢复默认）
+(() => {
+  const sb = document.getElementById("sidebar");
+  const rz = document.getElementById("sideResizer");
+  if (!sb || !rz) return;
+  const applyW = (w) => {
+    const maxW = Math.max(320, Math.min(880, window.innerWidth - 360));
+    const clamped = Math.round(Math.max(236, Math.min(maxW, w)));
+    sb.style.setProperty("--side-w", clamped + "px");
+    try { localStorage.setItem("aura_side_w_v9", String(clamped)); } catch (e) {}
+  };
+  try {
+    const saved = Number(localStorage.getItem("aura_side_w_v9") || 0);
+    if (saved >= 236) applyW(saved);
+  } catch (e) {}
+
+  let dragging = false;
+  rz.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || sb.classList.contains("collapsed")) return;
+    e.preventDefault();
+    dragging = true;
+    sb.classList.add("resizing");
+    rz.setPointerCapture(e.pointerId);
+  });
+  rz.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    applyW(window.innerWidth - e.clientX);
+  });
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    sb.classList.remove("resizing");
+  };
+  rz.addEventListener("pointerup", endDrag);
+  rz.addEventListener("pointercancel", endDrag);
+  rz.addEventListener("dblclick", () => {
+    applyW(256);
+    toast("图库宽度已恢复默认", "ok");
+  });
+})();
+
+// 2) 长按拖动框选多张图片（多选模式拖 >6px 即拉框，普通模式拖 >14px 自动进多选并框选）
+(() => {
+  const grid = document.getElementById("gallery");
+  const box = document.getElementById("galMarquee");
+  if (!grid || !box) return;
+  let active = false;
+  let marqueeOn = false;
+  let startX = 0, startY = 0;
+  let baseSel = new Set();
+  let addMode = true;
+  let autoScrollRaf = 0;
+  let lastClientY = 0;
+
+  const updateMarquee = (cx, cy) => {
+    const left = Math.min(startX, cx);
+    const top = Math.min(startY, cy);
+    const width = Math.abs(cx - startX);
+    const height = Math.abs(cy - startY);
+    box.style.left = left + "px";
+    box.style.top = top + "px";
+    box.style.width = width + "px";
+    box.style.height = height + "px";
+    const right = left + width;
+    const bottom = top + height;
+    const nextSel = new Set(baseSel);
+    grid.querySelectorAll(".thumb").forEach(el => {
+      const r = el.getBoundingClientRect();
+      const hit = !(r.right < left || r.left > right || r.bottom < top || r.top > bottom);
+      if (hit) {
+        if (addMode) nextSel.add(el.dataset.rel);
+        else nextSel.delete(el.dataset.rel);
+      }
+    });
+    galSelected = nextSel;
+    syncGallerySelectionUI();
+  };
+
+  const scrollTick = () => {
+    if (!marqueeOn) return;
+    const gr = grid.getBoundingClientRect();
+    if (lastClientY < gr.top + 36) grid.scrollTop -= 12;
+    else if (lastClientY > gr.bottom - 36) grid.scrollTop += 12;
+    autoScrollRaf = requestAnimationFrame(scrollTick);
+  };
+
+  grid.addEventListener("mousedown", (e) => {
+    if (e.button !== 0) return;
+    active = true;
+    marqueeOn = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    lastClientY = e.clientY;
+    const thumb = e.target.closest(".thumb");
+    addMode = !(galSelectMode && thumb && galSelected.has(thumb.dataset.rel));
+    baseSel = new Set(galSelected);
+  });
+
+  window.addEventListener("mousemove", (e) => {
+    if (!active) return;
+    lastClientY = e.clientY;
+    const dist = Math.hypot(e.clientX - startX, e.clientY - startY);
+    const thresh = galSelectMode ? 6 : 14;
+    if (!marqueeOn && dist >= thresh) {
+      marqueeOn = true;
+      suppressNextThumbClick = true;
+      if (!galSelectMode) {
+        galSelectMode = true;
+        baseSel = new Set();
+        addMode = true;
+      }
+      box.style.display = "block";
+      autoScrollRaf = requestAnimationFrame(scrollTick);
+    }
+    if (marqueeOn) {
+      e.preventDefault();
+      updateMarquee(e.clientX, e.clientY);
+    }
+  });
+
+  window.addEventListener("mouseup", () => {
+    if (!active) return;
+    active = false;
+    if (marqueeOn) {
+      marqueeOn = false;
+      box.style.display = "none";
+      cancelAnimationFrame(autoScrollRaf);
+      setTimeout(() => { suppressNextThumbClick = false; }, 60);
+    }
+  });
+})();
 
 async function deleteSelected() {
   const list = Array.from(galSelected);
@@ -3144,17 +3356,16 @@ function renderGallery() {
     allBtn.textContent = allSel ? "全不选" : "全选";
   }
 
-  document.getElementById("galTitle").textContent = shown.length === galleryItems.length ? `图库 ${shown.length}` : `图库 ${shown.length}/${galleryItems.length}`;
+  document.getElementById("galTitle").textContent = shown.length === galleryItems.length ? `${shown.length}` : `${shown.length}/${galleryItems.length}`;
   const grid = document.getElementById("gallery");
   grid.classList.toggle("selecting", galSelectMode);
-  grid.innerHTML = shown.map((it, idx) => {
+  grid.innerHTML = shown.map((it) => {
     const safeRel = escHtml(it.rel).replace(/'/g, "\\'");
     const isSel = galSelected.has(it.rel);
-    const delay = Math.min(idx, 12) * 24;
     const mediaHtml = isVideoFile(it.rel)
-      ? `<video src="/img/${encodeURI(it.rel)}#t=0.2" muted preload="metadata"></video>`
-      : `<img src="/img_thumb/${encodeURI(it.rel)}" loading="lazy" />`;
-    return `<div class="thumb ${it.rel === currentRel ? "active" : ""} ${isSel ? "selected" : ""}" style="animation-delay:${delay}ms;" data-rel="${escHtml(it.rel)}" onclick="onThumbClick('${safeRel}')">
+      ? `<video src="/img/${encodeURI(it.rel)}#t=0.2" muted preload="metadata" draggable="false"></video>`
+      : `<img src="/img_thumb/${encodeURI(it.rel)}" loading="lazy" draggable="false" />`;
+    return `<div class="thumb ${it.rel === currentRel ? "active" : ""} ${isSel ? "selected" : ""}" data-rel="${escHtml(it.rel)}" onclick="onThumbClick('${safeRel}', event)">
       ${mediaHtml}
       ${it.favorite ? `<span class="thumb-fav" title="已收藏"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>` : ""}
       <span class="thumb-check">${isSel ? "✓" : ""}</span>
@@ -3175,7 +3386,11 @@ async function loadGallery() {
     lmBtn.textContent = `加载更多（已显示 ${galleryItems.length}/${galleryTotal}）`;
   }
   const tBtn = document.getElementById("trashBtn");
-  if (tBtn) tBtn.textContent = res.trash_count > 0 ? `回收站(${res.trash_count})` : "回收站";
+  const tLbl = document.getElementById("trashLabel");
+  if (tBtn && tLbl) {
+    tLbl.textContent = res.trash_count > 0 ? `回收站 ${res.trash_count}` : "回收站";
+    tBtn.classList.toggle("has-items", res.trash_count > 0);
+  }
   if (galleryFilter !== "all" && !(galleryCounts[galleryFilter] > 0)) galleryFilter = "all";
   renderGallery();
   if (!currentRel && galleryFiles.length) showImage(galleryFiles[0]);
