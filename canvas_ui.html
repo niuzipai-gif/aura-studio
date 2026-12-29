@@ -117,6 +117,14 @@
     background-size: 20px 20px;
   }
   #konvaHost { width: 100%; height: 100%; cursor: crosshair; }
+  .stage-area.dragover::after {
+    content: "松开即可将图片载入独立画布";
+    position: absolute; inset: 14px; z-index: 25;
+    border: 2px dashed var(--accent); border-radius: 16px;
+    background: rgba(248, 247, 244, 0.88); color: var(--ink);
+    display: grid; place-items: center; font-size: 14px; font-weight: 600;
+  }
+  body[data-theme="midnight"] .stage-area.dragover::after { background: rgba(20, 20, 23, 0.88); }
   .empty-drop {
     position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 14px; pointer-events: none; z-index: 4;
@@ -297,13 +305,16 @@
       <div id="galList" class="gal-list"></div>
     </div>
 
-    <section class="stage-area" id="stageArea">
+    <section class="stage-area" id="stageArea"
+      ondragover="event.preventDefault();this.classList.add('dragover')"
+      ondragleave="this.classList.remove('dragover')"
+      ondrop="onDropCanvasFile(event)">
       <div id="konvaHost"></div>
 
       <div id="emptyDrop" class="empty-drop">
         <div class="empty-card">
           <h2>独立局部重绘与扩图画布</h2>
-          <p>底层由 <b>Konva.js</b> + <b>ComfyUI CropAndStitch</b> 驱动。只对涂抹区域高清采样并无缝羽化拼回原图，未涂抹像素 100% 保持原样。</p>
+          <p>底层由 <b>Konva.js</b> + <b>ComfyUI CropAndStitch</b> 驱动。只对涂抹区域高清采样并无缝羽化拼回原图，支持直接<b>拖拽图片</b>或 <b>Ctrl+V 粘贴截图</b>载入。</p>
           <div class="empty-actions">
             <button class="top-btn on" onclick="toggleGalDrawer()">从图库选一张图</button>
             <button class="top-btn" onclick="document.getElementById('filePick').click()">上传本地图片</button>
@@ -326,6 +337,7 @@
         <div id="busyLabel" style="font-size:13.5px;font-weight:600;">正在局部重绘...</div>
         <div class="prog-track"><div id="progFill" class="prog-fill"></div></div>
         <div id="busySub" style="font-size:11.5px;color:var(--ink-2);font-family:var(--font-mono);">准备中...</div>
+        <button class="top-btn" style="margin-top:4px;" onclick="cancelCanvasJob()">取消任务</button>
       </div>
 
       <div class="stage-hint">B 画笔 · E 橡皮 · R 矩形 · [ / ] 调笔刷 · 滚轮缩放 · 按住空格拖拽 · Ctrl+Z 撤销</div>
@@ -392,7 +404,7 @@
         </div>
         <div class="result-row">
           <button class="mini-act" onclick="downloadResult()">下载成品</button>
-          <button class="mini-act" onclick="window.location.href='/'">回画室查看</button>
+          <button class="mini-act" onclick="backToStudioWithResult()">回画室并排对比</button>
         </div>
       </div>
     </aside>
@@ -819,6 +831,25 @@ function adoptResult() {
   loadCanvasImage(lastResultFile);
   toast("已将成品载入画布，可继续涂抹精修", "ok");
 }
+function escHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+}
+
+function backToStudioWithResult() {
+  if (lastResultFile) {
+    window.location.href = `/?file=${encodeURIComponent(lastResultFile)}&compare=1`;
+  } else {
+    window.location.href = "/";
+  }
+}
+
+async function cancelCanvasJob() {
+  try {
+    await fetch("/api/cancel", { method: "POST" });
+    toast("正在停止当前画布任务...", "ok");
+  } catch (e) {}
+}
+
 function downloadResult() {
   if (!lastResultFile) return;
   const a = document.createElement("a");
@@ -836,28 +867,49 @@ async function toggleGalDrawer() {
     const res = await fetch("/api/gallery?limit=80").then(r => r.json());
     const items = (res.items || []).filter(x => x.media !== "video");
     document.getElementById("galList").innerHTML = items.map(x => `
-      <div class="gal-item" onclick="loadCanvasImage('${x.rel.replace(/'/g, "\\'")}');toggleGalDrawer();" title="${x.rel}">
+      <div class="gal-item" onclick="loadCanvasImage('${escHtml(x.rel).replace(/'/g, "\\'")}');toggleGalDrawer();" title="${escHtml(x.rel)}">
         <img src="/img_thumb/${encodeURI(x.rel)}" loading="lazy" />
       </div>
     `).join("");
   }
 }
 
-async function onUploadLocal(ev) {
-  const f = ev.target.files && ev.target.files[0];
+async function uploadCanvasFile(f) {
   if (!f) return;
   try {
     const buf = await f.arrayBuffer();
-    const res = await fetch("/api/upload_ref?name=" + encodeURIComponent(f.name), {
+    const res = await fetch("/api/upload_ref?name=" + encodeURIComponent(f.name || "paste.png"), {
       method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: buf,
     }).then(r => r.json());
     if (res.ok && res.file) {
       loadCanvasImage(res.file);
-      toast("已载入本地图片到画布", "ok");
+      toast("已载入图片到画布", "ok");
     } else toast(res.error || "上传失败", "err");
   } catch (e) { toast("上传出错：" + e.message, "err"); }
+}
+
+async function onUploadLocal(ev) {
+  const f = ev.target.files && ev.target.files[0];
+  await uploadCanvasFile(f);
   ev.target.value = "";
 }
+
+function onDropCanvasFile(ev) {
+  ev.preventDefault();
+  document.getElementById("stageArea").classList.remove("dragover");
+  const f = ev.dataTransfer?.files?.[0];
+  if (f && f.type.startsWith("image/")) uploadCanvasFile(f);
+}
+
+document.addEventListener("paste", (e) => {
+  const items = e.clipboardData?.items || [];
+  for (const it of items) {
+    if (it.type && it.type.startsWith("image/")) {
+      const f = it.getAsFile();
+      if (f) { e.preventDefault(); uploadCanvasFile(f); return; }
+    }
+  }
+});
 
 // 对比滑块拖拽
 (() => {
@@ -875,6 +927,13 @@ async function onUploadLocal(ev) {
 // 键盘快捷键
 window.addEventListener("keydown", (e) => {
   const tag = document.activeElement?.tagName;
+  if (e.key === "Escape") {
+    const ov = document.getElementById("cmpOverlay");
+    if (ov && ov.classList.contains("show")) { toggleCompare(); return; }
+    const gd = document.getElementById("galDrawer");
+    if (gd && gd.classList.contains("open")) { toggleGalDrawer(); return; }
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); runCanvasJob(); return; }
   if (tag === "TEXTAREA" || tag === "INPUT") return;
   const k = e.key.toLowerCase();
   if (e.code === "Space") { e.preventDefault(); spaceHeld = true; stage.draggable(true); document.getElementById("konvaHost").style.cursor = "grab"; }

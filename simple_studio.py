@@ -2916,6 +2916,24 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
+        if parsed.path.startswith("/api/trash_thumb/"):
+            tid = os.path.basename(urllib.parse.unquote(parsed.path[17:]))
+            full = _safe_join(TRASH_DIR, tid)
+            if not full or not os.path.isfile(full):
+                self.send_error(404)
+                return
+            try:
+                data = get_or_make_asset_thumb(full)
+            except Exception:
+                self.send_error(500)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "image/webp")
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if parsed.path.startswith("/img_thumb/"):
             rel = urllib.parse.unquote(parsed.path[11:])
             full = _safe_join(OUT_DIR, rel)
@@ -2945,6 +2963,7 @@ class Handler(BaseHTTPRequestHandler):
                 data = f.read()
             self.send_response(200)
             self.send_header("Content-Type", ctype or "application/octet-stream")
+            self.send_header("Cache-Control", "public, max-age=86400")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -3191,7 +3210,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     _start_comfy_ws_watcher()
-    print(f"[Aura Studio v7.0 · Kuro Atelier Edition] 启动成功: http://{HOST}:{PORT}", flush=True)
+    print(f"[Aura Studio · Local Creative Atelier] 启动成功: http://{HOST}:{PORT}", flush=True)
     print(f"[存储分层] 热模型: D盘固态  |  作品与透明抠图: {OUT_DIR}", flush=True)
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     srv.serve_forever()

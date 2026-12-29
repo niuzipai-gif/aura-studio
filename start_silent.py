@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-SwarmUI 画布（Simple Studio）无黑框静默启动器
+Aura Studio 无黑框静默启动器
 双击桌面快捷方式后通过 pythonw.exe 运行：
   1. 若 127.0.0.1:7888 未启动，则在完全隐藏窗口下启动 simple_studio.py（日志写入 Data/studio.log）
   2. 等待端口就绪后自动打开默认浏览器 http://127.0.0.1:7888
@@ -39,7 +39,7 @@ def main():
         # 若使用 pythonw.exe，直接无窗口启动；也确保加上 CREATE_NO_WINDOW 双保险
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
         log_f = open(LOG_PATH, "a", encoding="utf-8", errors="ignore")
-        log_f.write(f"\n=== 启动 Simple Studio ({time.strftime('%Y-%m-%d %H:%M:%S')}) ===\n")
+        log_f.write(f"\n=== 启动 Aura Studio ({time.strftime('%Y-%m-%d %H:%M:%S')}) ===\n")
         log_f.flush()
         subprocess.Popen(
             [python_exe, STUDIO_PY],

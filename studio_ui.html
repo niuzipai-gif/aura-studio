@@ -1130,18 +1130,30 @@
   }
   .gal-load-more.show { display: block; }
   .gal-load-more:hover { color: var(--ink); border-color: var(--line-strong); }
+  .gal-search-box { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+  .gal-search-box .gal-search { width: 100%; padding-right: 24px; }
+  .gal-search-clear {
+    position: absolute; right: 6px; width: 17px; height: 17px; border-radius: 50%;
+    border: none; background: var(--fill); color: var(--ink-2);
+    font-size: 11px; line-height: 1; cursor: pointer; display: none; place-items: center;
+  }
+  .gal-search-clear.show { display: grid; }
+  .gal-search-clear:hover { background: var(--fill-hover); color: var(--ink); }
   .trash-pop {
-    position: fixed; top: 58px; right: 16px; width: 300px; max-height: 420px; z-index: 60;
+    position: fixed; top: 58px; right: 16px; width: 332px; max-height: 450px; z-index: 60;
     background: var(--white); border: 1px solid var(--line); border-radius: 16px;
     box-shadow: var(--shadow-lg); padding: 12px; display: none; flex-direction: column; gap: 8px;
   }
   .trash-pop.open { display: flex; animation: fadeRise 0.18s var(--ease); }
-  .trash-list { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; max-height: 320px; }
+  .trash-list { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; max-height: 350px; }
   .trash-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 7px 9px; border-radius: 10px; background: var(--surface); font-size: 11.5px;
+    display: flex; align-items: center; justify-content: space-between; gap: 9px;
+    padding: 6px 8px; border-radius: 10px; background: var(--surface); font-size: 11.5px;
   }
-  .trash-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); flex: 1; }
+  .trash-thumb { width: 38px; height: 38px; border-radius: 7px; object-fit: cover; flex-shrink: 0; border: 1px solid var(--line); background: var(--fill); }
+  .trash-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .trash-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 500; }
+  .trash-time { font-size: 10px; color: var(--ink-3); font-family: var(--font-mono); }
 
   /* 窄屏与半屏分屏响应式断点：保证中栏画布永远宽敞 */
   @media (max-width: 1280px) {
@@ -1573,7 +1585,10 @@
       </div>
     </div>
     <div class="gal-search-wrap">
-      <input id="galSearch" class="gal-search" placeholder="搜索提示词、模型..." oninput="renderGallery()" />
+      <div class="gal-search-box">
+        <input id="galSearch" class="gal-search" placeholder="搜索提示词、模型..." oninput="onGalSearchInput()" />
+        <button id="galSearchClear" class="gal-search-clear" onclick="clearGalSearch()" title="清空搜索">×</button>
+      </div>
       <button id="trashBtn" class="gal-trash-btn" onclick="toggleTrashPop(event)" title="软删除回收站（可一键恢复）">
         <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
         <span id="trashLabel">回收站</span>
@@ -1614,10 +1629,11 @@
 <div id="helpPop" class="help-pop">
   <div class="help-title">操作指南</div>
   <div class="help-list">
-    <div class="help-item"><b>一句话起稿：</b>在底部输入中文按 <b>Enter</b>，本地破甲模型自动翻译并匹配无限制底模；生成中可继续输入直接入队。</div>
-    <div class="help-item"><b>局部修脸与对比：</b>点 <b>修脸</b> 自动裁切五官高清重绘；修脸、精修或超分后点 <b>对比</b> 可左右拖拽核对细节。</div>
-    <div class="help-item"><b>参考图与参数复刻：</b><b>Ctrl+V</b> 粘贴截图或拖图设为参考；按住 <b>Shift</b> 拖图直抠透明 PNG；按住 <b>Alt</b> 拖图读取 PNG 元数据。</div>
-    <div class="help-item"><b>显存管理：</b>左侧显卡卡片可随时查看显存占用、一键释放显存或打开完整模型体检。</div>
+    <div class="help-item"><b>新建画作与自动改图：</b>左栏点 <b>生成新图（Alt+N）</b> 回到空白上下文画新图；点选右侧图库作品自动进入改图模式，完成后直接展示 <b>左修改前 / 右修改后</b> 并排对比。</div>
+    <div class="help-item"><b>离线语音与队列连发：</b>点麦克风或按 <b>Alt+V</b> 启动本地 Whisper 语音输入，说完按 <b>Enter</b> 直接出图；渲染中可继续输入自动排入队列。</div>
+    <div class="help-item"><b>独立局绘画布：</b>点顶栏 <b>画布</b> 或作品下方 <b>局绘</b> 进入 Konva 独立画布，支持涂抹局部重绘、智能消除与无缝扩图。</div>
+    <div class="help-item"><b>图库效率操作：</b>拖动图库左边缘可自由调宽多列显示；直接长按拖动框选多图批量移入回收站，误删可在回收站看缩略图一键恢复。</div>
+    <div class="help-item"><b>快捷操作：</b><b>Ctrl+V</b> 粘贴截图设为参考；按住 <b>Shift</b> 拖图直抠透明 PNG；按住 <b>Alt</b> 拖图读取 PNG 参数；全屏预览支持 <b>F</b> 键快速收藏。</div>
   </div>
 </div>
 
@@ -1655,6 +1671,8 @@
         <span id="lbFilename" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
       </div>
       <div class="lb-actions">
+        <button id="lbFavBtn" class="lb-btn" onclick="toggleFavoriteCurrent()" title="收藏 / 取消收藏 (F)">收藏</button>
+        <button class="lb-btn" onclick="openCanvasPage(currentRel)" title="在独立画布局部重绘 / 扩图">局绘</button>
         <button class="lb-btn" onclick="lbResetZoom()">1:1</button>
         <button id="lbInfoToggle" class="lb-btn on" onclick="toggleLbInfo()">参数</button>
         <button class="lb-btn" onclick="downloadCurrent()">下载</button>
@@ -2023,11 +2041,13 @@ document.addEventListener("keydown", (e) => {
     document.getElementById("healthPop").classList.remove("open");
     document.getElementById("healthBtn").classList.remove("open");
     document.getElementById("histPop").classList.remove("open");
+    document.getElementById("trashPop")?.classList.remove("open");
     return;
   }
   if (tag === "TEXTAREA" || tag === "INPUT") return;
   if (e.key === "ArrowLeft") { lbOpen ? lbStep(-1) : stepGallery(-1); }
   if (e.key === "ArrowRight") { lbOpen ? lbStep(1) : stepGallery(1); }
+  if (e.key.toLowerCase() === "f" && lbOpen) { e.preventDefault(); toggleFavoriteCurrent(); }
   if (e.key === "Delete" && lbOpen) { lbDeleteCurrent(); }
 });
 
@@ -2048,13 +2068,10 @@ document.addEventListener("paste", async (e) => {
         if (res.ok && res.file) {
           refRel = res.file;
           refNextTarget = "styles";
-          document.getElementById("refThumb").src = `/img/${encodeURI(refRel)}`;
-          document.getElementById("refLabel").textContent = "剪贴板参考图";
           const nextBtn = document.getElementById("refNextBtn");
           nextBtn.textContent = "去套画风 →";
           nextBtn.style.display = "inline-flex";
-          document.getElementById("refStrip").style.display = "flex";
-          updatePromptPlaceholder();
+          syncComposerContext();
           toast("已粘贴剪贴板图片为参考图", "ok");
           promptEl.focus();
         } else {
@@ -2089,6 +2106,11 @@ document.addEventListener("click", (e) => {
   const hib = document.getElementById("histBtn");
   if (hip && hip.classList.contains("open") && !hip.contains(e.target) && !hib.contains(e.target)) {
     hip.classList.remove("open");
+  }
+  const tp = document.getElementById("trashPop");
+  const tb = document.getElementById("trashBtn");
+  if (tp && tp.classList.contains("open") && !tp.contains(e.target) && (!tb || !tb.contains(e.target))) {
+    tp.classList.remove("open");
   }
 });
 
@@ -2164,11 +2186,15 @@ async function clearQueue() {
 }
 
 function updateFavButton() {
-  const btn = document.getElementById("actFavBtn");
-  if (!btn) return;
   const it = galleryItems.find(x => x.rel === currentRel);
   const isFav = Boolean((currentMeta && currentMeta.favorite) || (it && it.favorite));
-  btn.classList.toggle("fav-on", isFav);
+  const btn = document.getElementById("actFavBtn");
+  if (btn) btn.classList.toggle("fav-on", isFav);
+  const lbBtn = document.getElementById("lbFavBtn");
+  if (lbBtn) {
+    lbBtn.classList.toggle("on", isFav);
+    lbBtn.textContent = isFav ? "已收藏" : "收藏";
+  }
 }
 
 async function toggleFavoriteCurrent() {
@@ -2529,6 +2555,16 @@ function openCanvasPage(rel) {
   window.location.href = url;
 }
 
+function formatTrashTime(ts) {
+  if (!ts) return "";
+  const diff = Math.max(0, Math.floor(Date.now() / 1000) - Number(ts));
+  if (diff < 60) return "刚刚删除";
+  if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
+  const d = new Date(Number(ts) * 1000);
+  return `${d.getMonth() + 1}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
 async function toggleTrashPop(ev) {
   if (ev) ev.stopPropagation();
   const pop = document.getElementById("trashPop");
@@ -2543,12 +2579,22 @@ async function toggleTrashPop(ev) {
     list.innerHTML = `<div style="font-size:12px;color:var(--ink-3);padding:12px;text-align:center;">回收站为空</div>`;
     return;
   }
-  list.innerHTML = items.map(x => `
-    <div class="trash-row">
-      <span class="trash-name" title="${escHtml(x.orig_rel)}">${escHtml(x.orig_rel)}</span>
-      <button class="gal-mini on" onclick="restoreTrashItem('${escHtml(x.id).replace(/'/g, "\\'")}')">恢复</button>
-    </div>
-  `).join("");
+  list.innerHTML = items.map(x => {
+    const baseName = String(x.orig_rel || x.id).split("/").pop();
+    const safeId = escHtml(x.id).replace(/'/g, "\\'");
+    const isVid = isVideoFile(x.orig_rel);
+    const thumbHtml = isVid
+      ? `<div class="trash-thumb" style="display:grid;place-items:center;font-size:10px;color:var(--ink-2);">视频</div>`
+      : `<img class="trash-thumb" src="/api/trash_thumb/${encodeURIComponent(x.id)}" loading="lazy" alt="" />`;
+    return `<div class="trash-row">
+      ${thumbHtml}
+      <div class="trash-meta">
+        <span class="trash-name" title="${escHtml(x.orig_rel)}">${escHtml(baseName)}</span>
+        <span class="trash-time">${escHtml(formatTrashTime(x.deleted_at))}</span>
+      </div>
+      <button class="gal-mini on" onclick="restoreTrashItem('${safeId}')">恢复</button>
+    </div>`;
+  }).join("");
 }
 
 async function restoreTrashItem(id) {
@@ -3607,7 +3653,20 @@ async function deleteSelected() {
   galSelected.clear();
   galSelectMode = false;
   await loadGallery();
-  if (!galleryFiles.length) location.reload();
+  if (!currentRel) showWelcomeHero();
+}
+
+function onGalSearchInput() {
+  const inp = document.getElementById("galSearch");
+  const clr = document.getElementById("galSearchClear");
+  if (clr) clr.classList.toggle("show", Boolean(inp && inp.value.trim()));
+  renderGallery();
+}
+
+function clearGalSearch() {
+  const inp = document.getElementById("galSearch");
+  if (inp) { inp.value = ""; inp.focus(); }
+  onGalSearchInput();
 }
 
 function renderGallery() {
@@ -3636,7 +3695,7 @@ function renderGallery() {
   const selBtn = document.getElementById("galSelectBtn");
   if (selBtn) {
     selBtn.classList.toggle("on", galSelectMode);
-    selBtn.textContent = galSelectMode ? "取消" : "选择";
+    selBtn.textContent = galSelectMode ? "完成" : "多选";
   }
   const batchBar = document.getElementById("galBatch");
   if (batchBar) batchBar.classList.toggle("show", galSelectMode);
@@ -3687,7 +3746,15 @@ async function loadGallery() {
   renderGallery();
   if (!initialGalleryLoaded) {
     initialGalleryLoaded = true;
-    if (!currentRel) showWelcomeHero();
+    const qs = new URLSearchParams(window.location.search);
+    const openFile = qs.get("file");
+    const wantCmp = qs.get("compare") === "1";
+    if (openFile && galleryItems.some(x => x.rel === openFile)) {
+      showImage(openFile, { fromGeneration: wantCmp });
+      try { history.replaceState(null, "", "/"); } catch (e) {}
+    } else if (!currentRel) {
+      showWelcomeHero();
+    }
   } else if (!currentRel) {
     showWelcomeHero();
   }
@@ -3894,6 +3961,8 @@ async function generate() {
   if (!res.ok) { toast(res.error || "提交失败", "err"); return; }
   if (!res.queued) {
     pendingCompareBefore = effectiveRef || "";
+    promptEl.value = "";
+    promptEl.style.height = "auto";
   }
   if (res.queued) {
     toast(`已加入后台队列（当前排队 ${res.queue_len} 条）`, "ok");
@@ -4031,7 +4100,7 @@ async function cancelJob() {
 async function deleteCurrent() {
   if (!currentRel) return false;
   const fname = currentRel.split("/").pop();
-  if (!confirm(`确定删除作品「${fname}」吗？此操作无法撤销。`)) return false;
+  if (!confirm(`确定将作品「${fname}」移入回收站吗？（可在回收站随时恢复）`)) return false;
   const res = await fetch("/api/delete", {
     method: "POST",
     headers: {"Content-Type": "application/json"},
