@@ -3,1680 +3,1335 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Aura 画廊 · Atelier Studio</title>
+<title>Aura Studio · Local Atelier</title>
 <style>
   :root {
-    /* 默认主题：Kuro Atelier 绯蓝画室 */
-    --bg: #f4f8ff;
-    --bg-grad:
-      radial-gradient(circle at 16% 10%, rgba(196, 224, 255, 0.72) 0, transparent 36%),
-      radial-gradient(circle at 86% 6%, rgba(255, 220, 234, 0.68) 0, transparent 32%),
-      radial-gradient(circle at 52% 96%, rgba(220, 234, 255, 0.58) 0, transparent 40%),
-      linear-gradient(135deg, #f8fbff 0%, #eef5ff 46%, #fff9fb 100%);
-    --glass: rgba(255, 255, 255, 0.76);
-    --glass-strong: rgba(255, 255, 255, 0.92);
+    /* Kuro Editorial Atelier — 克制纸白 + 深墨靛 + 极克制绯红点睛（零廉价紫粉渐变） */
+    --bg: #f6f8fc;
+    --bg-canvas:
+      radial-gradient(circle at 14% 6%, rgba(218, 232, 252, 0.52) 0, transparent 34%),
+      radial-gradient(circle at 86% 4%, rgba(248, 232, 238, 0.42) 0, transparent 30%),
+      linear-gradient(180deg, #f8fafd 0%, #f3f6fb 100%);
+    --panel: rgba(255, 255, 255, 0.78);
+    --panel-strong: rgba(255, 255, 255, 0.96);
     --white: #ffffff;
-    --surface: #f4f8ff;
-    --fill: rgba(94, 157, 255, 0.09);
-    --fill-hover: rgba(94, 157, 255, 0.16);
-    --line: rgba(185, 206, 238, 0.7);
-    --line-strong: rgba(154, 180, 222, 0.82);
+    --surface: #f4f7fc;
+    --fill: rgba(23, 33, 63, 0.045);
+    --fill-hover: rgba(23, 33, 63, 0.08);
+    --line: rgba(203, 216, 238, 0.78);
+    --line-strong: rgba(176, 193, 222, 0.9);
     --ink: #17213f;
-    --ink-2: #5b6a92;
-    --ink-3: #8391b5;
-    --blue: #5e9dff;
-    --blue-hover: #478cff;
-    --rose: #d56786;
-    --crimson: #9c2335;
-    --grad-brand: linear-gradient(135deg, #5f9fff 0%, #c44e6d 100%);
-    --ok: #28cd41;
-    --warn: #ff9500;
-    --err: #e5465f;
-    --shadow-sm: 0 3px 12px rgba(68, 91, 139, 0.06), 0 1px 2px rgba(68, 91, 139, 0.04);
-    --shadow-md: 0 14px 40px rgba(68, 91, 139, 0.10), 0 3px 10px rgba(68, 91, 139, 0.05);
-    --shadow-lg: 0 26px 70px rgba(68, 91, 139, 0.16), 0 6px 18px rgba(68, 91, 139, 0.07);
-    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-    --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  body[data-theme="apple"] {
-    --bg: #f5f5f7;
-    --bg-grad: linear-gradient(180deg, #f5f5f7 0%, #f0f1f5 100%);
-    --glass: rgba(255, 255, 255, 0.78);
-    --glass-strong: rgba(255, 255, 255, 0.94);
-    --white: #ffffff;
-    --surface: #f5f5f7;
-    --fill: rgba(0, 0, 0, 0.048);
-    --fill-hover: rgba(0, 0, 0, 0.082);
-    --line: rgba(0, 0, 0, 0.075);
-    --line-strong: rgba(0, 0, 0, 0.13);
-    --ink: #1d1d1f;
-    --ink-2: #6e6e73;
-    --ink-3: #86868b;
-    --blue: #0071e3;
-    --blue-hover: #0077ed;
-    --rose: #0071e3;
-    --crimson: #0058b0;
-    --grad-brand: linear-gradient(135deg, #0071e3 0%, #34aadc 100%);
+    --ink-2: #556385;
+    --ink-3: #8895b3;
+    --accent: #a63452;          /* Kuro 克制绯红：仅用于点睛态 */
+    --accent-soft: #fdf1f4;
+    --accent-line: #efc9d4;
+    --blue: #3b74d9;            /* 克制静谧蓝 */
+    --blue-soft: rgba(59, 116, 217, 0.1);
+    --cta-bg: #17213f;          /* 高级感深墨主按钮 */
+    --cta-hover: #25345e;
+    --cta-ink: #ffffff;
+    --ok: #26a95c;
+    --warn: #d9820b;
+    --err: #d1384f;
+    --shadow-sm: 0 2px 8px rgba(23, 33, 63, 0.045);
+    --shadow-md: 0 12px 32px rgba(23, 33, 63, 0.075), 0 2px 6px rgba(23, 33, 63, 0.03);
+    --shadow-lg: 0 24px 64px rgba(23, 33, 63, 0.12), 0 4px 14px rgba(23, 33, 63, 0.04);
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
   }
   body[data-theme="midnight"] {
-    --bg: #0e1324;
-    --bg-grad:
-      radial-gradient(circle at 18% 12%, rgba(94, 157, 255, 0.16) 0, transparent 36%),
-      radial-gradient(circle at 84% 10%, rgba(213, 103, 134, 0.16) 0, transparent 34%),
-      linear-gradient(145deg, #0b1020 0%, #121933 50%, #161429 100%);
-    --glass: rgba(20, 27, 50, 0.76);
-    --glass-strong: rgba(24, 32, 58, 0.94);
-    --white: #19223e;
-    --surface: #131a31;
-    --fill: rgba(130, 165, 255, 0.12);
-    --fill-hover: rgba(130, 165, 255, 0.22);
-    --line: rgba(130, 160, 224, 0.18);
-    --line-strong: rgba(145, 175, 240, 0.28);
-    --ink: #eef3ff;
-    --ink-2: #a9b8de;
-    --ink-3: #7c8cb8;
-    --blue: #70a8ff;
-    --blue-hover: #88b7ff;
-    --rose: #eb7c9c;
-    --crimson: #ff7a98;
-    --grad-brand: linear-gradient(135deg, #5f9fff 0%, #d56786 100%);
-    --shadow-sm: 0 3px 12px rgba(0, 0, 0, 0.28);
-    --shadow-md: 0 14px 40px rgba(0, 0, 0, 0.42);
-    --shadow-lg: 0 28px 72px rgba(0, 0, 0, 0.56);
+    --bg: #0f1218;
+    --bg-canvas: linear-gradient(180deg, #10141c 0%, #0c0f15 100%);
+    --panel: rgba(20, 24, 33, 0.84);
+    --panel-strong: rgba(24, 29, 40, 0.97);
+    --white: #181d28;
+    --surface: #131720;
+    --fill: rgba(255, 255, 255, 0.06);
+    --fill-hover: rgba(255, 255, 255, 0.11);
+    --line: rgba(255, 255, 255, 0.085);
+    --line-strong: rgba(255, 255, 255, 0.16);
+    --ink: #edf1f8;
+    --ink-2: #9ba6bc;
+    --ink-3: #68738a;
+    --accent: #df6c89;
+    --accent-soft: rgba(223, 108, 137, 0.13);
+    --accent-line: rgba(223, 108, 137, 0.34);
+    --blue: #6da1f5;
+    --blue-soft: rgba(109, 161, 245, 0.14);
+    --cta-bg: #eef2fa;
+    --cta-hover: #ffffff;
+    --cta-ink: #10141c;
+    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.25);
+    --shadow-md: 0 12px 36px rgba(0, 0, 0, 0.42);
+    --shadow-lg: 0 26px 68px rgba(0, 0, 0, 0.56);
   }
-  body[data-theme="midnight"] .sidebar,
-  body[data-theme="midnight"] .gal-search-wrap,
-  body[data-theme="midnight"] .gal-filters { background: rgba(16, 22, 42, 0.72); }
-  body[data-theme="midnight"] .popover,
-  body[data-theme="midnight"] .help-pop,
-  body[data-theme="midnight"] .toast,
-  body[data-theme="midnight"] .busy-cancel { background: rgba(22, 30, 56, 0.96); color: var(--ink); }
-  body[data-theme="midnight"] .busy-veil { background: rgba(12, 17, 34, 0.82); }
-  body[data-theme="midnight"] .field-input,
-  body[data-theme="midnight"] .gal-search,
-  body[data-theme="midnight"] .gal-chip,
-  body[data-theme="midnight"] .gal-mini,
-  body[data-theme="midnight"] .meta-code,
-  body[data-theme="midnight"] #localLlmBox,
-  body[data-theme="midnight"] .lora-chip { background: #121931 !important; color: var(--ink); border-color: var(--line); }
-  body[data-theme="midnight"] .gal-mini:hover { background: rgba(130, 165, 255, 0.24) !important; color: #fff; }
-  body[data-theme="midnight"] .gal-chip.on { background: var(--grad-brand) !important; color: #fff; }
-  body[data-theme="midnight"] .action-bar { border-color: rgba(145, 175, 240, 0.22); }
-  body[data-theme="midnight"] .img-frame { background-image: none; background-color: #151c33; border-color: rgba(145, 175, 240, 0.16); }
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; overflow: hidden; }
   body {
-    font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
-    background: var(--bg-grad);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+    background: var(--bg-canvas);
     color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    font-size: 13px;
+    transition: background 0.3s ease, color 0.25s ease;
+  }
+  svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+  /* 建筑级三栏画室布局（左 Kuro 导览栏 248px | 中主画布 | 右极净图库 252px） */
+  .app-shell {
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* ── 左侧 Kuro Atelier 导览与看板娘栏 ── */
+  .left-rail {
+    width: 248px;
+    flex-shrink: 0;
+    height: 100%;
+    padding: 18px 14px 14px;
     display: flex;
     flex-direction: column;
-    -webkit-font-smoothing: antialiased;
-    font-size: 13.5px;
-    position: relative;
-    transition: background 0.35s ease, color 0.25s ease;
+    gap: 14px;
+    background: var(--panel);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    border-right: 1px solid var(--line);
+    z-index: 15;
+    overflow: hidden;
   }
-  /* 极光呼吸光晕背景（借鉴 Kuro Atelier 氛围光层） */
-  body::before, body::after {
-    content: "";
-    position: fixed;
-    border-radius: 50%;
-    pointer-events: none;
-    z-index: 0;
-    filter: blur(72px);
-    opacity: 0.42;
-    animation: auroraDrift 16s ease-in-out infinite alternate;
-  }
-  body::before {
-    width: 440px; height: 440px; left: -120px; top: -110px;
-    background: radial-gradient(circle, rgba(94, 157, 255, 0.32), transparent 68%);
-  }
-  body::after {
-    width: 420px; height: 420px; right: 140px; bottom: -140px;
-    background: radial-gradient(circle, rgba(213, 103, 134, 0.28), transparent 68%);
-    animation-delay: -7s;
-  }
-  body[data-theme="apple"]::before, body[data-theme="apple"]::after { opacity: 0; }
-  @keyframes auroraDrift {
-    0% { transform: translate(0, 0) scale(1); }
-    100% { transform: translate(34px, 24px) scale(1.12); }
-  }
-  svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
-
-  /* 顶部 Kuro × macOS 毛玻璃导航栏 */
-  .bar {
-    height: 54px;
-    padding: 0 20px;
+  .rail-brand {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    background: var(--glass);
-    backdrop-filter: saturate(180%) blur(22px);
-    -webkit-backdrop-filter: saturate(180%) blur(22px);
-    border-bottom: 1px solid var(--line);
-    flex-shrink: 0;
-    z-index: 20;
-    position: relative;
-  }
-  .bar-left { display: flex; align-items: center; gap: 12px; }
-  .brand {
-    font-size: 15.5px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    color: var(--ink);
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    gap: 11px;
+    padding: 2px 4px;
     cursor: pointer;
     user-select: none;
   }
   .brand-avatar {
-    width: 34px; height: 34px; border-radius: 11px;
-    overflow: hidden;
-    border: 1.5px solid rgba(255, 255, 255, 0.9);
-    box-shadow: 0 6px 18px rgba(196, 78, 109, 0.24), 0 0 0 1px rgba(94, 157, 255, 0.25);
-    background: linear-gradient(135deg, #fff, #eaf3ff);
-    transition: transform 0.35s var(--ease-spring), box-shadow 0.25s ease;
-    flex-shrink: 0;
+    width: 44px; height: 44px; border-radius: 14px;
+    overflow: hidden; flex-shrink: 0;
+    border: 1px solid var(--line);
+    background: var(--white);
+    box-shadow: 0 8px 22px rgba(23, 33, 63, 0.11);
+    transition: transform 0.32s var(--ease), box-shadow 0.25s ease;
   }
-  .brand:hover .brand-avatar { transform: scale(1.09) rotate(-4deg); box-shadow: 0 10px 24px rgba(196, 78, 109, 0.34); }
+  .rail-brand:hover .brand-avatar { transform: translateY(-1px) scale(1.03); box-shadow: 0 12px 26px rgba(23, 33, 63, 0.16); }
   .brand-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .brand-sub {
-    font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em;
-    padding: 2px 7px; border-radius: 99px;
-    background: var(--grad-brand); color: #fff;
-    box-shadow: 0 3px 10px rgba(111, 116, 210, 0.24);
-  }
-  .status-pill {
-    display: inline-flex; align-items: center; gap: 7px;
-    padding: 4px 11px; border-radius: 99px;
-    background: var(--fill); border: 1px solid transparent;
-    font-size: 12px; color: var(--ink-2); font-weight: 500;
-    cursor: pointer; transition: background 0.16s, border-color 0.16s, box-shadow 0.16s;
-    font-variant-numeric: tabular-nums;
-  }
-  .status-pill:hover { background: var(--fill-hover); color: var(--ink); }
-  .status-pill.open { background: var(--white); color: var(--ink); border-color: var(--line); box-shadow: var(--shadow-sm); }
-  .led { width: 7px; height: 7px; border-radius: 50%; background: #c7c7cc; flex-shrink: 0; }
-  .led.ok { background: var(--ok); }
-  .led.busy { background: var(--blue); animation: pulse 1.2s ease-in-out infinite; }
-  .led.err { background: var(--err); }
-  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.25); } }
+  .brand-text h1 { font-size: 15.5px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); line-height: 1.2; }
+  .brand-text p { font-size: 11.5px; color: var(--ink-3); margin-top: 2px; letter-spacing: 0.01em; }
 
-  /* 顶部引擎体检与显存释放悬浮卡片 */
-  .health-pop {
-    display: none; position: fixed; top: 60px; left: 20px; z-index: 130;
-    width: 392px; max-height: calc(100vh - 156px); overflow-y: auto;
-    padding: 16px; border-radius: 20px;
-    background: var(--glass-strong);
-    backdrop-filter: saturate(180%) blur(24px);
-    -webkit-backdrop-filter: saturate(180%) blur(24px);
-    border: 1px solid var(--line); box-shadow: var(--shadow-lg);
+  .rail-sec-label {
+    font-size: 10.5px; font-weight: 600; color: var(--ink-3);
+    letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 0 8px; margin-bottom: 5px;
   }
-  .health-pop.open { display: block; animation: springPop 0.28s var(--ease-spring); }
-  .health-pop::-webkit-scrollbar { width: 4px; }
-  .health-pop::-webkit-scrollbar-thumb { background: rgba(94, 157, 255, 0.25); border-radius: 99px; }
-  .health-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-  .health-title { font-size: 14px; font-weight: 700; color: var(--ink); }
-  .vram-card {
-    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
-    padding: 11px 12px; margin-bottom: 10px;
+  .rail-nav { display: flex; flex-direction: column; gap: 2px; }
+  .rail-nav-btn {
+    width: 100%; border: 1px solid transparent; background: transparent;
+    border-radius: 11px; padding: 8px 10px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: inherit; font-size: 12.5px; font-weight: 500; color: var(--ink-2);
+    cursor: pointer; text-align: left;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.15s ease;
   }
-  .vram-top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; margin-bottom: 7px; }
-  .vram-gpu { font-weight: 600; color: var(--ink); }
-  .vram-num { color: var(--ink-2); font-variant-numeric: tabular-nums; }
-  .vram-track { height: 7px; border-radius: 99px; background: var(--fill); overflow: hidden; }
-  .vram-fill { height: 100%; width: 0%; border-radius: 99px; background: var(--grad-brand); transition: width 0.45s var(--ease-smooth), background 0.25s ease; }
-  .vram-fill.warn { background: #ff9f0a; }
-  .vram-fill.hot { background: var(--err); }
-  .vram-sub { margin-top: 6px; font-size: 11px; color: var(--ink-3); display: flex; justify-content: space-between; }
-  .health-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-  .h-btn {
-    height: 33px; border-radius: 11px; border: 1px solid var(--line);
-    background: var(--white); color: var(--ink); font-size: 12px; font-weight: 600;
-    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-    transition: transform 0.16s var(--ease-spring), background 0.16s, color 0.16s, border-color 0.16s;
+  .rail-nav-btn:hover { background: var(--fill); color: var(--ink); }
+  .rail-nav-btn.active {
+    background: var(--white);
+    color: var(--accent);
+    font-weight: 600;
+    border-color: var(--line);
+    box-shadow: var(--shadow-sm);
   }
-  .h-btn:hover { background: var(--fill); transform: translateY(-1px); }
-  .h-btn:active { transform: scale(0.96); }
-  .h-btn.primary { background: var(--grad-brand); color: #fff; border: 0; box-shadow: 0 8px 20px rgba(111, 116, 210, 0.24); }
-  .h-btn.primary:hover { filter: brightness(1.06); }
-  .h-btn.danger:hover { background: rgba(229, 70, 95, 0.12); color: var(--err); border-color: rgba(229, 70, 95, 0.35); }
-  .health-sec { font-size: 11.5px; font-weight: 600; color: var(--ink-3); margin: 10px 0 6px; display: flex; justify-content: space-between; }
-  .health-list { display: flex; flex-direction: column; gap: 5px; }
-  .health-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 6px 9px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line);
-    font-size: 12px; color: var(--ink);
+  .rail-nav-tag {
+    font-size: 10px; color: var(--ink-3); font-weight: 500;
   }
-  .health-row-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
-  .health-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-  .health-row-note { font-size: 11px; color: var(--ink-3); flex-shrink: 0; }
-  .health-row-note.miss { color: var(--err); }
+  .rail-nav-btn.active .rail-nav-tag { color: var(--accent); opacity: 0.78; }
 
-  .bar-right { display: flex; align-items: center; gap: 6px; }
-  .btn-soft {
-    height: 32px; padding: 0 12px; border-radius: 99px;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--ink-2); font-size: 12.5px; font-weight: 500;
+  /* 左侧紧凑显卡状态卡 */
+  .rail-gpu-card {
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 11px 12px;
+    box-shadow: var(--shadow-sm);
+  }
+  .rail-gpu-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    margin-bottom: 7px;
+  }
+  .rail-gpu-name {
     display: inline-flex; align-items: center; gap: 6px;
-    cursor: pointer; text-decoration: none;
-    transition: background 0.16s, color 0.16s;
+    font-size: 12px; font-weight: 600; color: var(--ink);
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .btn-soft:hover { background: var(--fill); color: var(--ink); }
-  .btn-soft.on { background: var(--white); color: var(--ink); border-color: var(--line); box-shadow: var(--shadow-sm); }
+  .led { width: 7px; height: 7px; border-radius: 50%; background: #c5ccd9; flex-shrink: 0; }
+  .led.ok { background: var(--ok); }
+  .led.busy { background: var(--accent); animation: pulse 1.3s ease-in-out infinite; }
+  .led.err { background: var(--err); }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.38; transform: scale(1.2); } }
+  .rail-vram-num { font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+  .rail-vram-track { height: 4px; border-radius: 99px; background: var(--fill); overflow: hidden; margin-bottom: 9px; }
+  .rail-vram-fill { height: 100%; width: 0%; border-radius: 99px; background: var(--ink); transition: width 0.4s var(--ease); }
+  .rail-gpu-links { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .rail-mini-btn {
+    height: 27px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink-2);
+    font-family: inherit; font-size: 11.5px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s ease;
+  }
+  .rail-mini-btn:hover { background: var(--white); color: var(--ink); border-color: var(--line-strong); }
 
-  /* 主工作区 */
-  .workspace { flex: 1; min-height: 0; display: flex; position: relative; }
+  /* Kuro 经典 .side-mascot-card：建筑级融入左栏底部的 Aura 看板娘卡 */
+  .side-mascot-card {
+    margin-top: auto;
+    position: relative;
+    min-height: 222px;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: linear-gradient(155deg, var(--white) 0%, var(--surface) 100%);
+    padding: 13px 14px 12px;
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    cursor: pointer;
+    transition: border-color 0.2s ease, box-shadow 0.25s ease, opacity 0.22s ease;
+  }
+  .side-mascot-card.hidden-hero { opacity: 0; pointer-events: none; }
+  .side-mascot-card:hover { border-color: var(--line-strong); box-shadow: var(--shadow-md); }
+  .side-mascot-card[data-mood="thinking"] { border-color: rgba(59, 116, 217, 0.45); }
+  .side-mascot-card[data-mood="painting"] { border-color: var(--accent-line); }
+  .side-mascot-card.collapsed { min-height: 58px; padding: 10px 12px; }
+  .mascot-card-copy { position: relative; z-index: 3; width: 100%; display: flex; flex-direction: column; gap: 5px; }
+  .mascot-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .mascot-card-name { font-size: 12px; font-weight: 700; color: var(--ink); }
+  .mascot-card-tag {
+    font-size: 10px; font-weight: 600; padding: 1px 7px; border-radius: 99px;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-line);
+  }
+  .mascot-card-text {
+    font-size: 11.5px; line-height: 1.5; color: var(--ink-2);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .mascot-card-actions {
+    position: relative; z-index: 3;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: auto; padding-top: 24px;
+  }
+  .mascot-link {
+    border: none; background: transparent; padding: 0;
+    font-family: inherit; font-size: 11.5px; font-weight: 600; color: var(--accent);
+    cursor: pointer; transition: opacity 0.15s;
+  }
+  .mascot-link:hover { opacity: 0.72; }
+  .mascot-link.muted { color: var(--ink-3); font-weight: 500; }
+  .mascot-art {
+    position: absolute; right: 2px; bottom: -22px; z-index: 2;
+    height: 158px; width: auto; object-fit: contain; pointer-events: none;
+    filter: drop-shadow(0 12px 20px rgba(23, 33, 63, 0.16));
+    transform-origin: center bottom;
+    animation: auraBreath 5.4s ease-in-out infinite;
+    transition: transform 0.35s var(--ease), opacity 0.25s ease;
+  }
+  .side-mascot-card:hover .mascot-art { transform: translateY(-3px) scale(1.02); }
+  .side-mascot-card[data-mood="painting"] .mascot-art { animation: auraPaint 1.4s ease-in-out infinite; }
+  .side-mascot-card[data-mood="thinking"] .mascot-art { animation: auraThink 2.4s ease-in-out infinite; }
+  .side-mascot-card[data-mood="sleep"] .mascot-art { opacity: 0.78; animation: auraBreath 7.2s ease-in-out infinite; }
+  .side-mascot-card.collapsed .mascot-art,
+  .side-mascot-card.collapsed .mascot-card-text,
+  .side-mascot-card.collapsed .mascot-card-actions { display: none; }
+  .mascot-collapsed-row { display: none; align-items: center; justify-content: space-between; width: 100%; }
+  .side-mascot-card.collapsed .mascot-collapsed-row { display: flex; }
+  .side-mascot-card.collapsed .mascot-card-copy { display: none; }
+  .mascot-mini-av { width: 32px; height: 32px; border-radius: 10px; object-fit: cover; border: 1px solid var(--line); }
+  @keyframes auraBreath {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3.5px); }
+  }
+  @keyframes auraThink {
+    0%, 100% { transform: translateY(0) rotate(-1deg); }
+    50% { transform: translateY(-4px) rotate(1.2deg); }
+  }
+  @keyframes auraPaint {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-5px) scale(1.02); }
+  }
 
-  /* 居中画布主列 */
+  /* ── 中栏主创作舞台 ── */
   .stage-col {
     flex: 1; min-width: 0;
     display: flex; flex-direction: column;
     position: relative;
   }
 
-  /* 顶部轻盈元数据胶囊条 */
-  .meta-bar {
-    display: none;
-    align-self: center;
-    margin: 14px 24px 0;
-    max-width: 760px; width: calc(100% - 48px);
-    background: var(--glass-strong);
+  /* 极简顶栏（零杂乱、让位于作品） */
+  .stage-topbar {
+    height: 48px; padding: 0 22px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
     backdrop-filter: blur(18px);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 8px 14px;
-    box-shadow: var(--shadow-sm);
+    flex-shrink: 0;
+    z-index: 10;
+  }
+  .meta-bar {
+    display: none; position: relative; min-width: 0; flex: 1; max-width: 680px;
+  }
+  .meta-head {
+    display: inline-flex; align-items: center; gap: 8px;
+    cursor: pointer; user-select: none; max-width: 100%;
+    padding: 4px 10px; border-radius: 9px; transition: background 0.15s;
+  }
+  .meta-head:hover { background: var(--fill); }
+  .meta-kv { display: flex; align-items: center; gap: 7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--ink-2); }
+  .kv-chip {
+    padding: 2px 8px; border-radius: 6px;
+    background: var(--fill); color: var(--ink);
+    font-size: 11.5px; font-weight: 500; flex-shrink: 0;
+  }
+  .meta-detail {
+    display: none; position: absolute; top: calc(100% + 8px); left: 0; z-index: 40;
+    width: min(600px, 72vw); padding: 14px 16px; border-radius: 16px;
+    background: var(--panel-strong); backdrop-filter: blur(22px);
+    border: 1px solid var(--line); box-shadow: var(--shadow-lg);
     font-size: 12.5px; color: var(--ink-2);
   }
-  .meta-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; user-select: none; }
-  .meta-kv { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .kv-chip {
-    padding: 2px 9px; border-radius: 99px;
-    background: var(--fill); color: var(--ink);
-    font-size: 11.5px; font-weight: 500;
-  }
-  .meta-detail { display: none; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line); }
-  .meta-bar.open .meta-detail { display: block; }
+  .meta-bar.open .meta-detail { display: block; animation: fadeRise 0.2s var(--ease); }
   .meta-code {
-    margin-top: 6px;
-    background: #f5f5f7; border-radius: 10px;
-    padding: 9px 12px; max-height: 130px; overflow: auto;
-    white-space: pre-wrap; color: #3a3a3c;
+    margin-top: 8px; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; max-height: 150px; overflow: auto;
+    white-space: pre-wrap; color: var(--ink);
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 11.5px; line-height: 1.55;
   }
+  .top-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0; }
+  .btn-soft {
+    height: 30px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid transparent; background: transparent;
+    color: var(--ink-2); font-family: inherit; font-size: 12px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 5px;
+    cursor: pointer; text-decoration: none;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .btn-soft:hover { background: var(--fill); color: var(--ink); }
+  .btn-soft.on { background: var(--white); color: var(--ink); border-color: var(--line); box-shadow: var(--shadow-sm); }
 
   /* 画廊主舞台 */
   .viewport {
-    flex: 1; min-height: 0;
-    position: relative;
+    flex: 1; min-height: 0; position: relative;
     display: flex; align-items: center; justify-content: center;
-    padding: 20px 32px 72px;
-    overflow: hidden;
+    padding: 18px 28px 66px; overflow: hidden;
   }
   .viewport.dragover::after {
-    content: "松开设为参考图（按住 Shift 松开直接透明抠图）";
-    position: absolute; inset: 18px;
-    border: 2px dashed var(--blue); border-radius: 20px;
-    background: rgba(245, 245, 247, 0.9);
+    content: "松开设为参考图（按住 Shift 透明抠图 · 按住 Alt 读取 PNG 参数）";
+    position: absolute; inset: 16px;
+    border: 1.5px dashed var(--accent); border-radius: 20px;
+    background: var(--panel-strong);
     display: grid; place-items: center;
-    font-size: 15px; font-weight: 500; color: var(--blue); z-index: 15;
+    font-size: 14px; font-weight: 600; color: var(--ink); z-index: 15;
   }
   .img-frame {
-    position: relative;
-    max-width: 100%; max-height: 100%;
+    position: relative; max-width: 100%; max-height: 100%;
     display: flex; align-items: center; justify-content: center;
-    border-radius: 16px;
-    overflow: hidden;
+    border-radius: 16px; overflow: hidden;
     box-shadow: var(--shadow-lg);
-    border: 1px solid rgba(0, 0, 0, 0.06);
-    /* 浅色苹果标准透明棋盘格 */
+    border: 1px solid rgba(23, 33, 63, 0.07);
     background-image:
-      linear-gradient(45deg, #eaecef 25%, transparent 25%),
-      linear-gradient(-45deg, #eaecef 25%, transparent 25%),
-      linear-gradient(45deg, transparent 75%, #eaecef 75%),
-      linear-gradient(-45deg, transparent 75%, #eaecef 75%);
+      linear-gradient(45deg, #eceff5 25%, transparent 25%),
+      linear-gradient(-45deg, #eceff5 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #eceff5 75%),
+      linear-gradient(-45deg, transparent 75%, #eceff5 75%);
     background-size: 16px 16px;
     background-position: 0 0, 0 8px, 8px -8px, -8px 0;
     background-color: #ffffff;
+    transition: box-shadow 0.35s var(--ease);
   }
+  body[data-theme="midnight"] .img-frame { background-image: none; background-color: #141923; border-color: rgba(255, 255, 255, 0.08); }
+  .img-frame.done-glow { box-shadow: 0 0 0 3px var(--accent-line), var(--shadow-lg); }
   .stage-img {
     display: block;
-    max-width: calc(100vw - 360px);
-    max-height: calc(100vh - 330px);
+    max-width: calc(100vw - 568px);
+    max-height: calc(100vh - 280px);
     object-fit: contain;
     cursor: zoom-in;
-    animation: stageIn 0.34s var(--ease-smooth);
-    transition: transform 0.28s var(--ease-smooth);
+    animation: stageIn 0.38s var(--ease);
   }
+  .sidebar.collapsed ~ .stage-col .stage-img,
+  .app-shell.gal-closed .stage-img { max-width: calc(100vw - 320px); }
   @keyframes stageIn {
-    from { opacity: 0; transform: scale(0.975) translateY(6px); }
+    from { opacity: 0; transform: scale(0.985) translateY(5px); }
     to { opacity: 1; transform: scale(1) translateY(0); }
   }
-  @keyframes springPop {
-    0% { opacity: 0; transform: translateY(8px) scale(0.95); }
-    100% { opacity: 1; transform: translateY(0) scale(1); }
+  @keyframes fadeRise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
   }
-  .sidebar.collapsed ~ .stage-col .stage-img { max-width: calc(100vw - 96px); }
 
-  /* Kuro Atelier 空画布 Hero 欢迎卡片 */
+  /* Kuro 编辑级欢迎页 Hero（纯深墨大标题、零彩虹渐变） */
   .hero-welcome {
-    width: min(820px, 92%);
-    display: grid; grid-template-columns: 1.15fr 0.85fr;
-    border-radius: 28px; overflow: hidden;
-    background: var(--glass-strong);
+    width: min(760px, 94%);
+    display: grid; grid-template-columns: 1.12fr 0.88fr;
+    border-radius: 26px; overflow: hidden;
+    background: var(--white);
     border: 1px solid var(--line);
     box-shadow: var(--shadow-lg);
     position: relative;
-    animation: stageIn 0.45s var(--ease-smooth);
+    animation: stageIn 0.42s var(--ease);
   }
-  .hero-welcome::before {
-    content: ""; position: absolute; inset: -15%;
-    background:
-      radial-gradient(circle at 78% 24%, rgba(213, 103, 134, 0.14), transparent 24%),
-      radial-gradient(circle at 72% 62%, rgba(94, 157, 255, 0.18), transparent 32%);
-    pointer-events: none;
-  }
-  .hero-copy { position: relative; z-index: 2; padding: 34px 32px 30px; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
-  .hero-eyebrow { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: var(--rose); text-transform: uppercase; }
-  .hero-title {
-    font-size: 30px; font-weight: 800; line-height: 1.18; letter-spacing: -0.025em;
-    background: var(--grad-brand); -webkit-background-clip: text; background-clip: text; color: transparent;
-  }
+  .hero-copy { padding: 34px 30px 30px; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+  .hero-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; color: var(--accent); }
+  .hero-title { font-size: 28px; font-weight: 700; line-height: 1.2; letter-spacing: -0.025em; color: var(--ink); }
   .hero-lead { font-size: 13px; line-height: 1.7; color: var(--ink-2); }
-  .hero-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
+  .hero-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
   .hero-chip {
-    padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line);
-    background: var(--white); color: var(--ink); font-size: 12px; font-weight: 500;
-    cursor: pointer; transition: transform 0.2s var(--ease-spring), border-color 0.16s, box-shadow 0.16s;
+    padding: 9px 11px; border-radius: 11px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink);
+    font-family: inherit; font-size: 11.5px; line-height: 1.4; text-align: left;
+    cursor: pointer; display: flex; align-items: flex-start; gap: 7px;
+    transition: border-color 0.16s, background 0.16s, transform 0.2s var(--ease);
   }
-  .hero-chip:hover { transform: translateY(-2px); border-color: var(--rose); box-shadow: var(--shadow-sm); }
+  .hero-chip:hover { background: var(--white); border-color: var(--accent-line); transform: translateY(-1px); }
+  .hero-chip-idx { font-size: 10.5px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; margin-top: 1px; }
   .hero-mascot-col {
-    position: relative; z-index: 2; min-height: 310px;
+    position: relative; min-height: 310px;
     display: flex; align-items: flex-end; justify-content: flex-start;
-    padding: 18px 18px 0 12px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(220, 236, 255, 0.25));
+    padding: 16px 16px 0 8px;
+    background: linear-gradient(180deg, var(--surface) 0%, rgba(226, 236, 250, 0.35) 100%);
   }
+  body[data-theme="midnight"] .hero-mascot-col { background: linear-gradient(180deg, #141924 0%, #1a2130 100%); }
   .hero-mascot-col img {
-    max-height: 295px; width: auto; object-fit: contain;
-    filter: drop-shadow(0 22px 32px rgba(32, 42, 74, 0.22));
-    animation: mascotFloat 4.2s ease-in-out infinite;
+    max-height: 296px; width: auto; object-fit: contain;
+    filter: drop-shadow(0 20px 28px rgba(23, 33, 63, 0.18));
+    animation: auraBreath 5.2s ease-in-out infinite;
     cursor: pointer;
   }
   .hero-mascot-bubble {
-    position: absolute; top: 18px; right: 16px; width: 174px;
-    background: var(--glass-strong); backdrop-filter: blur(16px);
-    border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px;
-    box-shadow: var(--shadow-md); font-size: 12px; line-height: 1.55; color: var(--ink-2);
+    position: absolute; top: 18px; right: 16px; width: 162px;
+    background: var(--panel-strong); border: 1px solid var(--line);
+    border-radius: 14px; padding: 10px 12px; box-shadow: var(--shadow-md);
   }
-  .hero-mascot-bubble b { display: block; color: var(--rose); font-size: 11.5px; margin-bottom: 3px; }
+  .hero-mascot-bubble b { display: block; font-size: 11.5px; color: var(--accent); margin-bottom: 4px; }
+  .hero-mascot-bubble p { font-size: 11.5px; line-height: 1.55; color: var(--ink-2); }
 
-  /* 画布左下角常驻可折叠互动看板娘（Aura 酱） */
-  .mascot-dock {
-    position: absolute; left: 16px; bottom: 16px; z-index: 12;
-    display: flex; align-items: flex-end; gap: 0;
-    pointer-events: none;
-    transition: opacity 0.25s ease, transform 0.35s var(--ease-spring);
-  }
-  .mascot-dock.hidden-hero { opacity: 0; pointer-events: none; transform: translateY(16px) scale(0.92); }
-  .mascot-figure {
-    position: relative; pointer-events: auto; cursor: pointer;
-    display: flex; flex-direction: column; align-items: center;
-    transition: transform 0.28s var(--ease-spring);
-  }
-  .mascot-img {
-    height: 184px; width: auto; object-fit: contain; display: block;
-    user-select: none; -webkit-user-drag: none;
-    filter: drop-shadow(0 14px 24px rgba(52, 72, 118, 0.24));
-    transform-origin: center bottom;
-    animation: mascotFloat 4.2s ease-in-out infinite;
-    transition: filter 0.3s ease, transform 0.25s var(--ease-spring);
-  }
-  .mascot-figure:hover .mascot-img {
-    filter: drop-shadow(0 18px 28px rgba(196, 78, 109, 0.32));
-  }
-  .mascot-dock[data-mood="thinking"] .mascot-img { animation: mascotThink 1.8s ease-in-out infinite; filter: drop-shadow(0 12px 26px rgba(94, 157, 255, 0.45)); }
-  .mascot-dock[data-mood="painting"] .mascot-img { animation: mascotPaint 0.9s ease-in-out infinite; filter: drop-shadow(0 14px 28px rgba(213, 103, 134, 0.48)); }
-  .mascot-dock[data-mood="done"] .mascot-img { animation: mascotCelebrate 0.72s var(--ease-spring) 2; }
-  .mascot-dock[data-mood="sleep"] .mascot-img { animation: mascotSleep 5.6s ease-in-out infinite; opacity: 0.9; }
-  .mascot-dock[data-mood="error"] .mascot-img { animation: mascotShake 0.45s ease 2; }
-  .mascot-dock.bouncing .mascot-img { animation: mascotCelebrate 0.62s var(--ease-spring) 1 !important; }
-  @keyframes mascotFloat {
-    0%, 100% { transform: translateY(0px) rotate(0deg); }
-    50% { transform: translateY(-7px) rotate(0.8deg); }
-  }
-  @keyframes mascotThink {
-    0%, 100% { transform: translateY(0px) rotate(-2.5deg); }
-    50% { transform: translateY(-5px) rotate(2.5deg); }
-  }
-  @keyframes mascotPaint {
-    0%, 100% { transform: translateY(0px) scale(1, 1) rotate(-1.5deg); }
-    45% { transform: translateY(-9px) scale(1.03, 0.98) rotate(2.2deg); }
-  }
-  @keyframes mascotCelebrate {
-    0%, 100% { transform: translateY(0) scale(1); }
-    40% { transform: translateY(-16px) scale(1.06, 0.96); }
-    70% { transform: translateY(-4px) scale(0.98, 1.03); }
-  }
-  @keyframes mascotSleep {
-    0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
-    50% { transform: translateY(-3px) rotate(1deg); }
-  }
-  @keyframes mascotShake {
-    0%, 100% { transform: translateX(0); }
-    25% { transform: translateX(-6px) rotate(-2deg); }
-    75% { transform: translateX(6px) rotate(2deg); }
-  }
-  .mascot-collapse-btn {
-    position: absolute; top: 6px; left: 2px;
-    width: 22px; height: 22px; border-radius: 50%;
-    border: 1px solid var(--line); background: var(--glass-strong);
-    color: var(--ink-3); font-size: 13px; line-height: 1;
-    cursor: pointer; display: grid; place-items: center;
-    opacity: 0; transition: opacity 0.18s, transform 0.2s var(--ease-spring), color 0.15s;
-    box-shadow: var(--shadow-sm);
-  }
-  .mascot-figure:hover .mascot-collapse-btn { opacity: 1; }
-  .mascot-collapse-btn:hover { color: var(--rose); transform: scale(1.1); }
-  /* 看板娘对话气泡（人物在左、气泡在右上，严格遵循 Kuro 防遮挡规范） */
-  .mascot-bubble {
-    pointer-events: auto;
-    position: absolute; left: 112px; bottom: 118px;
-    width: 224px; padding: 10px 12px; border-radius: 16px 16px 16px 4px;
-    background: var(--glass-strong);
-    backdrop-filter: saturate(180%) blur(18px);
-    -webkit-backdrop-filter: saturate(180%) blur(18px);
+  /* 精炼成图悬浮操作胶囊 */
+  .action-bar {
+    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+    display: none; align-items: center; gap: 1px;
+    padding: 4px 6px; border-radius: 99px;
+    background: var(--panel-strong);
+    backdrop-filter: saturate(160%) blur(20px);
+    -webkit-backdrop-filter: saturate(160%) blur(20px);
     border: 1px solid var(--line);
     box-shadow: var(--shadow-md);
-    font-size: 12px; line-height: 1.55; color: var(--ink);
-    opacity: 0; transform: translateY(8px) scale(0.94); pointer-events: none;
-    transition: opacity 0.24s ease, transform 0.28s var(--ease-spring);
+    z-index: 6; max-width: calc(100% - 32px);
   }
-  .mascot-bubble.show, .mascot-dock:hover .mascot-bubble {
-    opacity: 1; transform: translateY(0) scale(1); pointer-events: auto;
-  }
-  .mascot-bubble-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
-  .mascot-bubble-name { font-size: 11px; font-weight: 800; color: var(--rose); letter-spacing: 0.03em; }
-  .mascot-bubble-tag { font-size: 10px; padding: 1px 6px; border-radius: 99px; background: var(--fill); color: var(--blue); font-weight: 600; }
-  .mascot-bubble-actions { display: flex; gap: 5px; margin-top: 7px; }
-  .mascot-mini-act {
-    flex: 1; height: 24px; border-radius: 8px; border: 1px solid var(--line);
-    background: var(--white); color: var(--ink-2); font-size: 11px; font-weight: 600;
-    cursor: pointer; transition: all 0.16s ease;
-  }
-  .mascot-mini-act:hover { background: var(--grad-brand); color: #fff; border-color: transparent; }
-  /* 折叠后的 Q 版悬浮圆球 */
-  .mascot-orb {
-    display: none; pointer-events: auto;
-    width: 48px; height: 48px; border-radius: 50%; padding: 2px;
-    background: var(--grad-brand);
-    box-shadow: 0 10px 26px rgba(196, 78, 109, 0.34);
-    cursor: pointer; transition: transform 0.28s var(--ease-spring);
-  }
-  .mascot-orb:hover { transform: scale(1.1) translateY(-2px); }
-  .mascot-orb img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2px solid #fff; display: block; }
-  .mascot-dock.collapsed .mascot-figure,
-  .mascot-dock.collapsed .mascot-bubble { display: none !important; }
-  .mascot-dock.collapsed .mascot-orb { display: block; animation: springPop 0.3s var(--ease-spring); }
-  /* 完成星光粒子 */
-  .sparkle-layer { position: fixed; inset: 0; pointer-events: none; z-index: 200; overflow: hidden; }
-  .sparkle-dot {
-    position: absolute; width: 8px; height: 8px; border-radius: 50%;
-    animation: sparkleFly 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  }
-  @keyframes sparkleFly {
-    0% { opacity: 1; transform: translate(0, 0) scale(1); }
-    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2) rotate(180deg); }
-  }
-
-  /* 实时潜空间预览图 */
-  .live-preview-img {
-    display: none;
-    max-width: 280px; max-height: 280px; border-radius: 16px;
-    border: 2px solid rgba(255, 255, 255, 0.85);
-    box-shadow: 0 16px 40px rgba(94, 157, 255, 0.26);
-    object-fit: contain;
-    animation: stageIn 0.25s ease;
-  }
-  .live-preview-img.show { display: block; }
-
-  /* 队列连发条 & 历史提示词卡片 */
-  .queue-strip {
-    display: none; align-items: center; justify-content: space-between; gap: 10px;
-    margin-bottom: 8px; padding: 7px 12px; border-radius: 14px;
-    background: var(--glass-strong); border: 1px solid rgba(94, 157, 255, 0.35);
-    box-shadow: var(--shadow-sm); font-size: 12px; color: var(--ink);
-    animation: springPop 0.24s var(--ease-spring);
-  }
-  .queue-strip.show { display: flex; }
-  .queue-items { display: flex; align-items: center; gap: 6px; overflow: hidden; flex: 1; min-width: 0; }
-  .queue-chip {
-    padding: 2px 9px; border-radius: 99px; background: var(--fill); color: var(--ink-2);
-    font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px;
-  }
-  .hist-pop {
-    display: none; position: absolute; bottom: calc(100% + 12px); left: 0;
-    width: min(460px, 92vw); max-height: 360px; overflow-y: auto;
-    background: var(--glass-strong); backdrop-filter: saturate(180%) blur(24px);
-    border: 1px solid var(--line); border-radius: 18px; padding: 12px;
-    box-shadow: var(--shadow-lg); z-index: 32;
-  }
-  .hist-pop.open { display: block; animation: springPop 0.24s var(--ease-spring); }
-  .hist-row {
-    display: flex; align-items: center; gap: 10px; padding: 7px 8px;
-    border-radius: 11px; cursor: pointer; transition: background 0.14s, transform 0.16s;
-  }
-  .hist-row:hover { background: var(--fill); transform: translateX(2px); }
-  .hist-thumb { width: 38px; height: 38px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: var(--surface); }
-  .hist-txt { flex: 1; min-width: 0; }
-  .hist-main { font-size: 12px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hist-sub { font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-  .act.fav-on { color: #f59e0b; background: rgba(245, 158, 11, 0.14); }
-  .act.fav-on svg { fill: #f59e0b; stroke: #f59e0b; }
-  .thumb-fav {
-    position: absolute; top: 5px; left: 5px;
-    width: 19px; height: 19px; border-radius: 50%;
-    background: rgba(245, 158, 11, 0.92); color: #fff;
-    display: grid; place-items: center; font-size: 11px; line-height: 1;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22); pointer-events: none;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-  }
-
-  .empty {
-    text-align: center; max-width: 380px; color: var(--ink-2);
-  }
-  .empty-title { font-size: 17px; font-weight: 600; color: var(--ink); margin-bottom: 6px; letter-spacing: -0.015em; }
-  .empty-sub { font-size: 13px; line-height: 1.7; color: var(--ink-3); }
-
-  /* Apple 液态毛玻璃悬浮操作胶囊 */
-  .action-bar {
-    position: absolute;
-    bottom: 16px; left: 50%; transform: translateX(-50%);
-    display: none; align-items: center; gap: 2px;
-    padding: 5px 6px;
-    border-radius: 99px;
-    background: var(--glass-strong);
-    backdrop-filter: saturate(180%) blur(24px);
-    -webkit-backdrop-filter: saturate(180%) blur(24px);
-    border: 1px solid rgba(255, 255, 255, 0.7);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.05);
-    z-index: 6;
-  }
-  .action-bar.show { display: inline-flex; }
+  .action-bar.show { display: inline-flex; animation: fadeRise 0.24s var(--ease); }
   .act {
-    height: 32px; padding: 0 12px; border-radius: 99px;
+    height: 30px; padding: 0 9px; border-radius: 99px;
     border: none; background: transparent; color: var(--ink);
-    font-size: 12.5px; font-weight: 500;
-    display: inline-flex; align-items: center; gap: 5px;
-    cursor: pointer; white-space: nowrap; transition: background 0.14s, color 0.14s;
+    font-family: inherit; font-size: 12px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 4px;
+    cursor: pointer; white-space: nowrap;
+    transition: background 0.14s, color 0.14s, transform 0.14s;
   }
-  .act:hover { background: var(--fill); }
-  .act.on { background: rgba(0, 113, 227, 0.14); color: var(--blue); font-weight: 600; }
-  .act.danger:hover { background: rgba(255, 59, 48, 0.1); color: var(--err); }
-  .act-sep { width: 1px; height: 15px; background: var(--line-strong); margin: 0 3px; }
+  .act.icon-only { padding: 0 7px; color: var(--ink-2); }
+  .act:hover { background: var(--fill); color: var(--ink); }
+  .act:active { transform: scale(0.95); }
+  .act.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .act.fav-on { color: #c78108; background: rgba(217, 130, 11, 0.12); }
+  .act.fav-on svg { fill: #d9820b; stroke: #d9820b; }
+  .act.danger:hover { background: rgba(209, 56, 79, 0.1); color: var(--err); }
+  .act-sep { width: 1px; height: 14px; background: var(--line-strong); margin: 0 3px; flex-shrink: 0; }
 
   /* 交互式前后分屏对比滑块 */
   .cmp-wrap {
     position: relative; display: flex; align-items: center; justify-content: center;
     max-width: 100%; max-height: 100%; overflow: hidden; border-radius: 16px;
-    user-select: none; touch-action: none;
-    cursor: ew-resize; line-height: 0;
+    user-select: none; touch-action: none; cursor: ew-resize; line-height: 0;
   }
-  .cmp-wrap .stage-img { cursor: ew-resize; pointer-events: none; }
-  .cmp-before {
-    position: absolute; inset: 0; width: 100%; height: 100%;
-    object-fit: contain; pointer-events: none;
-  }
-  .cmp-divider {
-    position: absolute; top: 0; bottom: 0; width: 2px;
-    background: rgba(255, 255, 255, 0.95);
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.35);
-    pointer-events: none; transform: translateX(-1px);
-  }
+  .cmp-wrap .stage-img { cursor: ew-resize; pointer-events: none; animation: none; }
+  .cmp-before { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  .cmp-divider { position: absolute; top: 0; bottom: 0; width: 1.5px; background: rgba(255, 255, 255, 0.94); box-shadow: 0 0 10px rgba(0, 0, 0, 0.35); pointer-events: none; transform: translateX(-1px); }
   .cmp-knob {
     position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    width: 34px; height: 34px; border-radius: 50%;
-    background: rgba(255, 255, 255, 0.96); color: #1d1d1f;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
-    display: grid; place-items: center; font-size: 13px; font-weight: 700;
-    letter-spacing: -1px;
+    width: 32px; height: 32px; border-radius: 50%;
+    background: #ffffff; color: #17213f;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    display: grid; place-items: center; font-size: 12px; font-weight: 700;
   }
   .cmp-tag {
-    position: absolute; top: 12px; padding: 3px 10px; border-radius: 99px;
-    background: rgba(29, 29, 31, 0.68); color: #fff;
-    backdrop-filter: blur(8px); font-size: 11.5px; font-weight: 600;
-    line-height: 1.4; pointer-events: none;
+    position: absolute; top: 12px; padding: 3px 9px; border-radius: 99px;
+    background: rgba(23, 33, 63, 0.72); color: #fff;
+    backdrop-filter: blur(8px); font-size: 11px; font-weight: 600; line-height: 1.4; pointer-events: none;
   }
   .cmp-tag.left { left: 12px; }
   .cmp-tag.right { right: 12px; }
 
-  /* 优雅浅色毛玻璃加载层 */
+  /* 毛玻璃加载与实时潜空间预览层 */
   .busy-veil {
-    position: absolute; inset: 0; z-index: 10;
+    position: absolute; inset: 0; z-index: 12;
     display: none; flex-direction: column; align-items: center; justify-content: center;
-    background: rgba(245, 245, 247, 0.76);
-    backdrop-filter: blur(16px);
-    gap: 10px;
+    background: rgba(246, 248, 252, 0.82);
+    backdrop-filter: blur(18px); gap: 10px;
   }
+  body[data-theme="midnight"] .busy-veil { background: rgba(15, 18, 24, 0.84); }
   .busy-veil.show { display: flex; }
+  .live-preview-img {
+    display: none; max-width: 280px; max-height: 280px; border-radius: 14px;
+    border: 1px solid var(--line); box-shadow: var(--shadow-lg); object-fit: contain;
+    animation: stageIn 0.24s ease;
+  }
+  .live-preview-img.show { display: block; }
   .spinner {
-    width: 28px; height: 28px; border-radius: 50%;
-    border: 2.5px solid rgba(0, 113, 227, 0.16);
-    border-top-color: var(--blue);
-    animation: spin 0.85s linear infinite;
+    width: 24px; height: 24px; border-radius: 50%;
+    border: 2px solid var(--fill-hover); border-top-color: var(--ink);
+    animation: spin 0.8s linear infinite;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .busy-label { font-size: 14px; color: var(--ink); font-weight: 600; text-align: center; max-width: 420px; }
-  .busy-prog-wrap {
-    width: 248px; height: 6px; border-radius: 99px;
-    background: rgba(0, 0, 0, 0.08); overflow: hidden; display: none;
-  }
+  .busy-label { font-size: 13.5px; color: var(--ink); font-weight: 600; text-align: center; max-width: 420px; }
+  .busy-prog-wrap { width: 240px; height: 4px; border-radius: 99px; background: var(--fill); overflow: hidden; display: none; }
   .busy-prog-wrap.show { display: block; }
-  .busy-prog-fill {
-    height: 100%; width: 0%; border-radius: 99px;
-    background: linear-gradient(90deg, #0071e3, #34aadc);
-    transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .busy-prog-text { font-size: 11.5px; color: var(--blue); font-weight: 600; font-variant-numeric: tabular-nums; min-height: 16px; }
-  .busy-meta { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; display: flex; gap: 12px; }
-  .busy-meta span.on { color: var(--blue); font-weight: 600; }
+  .busy-prog-fill { height: 100%; width: 0%; border-radius: 99px; background: var(--ink); transition: width 0.28s var(--ease); }
+  .busy-prog-text { font-size: 11.5px; color: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; min-height: 16px; }
+  .busy-meta { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; display: flex; gap: 12px; }
+  .busy-meta span.on { color: var(--ink); font-weight: 600; }
   .busy-meta span.done { color: var(--ok); font-weight: 500; }
   .busy-cancel {
-    margin-top: 6px; height: 30px; padding: 0 14px; border-radius: 99px;
-    border: 1px solid var(--line-strong); background: rgba(255, 255, 255, 0.85);
-    color: var(--ink-2); font-size: 12px; font-weight: 500; cursor: pointer;
-    transition: background 0.14s, color 0.14s, border-color 0.14s;
+    margin-top: 4px; height: 28px; padding: 0 14px; border-radius: 99px;
+    border: 1px solid var(--line-strong); background: var(--white);
+    color: var(--ink-2); font-family: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+    transition: all 0.15s;
   }
-  .busy-cancel:hover { background: rgba(255, 59, 48, 0.1); color: var(--err); border-color: rgba(255, 59, 48, 0.3); }
+  .busy-cancel:hover { border-color: rgba(209, 56, 79, 0.4); color: var(--err); }
 
-  /* 底部悬浮 Apple Spotlight 风格输入坞 */
-  .composer-wrap {
-    padding: 0 24px 20px;
-    flex-shrink: 0;
-    position: relative;
-  }
-  .composer-inner { max-width: 780px; margin: 0 auto; position: relative; }
-
-  .ref-strip {
-    display: none; align-items: center; justify-content: space-between;
-    margin-bottom: 10px; padding: 7px 12px;
-    border-radius: 14px; background: var(--white);
-    border: 1px solid var(--line); box-shadow: var(--shadow-sm);
-  }
-  .ref-strip {
+  /* 底部极简 Spotlight 输入坞（绝对单行不换行） */
+  .composer-wrap { padding: 0 24px 18px; flex-shrink: 0; position: relative; z-index: 11; }
+  .composer-inner { max-width: 760px; margin: 0 auto; position: relative; }
+  .queue-strip {
     display: none; align-items: center; justify-content: space-between; gap: 10px;
-    margin-bottom: 8px; padding: 7px 10px 7px 8px;
-    background: var(--glass-strong); backdrop-filter: blur(16px);
-    border: 1px solid var(--line); border-radius: 14px;
-    box-shadow: var(--shadow-sm);
+    margin-bottom: 8px; padding: 7px 12px; border-radius: 12px;
+    background: var(--white); border: 1px solid var(--line);
+    box-shadow: var(--shadow-sm); font-size: 12px; color: var(--ink);
   }
-  .ref-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .ref-thumb { width: 32px; height: 32px; border-radius: 7px; object-fit: cover; border: 1px solid var(--line); }
-  .ref-next-btn {
-    height: 26px; padding: 0 11px; border-radius: 99px; border: none;
-    background: rgba(0, 113, 227, 0.11); color: var(--blue);
-    font-size: 12px; font-weight: 600; cursor: pointer;
-    transition: background 0.15s;
-  }
-  .ref-next-btn:hover { background: rgba(0, 113, 227, 0.18); }
-
-  /* 已选角色/画风组合胶囊条（告别大段英文堆砌） */
-  .combo-bar {
-    display: none; flex-wrap: wrap; align-items: center; gap: 6px;
-    margin-bottom: 8px;
-  }
+  .queue-strip.show { display: flex; animation: fadeRise 0.2s var(--ease); }
+  .queue-items { display: flex; align-items: center; gap: 6px; overflow: hidden; flex: 1; min-width: 0; }
+  .queue-chip { padding: 2px 8px; border-radius: 6px; background: var(--surface); color: var(--ink-2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+  .combo-bar { display: none; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
   .combo-bar.show { display: flex; }
   .combo-chip {
-    display: inline-flex; align-items: center; gap: 6px;
-    height: 28px; padding: 0 8px 0 11px; border-radius: 99px;
-    background: var(--white); border: 1px solid var(--line-strong);
-    box-shadow: var(--shadow-sm);
-    font-size: 12px; font-weight: 500; color: var(--ink);
+    display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px 0 10px;
+    border-radius: 99px; background: var(--white); border: 1px solid var(--line);
+    font-size: 11.5px; color: var(--ink); font-weight: 500; box-shadow: var(--shadow-sm);
   }
-  .combo-chip .tag-k { color: var(--blue); font-weight: 600; }
-  .combo-chip button {
-    width: 18px; height: 18px; border-radius: 99px; border: none;
-    background: var(--fill); color: var(--ink-2);
-    font-size: 13px; line-height: 1; cursor: pointer;
-    display: grid; place-items: center;
+  .combo-chip .k { font-size: 10.5px; font-weight: 700; color: var(--accent); }
+  .combo-chip .x { width: 16px; height: 16px; border-radius: 50%; border: none; background: transparent; color: var(--ink-3); cursor: pointer; display: grid; place-items: center; }
+  .combo-chip .x:hover { background: var(--fill); color: var(--ink); }
+  .ref-strip {
+    display: none; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 8px; padding: 7px 10px; border-radius: 14px;
+    background: var(--white); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
   }
-  .combo-chip button:hover { background: rgba(255, 59, 48, 0.14); color: var(--err); }
-
-  /* 顶部极简使用说明浮层（紧贴「怎么用」按钮正下方，避免与右上角 Toast 重叠） */
-  .help-pop {
-    display: none; position: fixed; top: 58px; right: 246px; z-index: 130;
-    width: 344px; padding: 16px 18px; border-radius: 18px;
-    background: rgba(255, 255, 255, 0.97);
-    backdrop-filter: saturate(180%) blur(24px);
-    border: 1px solid var(--line); box-shadow: var(--shadow-lg);
+  .ref-left { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .ref-thumb { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; border: 1px solid var(--line); }
+  .ref-next-btn {
+    height: 26px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--accent-line);
+    background: var(--accent-soft); color: var(--accent); font-size: 11.5px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
   }
-  .help-pop.open { display: block; animation: pop 0.16s ease; }
-  .help-title { font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 10px; }
-  .help-list { display: flex; flex-direction: column; gap: 9px; }
-  .help-item { font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
-  .help-item b { color: var(--ink); font-weight: 600; }
-  .field-hint { font-size: 11px; color: var(--ink-3); margin-top: 5px; line-height: 1.4; }
 
   .dock-card {
     background: var(--white);
     border: 1px solid var(--line);
-    border-radius: 20px;
+    border-radius: 18px;
     padding: 10px 12px 10px 16px;
     box-shadow: var(--shadow-md);
-    transition: box-shadow 0.2s, border-color 0.2s;
+    transition: border-color 0.2s, box-shadow 0.2s;
   }
   .dock-card:focus-within {
-    border-color: rgba(0, 113, 227, 0.45);
-    box-shadow: var(--shadow-md), 0 0 0 4px rgba(0, 113, 227, 0.1);
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-md), 0 0 0 3px rgba(23, 33, 63, 0.06);
   }
   .input-row { display: flex; align-items: flex-end; gap: 10px; }
   #prompt {
-    flex: 1; min-height: 40px; max-height: 132px;
-    resize: none; border: none; outline: none;
-    background: transparent; color: var(--ink);
-    font-family: inherit; font-size: 14.5px; line-height: 1.55;
-    padding: 7px 0;
+    flex: 1; min-height: 36px; max-height: 120px;
+    resize: none; border: none; outline: none; background: transparent;
+    color: var(--ink); font-family: inherit; font-size: 14px; line-height: 1.55; padding: 6px 0;
   }
   #prompt::placeholder { color: var(--ink-3); }
   .btn-primary {
-    height: 38px; padding: 0 20px; border-radius: 99px; border: none;
-    background: var(--grad-brand); color: #ffffff;
-    font-size: 13.5px; font-weight: 700; letter-spacing: 0.01em;
+    height: 36px; padding: 0 20px; border-radius: 99px; border: none;
+    background: var(--cta-bg); color: var(--cta-ink);
+    font-family: inherit; font-size: 13px; font-weight: 600;
     cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-    box-shadow: 0 10px 26px rgba(111, 116, 210, 0.28);
-    position: relative; overflow: hidden;
-    transition: transform 0.22s var(--ease-spring), box-shadow 0.2s ease, filter 0.16s;
+    transition: background 0.16s, transform 0.16s var(--ease), box-shadow 0.16s;
     flex-shrink: 0;
   }
-  .btn-primary::after {
-    content: ""; position: absolute; top: 0; left: -120%; width: 65%; height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.34), transparent);
-    transform: skewX(-24deg);
-    transition: left 0.55s ease;
-  }
-  .btn-primary:hover { transform: translateY(-1.5px); filter: brightness(1.05); box-shadow: 0 14px 32px rgba(196, 78, 109, 0.34); }
-  .btn-primary:hover::after { left: 150%; }
-  .btn-primary:active { transform: scale(0.95); }
-  .btn-primary.queue-mode { background: linear-gradient(135deg, #5e9dff, #6d78ff); }
+  .btn-primary:hover { background: var(--cta-hover); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(23, 33, 63, 0.18); }
+  .btn-primary:active { transform: scale(0.96); }
+  .btn-primary.queue-mode { background: var(--blue); color: #fff; }
 
   .dock-foot {
     display: flex; align-items: center; justify-content: space-between;
-    gap: 10px; margin-top: 8px; padding-top: 8px;
+    gap: 8px; margin-top: 8px; padding-top: 8px;
     border-top: 1px solid var(--line);
   }
-  .preset-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .preset {
-    height: 26px; padding: 0 11px; border-radius: 99px;
-    background: var(--fill); border: none;
-    color: var(--ink-2); font-size: 12px; font-weight: 500; cursor: pointer;
-    transition: background 0.14s, color 0.14s;
-  }
-  .preset:hover { background: var(--fill-hover); color: var(--ink); }
-
-  .ctrl-row { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .dock-tools { display: flex; align-items: center; gap: 4px; }
   .ctrl-btn {
-    height: 28px; padding: 0 11px; border-radius: 99px;
-    background: var(--fill); border: none;
-    color: var(--ink-2); font-size: 12px; font-weight: 500;
+    height: 27px; padding: 0 10px; border-radius: 8px;
+    background: transparent; border: 1px solid transparent;
+    color: var(--ink-2); font-family: inherit; font-size: 12px; font-weight: 500;
     display: inline-flex; align-items: center; gap: 5px;
-    cursor: pointer; transition: 0.14s;
+    cursor: pointer; white-space: nowrap; transition: all 0.15s;
   }
-  .ctrl-btn:hover { background: var(--fill-hover); color: var(--ink); }
-  .ctrl-btn.on { background: rgba(0, 113, 227, 0.12); color: var(--blue); }
+  .ctrl-btn:hover { background: var(--fill); color: var(--ink); }
+  .ctrl-btn.on, .ctrl-btn.pill-adv { background: var(--surface); border-color: var(--line); color: var(--ink); }
+  .ctrl-btn.on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
 
-  /* Apple 风格悬浮设置卡片 */
+  /* 悬浮卡片（设置、历史、体检、说明） */
   .popover {
-    display: none; position: absolute; bottom: calc(100% + 12px); right: 0;
-    width: 356px; max-height: calc(100vh - 170px); overflow-y: auto;
-    background: rgba(255, 255, 255, 0.96);
-    backdrop-filter: saturate(180%) blur(24px);
-    border: 1px solid var(--line); border-radius: 18px;
-    padding: 16px; box-shadow: var(--shadow-lg);
-    z-index: 30;
+    display: none; position: absolute; bottom: calc(100% + 10px); right: 0;
+    width: 356px; max-height: calc(100vh - 180px); overflow-y: auto;
+    background: var(--panel-strong); backdrop-filter: blur(22px);
+    border: 1px solid var(--line); border-radius: 18px; padding: 16px;
+    box-shadow: var(--shadow-lg); z-index: 35;
   }
-  .popover::-webkit-scrollbar { width: 4px; }
-  .popover::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.14); border-radius: 99px; }
-  .lora-chips { display: flex; flex-direction: column; gap: 6px; margin-bottom: 7px; }
-  .lora-chip {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 6px 9px; border-radius: 10px;
-    background: #f5f5f7; border: 1px solid var(--line);
-    font-size: 12px; color: var(--ink);
+  .popover.open { display: block; animation: fadeRise 0.2s var(--ease); }
+  .hist-pop {
+    display: none; position: absolute; bottom: calc(100% + 10px); left: 0;
+    width: min(440px, 90vw); max-height: 340px; overflow-y: auto;
+    background: var(--panel-strong); backdrop-filter: blur(22px);
+    border: 1px solid var(--line); border-radius: 18px; padding: 12px;
+    box-shadow: var(--shadow-lg); z-index: 35;
   }
-  .lora-chip-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-  .lora-chip-ctrl { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-  .lora-str { width: 58px; accent-color: var(--blue); cursor: pointer; }
-  .lora-val { font-size: 11px; color: var(--ink-2); width: 26px; text-align: right; font-variant-numeric: tabular-nums; }
-  .lora-del {
-    width: 20px; height: 20px; border-radius: 99px; border: none;
-    background: transparent; color: var(--ink-3); cursor: pointer;
-    display: grid; place-items: center; font-size: 14px; line-height: 1;
-  }
-  .lora-del:hover { background: rgba(0, 0, 0, 0.08); color: var(--err); }
+  .hist-pop.open { display: block; animation: fadeRise 0.2s var(--ease); }
+  .hist-row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; cursor: pointer; transition: background 0.14s; }
+  .hist-row:hover { background: var(--fill); }
+  .hist-thumb { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: var(--surface); }
+  .hist-txt { flex: 1; min-width: 0; }
+  .hist-main { font-size: 12px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hist-sub { font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 
-  /* Apple 风格灵感库悬浮面板（72 画风 + 136 角色） */
-  .sheet-backdrop {
-    display: none; position: fixed; inset: 0; z-index: 90;
-    background: rgba(29, 29, 31, 0.22);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    align-items: center; justify-content: center;
-    padding: 24px;
+  .health-pop {
+    display: none; position: fixed; top: 56px; left: 262px; z-index: 130;
+    width: 380px; max-height: calc(100vh - 88px); overflow-y: auto;
+    padding: 16px; border-radius: 18px;
+    background: var(--panel-strong); backdrop-filter: blur(22px);
+    border: 1px solid var(--line); box-shadow: var(--shadow-lg);
   }
-  .sheet-backdrop.open { display: flex; animation: fadeIn 0.16s ease; }
-  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-  .sheet {
-    width: min(920px, 100%); height: min(680px, calc(100vh - 64px));
-    background: rgba(255, 255, 255, 0.94);
-    backdrop-filter: saturate(180%) blur(28px);
-    -webkit-backdrop-filter: saturate(180%) blur(28px);
-    border: 1px solid rgba(255, 255, 255, 0.8);
-    border-radius: 22px;
-    box-shadow: var(--shadow-lg);
-    display: flex; flex-direction: column; overflow: hidden;
-    animation: pop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  .health-pop.open { display: block; animation: fadeRise 0.2s var(--ease); }
+  .health-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .health-title { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+  .vram-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+  .vram-top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 7px; }
+  .vram-gpu { font-weight: 600; color: var(--ink); }
+  .vram-num { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .vram-track { height: 5px; border-radius: 99px; background: var(--fill); overflow: hidden; }
+  .vram-fill { height: 100%; width: 0%; border-radius: 99px; background: var(--ink); transition: width 0.35s var(--ease); }
+  .vram-fill.warn { background: var(--warn); }
+  .vram-fill.hot { background: var(--err); }
+  .vram-sub { margin-top: 6px; font-size: 11px; color: var(--ink-3); display: flex; justify-content: space-between; }
+  .health-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .h-btn {
+    height: 31px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--white); color: var(--ink); font-family: inherit; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s;
   }
-  .sheet-head {
-    padding: 14px 18px;
-    border-bottom: 1px solid var(--line);
-    display: flex; align-items: center; gap: 12px;
+  .h-btn:hover { background: var(--fill); }
+  .h-btn.primary { background: var(--cta-bg); color: var(--cta-ink); border-color: transparent; }
+  .h-btn.primary:hover { background: var(--cta-hover); }
+  .h-btn.danger:hover { color: var(--err); border-color: rgba(209, 56, 79, 0.35); background: rgba(209, 56, 79, 0.08); }
+  .health-sec { font-size: 11px; font-weight: 600; color: var(--ink-3); margin: 10px 0 6px; display: flex; justify-content: space-between; }
+  .health-list { display: flex; flex-direction: column; gap: 5px; }
+  .health-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 9px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line); font-size: 12px; color: var(--ink); }
+  .health-row-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .health-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .health-row-note { font-size: 11px; color: var(--ink-3); flex-shrink: 0; }
+  .health-row-note.miss { color: var(--err); }
+
+  .help-pop {
+    display: none; position: fixed; top: 54px; right: 266px; z-index: 130;
+    width: 340px; padding: 16px 18px; border-radius: 16px;
+    background: var(--panel-strong); backdrop-filter: blur(22px);
+    border: 1px solid var(--line); box-shadow: var(--shadow-lg);
   }
-  .sheet-tabs { width: 348px; flex-shrink: 0; grid-template-columns: repeat(3, 1fr); }
-  .sheet-search {
-    flex: 1; height: 34px; border-radius: 99px;
-    background: var(--fill); border: 1px solid transparent;
-    padding: 0 14px; font-size: 13px; color: var(--ink); outline: none;
-    transition: background 0.15s, border-color 0.15s;
-  }
-  .sheet-search:focus { background: #fff; border-color: var(--blue); }
-  .sheet-close {
-    width: 30px; height: 30px; border-radius: 99px; border: none;
-    background: var(--fill); color: var(--ink-2); cursor: pointer;
-    display: grid; place-items: center; flex-shrink: 0;
-  }
-  .sheet-close:hover { background: var(--fill-hover); color: var(--ink); }
-  .sheet-sub {
-    padding: 10px 18px;
-    border-bottom: 1px solid var(--line);
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  }
-  .chip-scroll {
-    display: flex; align-items: center; gap: 6px;
-    overflow-x: auto; flex: 1; scrollbar-width: none;
-  }
-  .chip-scroll::-webkit-scrollbar { display: none; }
-  .filter-chip {
-    height: 27px; padding: 0 12px; border-radius: 99px; border: none;
-    background: var(--fill); color: var(--ink-2);
-    font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap;
-    transition: background 0.14s, color 0.14s;
-  }
-  .filter-chip:hover { background: var(--fill-hover); color: var(--ink); }
-  .filter-chip.on { background: var(--ink); color: #fff; }
-  .outfit-toggle {
-    display: none; align-items: center; gap: 6px; flex-shrink: 0;
-    font-size: 12px; color: var(--ink-2); cursor: pointer; user-select: none;
-  }
-  .outfit-toggle input { accent-color: var(--blue); cursor: pointer; }
-  .sheet-body {
-    flex: 1; overflow-y: auto; padding: 16px 18px 20px;
-    background: #f5f5f7;
-  }
-  .sheet-body::-webkit-scrollbar { width: 6px; }
-  .sheet-body::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.14); border-radius: 99px; }
-  .style-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px;
-  }
-  .style-card {
-    background: var(--white); border-radius: 14px; overflow: hidden;
-    border: 1px solid var(--line); cursor: pointer;
-    box-shadow: var(--shadow-sm);
-    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-    display: flex; flex-direction: column;
-  }
-  .style-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: rgba(0, 113, 227, 0.35); }
-  .style-thumb { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; background: #e8e8ed; display: block; }
-  .asset-thumb {
-    width: 100%; aspect-ratio: 4 / 5; object-fit: contain;
-    background: #fafafa; padding: 6px; display: block;
-    border-bottom: 1px solid var(--line);
-  }
-  .asset-name {
-    font-size: 12.5px; font-weight: 500; color: var(--ink);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .asset-cat {
-    align-self: flex-start; margin-top: 2px;
-    padding: 2px 7px; border-radius: 99px;
-    font-size: 10.5px; font-weight: 500;
-    background: var(--fill); color: var(--ink-2);
-  }
-  .asset-cat.pose { background: rgba(0, 113, 227, 0.1); color: var(--blue); }
-  .style-info { padding: 10px 11px 11px; display: flex; flex-direction: column; gap: 4px; }
-  .style-title { font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.3; }
-  .style-sum {
-    font-size: 11.5px; color: var(--ink-2); line-height: 1.4;
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  }
-  .style-badge {
-    align-self: flex-start; margin-top: 3px;
-    padding: 2px 7px; border-radius: 99px;
-    font-size: 10.5px; font-weight: 500;
-    background: rgba(0, 113, 227, 0.1); color: var(--blue);
-  }
-  .char-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px;
-  }
-  .char-card {
-    background: var(--white); border-radius: 14px; padding: 12px 14px;
-    border: 1px solid var(--line); cursor: pointer;
-    box-shadow: var(--shadow-sm);
-    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
-    display: flex; flex-direction: column; gap: 5px;
-  }
-  .char-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: rgba(0, 113, 227, 0.35); }
-  .char-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .char-zh { font-size: 14px; font-weight: 600; color: var(--ink); }
-  .char-fr { font-size: 11px; color: var(--ink-2); background: var(--fill); padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
-  .char-en { font-size: 11.5px; color: var(--ink-3); }
-  .char-cue {
-    font-size: 11.5px; color: var(--ink-2); line-height: 1.45;
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  }
-  .popover.open { display: block; animation: pop 0.16s ease; }
-  @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  .help-pop.open { display: block; animation: fadeRise 0.2s var(--ease); }
+  .help-title { font-size: 13.5px; font-weight: 700; color: var(--ink); margin-bottom: 10px; }
+  .help-list { display: flex; flex-direction: column; gap: 8px; }
+  .help-item { font-size: 12px; line-height: 1.55; color: var(--ink-2); }
+  .help-item b { color: var(--ink); font-weight: 600; }
+
   .field { margin-bottom: 12px; }
   .field:last-child { margin-bottom: 0; }
-  .field-label { display: block; font-size: 11.5px; font-weight: 500; color: var(--ink-2); margin-bottom: 6px; }
+  .field-label { display: block; font-size: 11.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
+  .field-hint { font-size: 11px; color: var(--ink-3); margin-top: 5px; line-height: 1.45; }
   .field-input {
-    width: 100%; height: 34px; border-radius: 10px;
-    background: #f5f5f7; border: 1px solid transparent;
-    color: var(--ink); padding: 0 11px; font-size: 12.5px; outline: none;
+    width: 100%; height: 33px; border-radius: 9px;
+    background: var(--surface); border: 1px solid var(--line);
+    color: var(--ink); padding: 0 10px; font-family: inherit; font-size: 12px; outline: none;
     transition: border-color 0.15s, background 0.15s;
   }
-  .field-input:focus { background: #fff; border-color: var(--blue); }
-
-  /* 苹果原生分段控制器 (Segmented Control) */
-  .seg {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
-    background: rgba(0, 0, 0, 0.06); padding: 3px; border-radius: 10px;
-  }
+  .field-input:focus { background: var(--white); border-color: var(--ink); }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; background: var(--fill); padding: 3px; border-radius: 9px; }
   .seg-b {
-    height: 28px; border-radius: 7.5px; border: none; background: transparent;
-    color: var(--ink-2); font-size: 12px; font-weight: 500; cursor: pointer;
-    transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+    height: 27px; border-radius: 7px; border: none; background: transparent;
+    color: var(--ink-2); font-family: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+    transition: all 0.15s;
   }
-  .seg-b.on { background: var(--white); color: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); }
+  .seg-b.on { background: var(--white); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-sm); }
+  .lora-chips { display: flex; flex-direction: column; gap: 6px; margin-bottom: 7px; }
+  .lora-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 9px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line); font-size: 12px; color: var(--ink); }
+  .lora-chip-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .lora-chip-ctrl { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .lora-str { width: 58px; accent-color: var(--ink); cursor: pointer; }
+  .lora-val { font-size: 11px; color: var(--ink-2); width: 26px; text-align: right; font-variant-numeric: tabular-nums; }
+  .lora-del { width: 20px; height: 20px; border-radius: 50%; border: none; background: transparent; color: var(--ink-3); cursor: pointer; display: grid; place-items: center; }
+  .lora-del:hover { background: var(--fill); color: var(--err); }
 
-  /* 右侧 macOS Photos 风格清爽图库侧栏 */
+  /* 灵感库悬浮面板 */
+  .sheet-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 90;
+    background: rgba(18, 24, 42, 0.28); backdrop-filter: blur(10px);
+    align-items: center; justify-content: center; padding: 24px;
+  }
+  .sheet-backdrop.open { display: flex; animation: fadeIn 0.18s ease; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .sheet {
+    width: min(980px, 94vw); height: min(720px, 88vh);
+    background: var(--white); border-radius: 22px; border: 1px solid var(--line);
+    box-shadow: var(--shadow-lg); display: flex; flex-direction: column; overflow: hidden;
+  }
+  .sheet-head { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 12px; }
+  .sheet-tabs { width: 260px; flex-shrink: 0; }
+  .sheet-search { flex: 1; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 0 12px; font-size: 12.5px; outline: none; }
+  .sheet-close { width: 32px; height: 32px; border-radius: 50%; border: none; background: var(--fill); color: var(--ink-2); cursor: pointer; display: grid; place-items: center; }
+  .sheet-sub { padding: 10px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .chip-scroll { display: flex; gap: 6px; overflow-x: auto; flex: 1; }
+  .filter-chip { height: 26px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: 11.5px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+  .filter-chip.on { background: var(--cta-bg); color: var(--cta-ink); border-color: transparent; }
+  .outfit-toggle { display: none; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); cursor: pointer; }
+  .sheet-body { flex: 1; overflow-y: auto; padding: 16px 18px; background: var(--surface); }
+  .style-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(186px, 1fr)); gap: 12px; }
+  .style-card { background: var(--white); border-radius: 14px; overflow: hidden; border: 1px solid var(--line); cursor: pointer; transition: transform 0.2s var(--ease), box-shadow 0.2s; display: flex; flex-direction: column; }
+  .style-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+  .style-thumb { width: 100%; aspect-ratio: 4/5; object-fit: cover; display: block; }
+  .asset-thumb { width: 100%; aspect-ratio: 4/5; object-fit: contain; background: var(--surface); padding: 6px; display: block; border-bottom: 1px solid var(--line); }
+  .style-info { padding: 10px 11px; display: flex; flex-direction: column; gap: 4px; }
+  .style-title { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+  .style-sum { font-size: 11px; color: var(--ink-2); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .style-badge, .asset-cat { align-self: flex-start; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 600; background: var(--accent-soft); color: var(--accent); }
+  .asset-name { font-size: 12px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .char-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(244px, 1fr)); gap: 10px; }
+  .char-card { background: var(--white); border-radius: 14px; padding: 12px 14px; border: 1px solid var(--line); cursor: pointer; display: flex; flex-direction: column; gap: 5px; transition: transform 0.18s var(--ease), border-color 0.16s; }
+  .char-card:hover { transform: translateY(-1px); border-color: var(--accent-line); }
+  .char-top { display: flex; justify-content: space-between; gap: 8px; }
+  .char-zh { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+  .char-fr { font-size: 10.5px; color: var(--ink-2); background: var(--surface); padding: 2px 7px; border-radius: 6px; }
+  .char-en { font-size: 11px; color: var(--ink-3); }
+  .char-cue { font-size: 11.5px; color: var(--ink-2); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* ── 右侧极净美术馆图库栏（零黑色遮挡文字条） ── */
   .sidebar {
-    width: 256px; flex-shrink: 0; min-height: 0; height: 100%; overflow: hidden;
+    width: 252px; flex-shrink: 0; min-height: 0; height: 100%; overflow: hidden;
     border-left: 1px solid var(--line);
-    background: rgba(255, 255, 255, 0.68);
-    backdrop-filter: blur(20px);
+    background: var(--panel);
+    backdrop-filter: blur(22px);
     display: flex; flex-direction: column;
-    transition: width 0.22s ease, opacity 0.16s ease;
+    transition: width 0.24s var(--ease), opacity 0.18s ease;
   }
   .sidebar.collapsed { width: 0; border-left: none; opacity: 0; overflow: hidden; }
   .side-head {
-    height: 44px; padding: 0 14px; flex-shrink: 0;
+    height: 48px; padding: 0 12px 0 14px; flex-shrink: 0;
     display: flex; align-items: center; justify-content: space-between;
     border-bottom: 1px solid var(--line);
     font-size: 12.5px; font-weight: 600; color: var(--ink);
   }
-  .gal-grid {
-    flex: 1; min-height: 0; overflow-y: auto; padding: 12px;
-    display: grid; grid-template-columns: repeat(2, 1fr); grid-auto-rows: 108px; gap: 10px;
-    align-content: start;
-  }
-  .gal-grid::-webkit-scrollbar { width: 5px; }
-  .gal-grid::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.14); border-radius: 99px; }
-  .gal-search-wrap {
-    padding: 8px 10px 4px;
-    background: rgba(255, 255, 255, 0.55);
-  }
+  .gal-search-wrap { padding: 9px 10px 4px; }
   .gal-search {
-    width: 100%; height: 28px; padding: 0 10px; border-radius: 8px;
-    border: 1px solid var(--line-strong); background: rgba(255, 255, 255, 0.9);
-    font-size: 11.5px; color: var(--ink); outline: none;
+    width: 100%; height: 29px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--white);
+    font-family: inherit; font-size: 11.5px; color: var(--ink); outline: none;
+    transition: border-color 0.15s;
   }
-  .gal-search:focus { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(0, 113, 227, 0.14); }
+  .gal-search:focus { border-color: var(--ink); }
   .gal-filters {
-    padding: 8px 10px 6px;
-    display: flex; flex-wrap: wrap; gap: 5px;
+    padding: 6px 10px 8px; display: flex; flex-wrap: wrap; gap: 5px;
     border-bottom: 1px solid var(--line);
-    background: rgba(255, 255, 255, 0.45);
   }
   .gal-chip {
-    height: 22px; padding: 0 8px; border-radius: 99px;
-    border: 1px solid var(--line-strong); background: rgba(255, 255, 255, 0.8);
-    color: var(--ink-2); font-size: 11px; font-weight: 500; cursor: pointer;
-    transition: all 0.14s; white-space: nowrap;
+    height: 23px; padding: 0 8px; border-radius: 7px;
+    border: 1px solid var(--line); background: var(--white);
+    color: var(--ink-2); font-family: inherit; font-size: 11px; font-weight: 500;
+    cursor: pointer; transition: all 0.14s; white-space: nowrap;
   }
-  .gal-chip:hover { color: var(--ink); border-color: rgba(0, 0, 0, 0.2); }
+  .gal-chip:hover { color: var(--ink); border-color: var(--line-strong); }
+  .gal-chip.on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); font-weight: 600; }
+  .gal-mini {
+    height: 24px; padding: 0 7px; border-radius: 7px;
+    border: 1px solid transparent; background: transparent;
+    color: var(--ink-2); font-family: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer;
+    transition: background 0.14s, color 0.14s;
+  }
+  .gal-mini:hover { background: var(--fill); color: var(--ink); }
+  .gal-mini.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); }
+  .gal-mini.danger { color: var(--err); }
+  .gal-batch {
+    display: none; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 6px 10px; border-bottom: 1px solid var(--line);
+    background: var(--accent-soft); font-size: 11.5px; color: var(--ink);
+  }
+  .gal-batch.show { display: flex; }
+  .gal-batch-btns { display: flex; gap: 4px; }
+  .gal-grid {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 10px;
+    display: grid; grid-template-columns: repeat(2, 1fr); grid-auto-rows: 109px; gap: 8px;
+    align-content: start;
+  }
+  .gal-grid::-webkit-scrollbar { width: 4px; }
+  .gal-grid::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 99px; }
   .thumb {
-    position: relative;
-    width: 100%; height: 100%; border-radius: 13px; overflow: hidden;
+    position: relative; width: 100%; height: 100%; border-radius: 11px; overflow: hidden;
     border: 2px solid transparent; background: var(--surface);
-    cursor: pointer; box-shadow: var(--shadow-sm);
-    animation: thumbPop 0.3s var(--ease-smooth) backwards;
-    transition: transform 0.22s var(--ease-spring), border-color 0.16s, box-shadow 0.2s;
+    cursor: pointer;
+    animation: thumbFade 0.28s var(--ease) backwards;
+    transition: transform 0.2s var(--ease), border-color 0.16s, box-shadow 0.2s;
   }
-  @keyframes thumbPop {
-    from { opacity: 0; transform: translateY(8px) scale(0.96); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
-  }
-  .gal-chip.on { background: var(--grad-brand); border-color: transparent; color: #fff; box-shadow: 0 4px 12px rgba(111, 116, 210, 0.24); }
+  @keyframes thumbFade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .thumb:hover { transform: scale(1.02); box-shadow: var(--shadow-md); }
+  .thumb.active { border-color: var(--ink); }
+  .thumb.selected { border-color: var(--accent); }
+  .thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* 平时零遮挡，仅悬停柔和浮现分类标签 */
   .thumb-tag {
-    position: absolute; left: 5px; bottom: 5px;
-    padding: 2px 6px; border-radius: 6px;
-    background: rgba(0, 0, 0, 0.56); color: #fff;
+    position: absolute; left: 6px; bottom: 6px;
+    padding: 2px 6px; border-radius: 5px;
+    background: rgba(18, 24, 42, 0.72); color: #fff;
     font-size: 9.5px; font-weight: 500; line-height: 1.2;
     backdrop-filter: blur(6px); pointer-events: none;
+    opacity: 0; transition: opacity 0.16s ease;
   }
-  .thumb:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1); }
-  .thumb.active { border-color: var(--blue); }
-  .thumb.selected { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(0, 113, 227, 0.25); }
-  .thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb:hover .thumb-tag { opacity: 1; }
+  .thumb-fav {
+    position: absolute; top: 5px; left: 5px;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.92); color: #d9820b;
+    display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16); pointer-events: none;
+  }
+  .thumb-fav svg { width: 10px; height: 10px; fill: #d9820b; stroke: #d9820b; }
   .thumb-check {
-    position: absolute; top: 5px; right: 5px; width: 20px; height: 20px;
-    border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.92);
-    background: rgba(0, 0, 0, 0.32); display: none;
+    position: absolute; top: 5px; right: 5px; width: 19px; height: 19px;
+    border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.92);
+    background: rgba(0, 0, 0, 0.35); display: none;
     align-items: center; justify-content: center;
     color: #fff; font-size: 11px; font-weight: 700; pointer-events: none;
   }
   .gal-grid.selecting .thumb-check { display: flex; }
-  .thumb.selected .thumb-check { background: var(--blue); border-color: #fff; }
-  .gal-batch {
-    display: none; align-items: center; justify-content: space-between; gap: 6px;
-    padding: 6px 10px; border-bottom: 1px solid var(--line);
-    background: rgba(0, 113, 227, 0.06); font-size: 11.5px; color: var(--ink);
-  }
-  .gal-batch.show { display: flex; }
-  .gal-batch-btns { display: flex; align-items: center; gap: 4px; }
-  .gal-mini {
-    height: 24px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--line-strong);
-    background: #fff; color: var(--ink); font-size: 11px; font-weight: 500; cursor: pointer;
-    transition: all 0.14s;
-  }
-  .gal-mini:hover { background: var(--fill); }
-  .gal-mini.on { background: var(--blue); color: #fff; border-color: var(--blue); }
-  .gal-mini.danger { color: var(--err); border-color: rgba(255, 59, 48, 0.35); background: #fff; }
-  .gal-mini.danger:hover { background: var(--err); color: #fff; }
+  .thumb.selected .thumb-check { background: var(--accent); border-color: #fff; }
 
-  /* 专业全屏图库浏览器（支持缩放、拖动、视频播放与完整参数面板） */
-  .lightbox {
-    display: none; position: fixed; inset: 0; z-index: 100;
-    background: rgba(18, 18, 22, 0.94);
-    backdrop-filter: blur(22px);
-    color: #f5f5f7;
-  }
+  /* 全屏图库浏览器 */
+  .lightbox { position: fixed; inset: 0; z-index: 150; display: none; background: rgba(12, 15, 22, 0.94); backdrop-filter: blur(22px); color: #f4f6fb; }
   .lightbox.open { display: flex; }
-  .lb-main {
-    flex: 1; position: relative; display: flex; align-items: center; justify-content: center;
-    overflow: hidden; min-width: 0;
-  }
-  .lb-topbar {
-    position: absolute; top: 14px; left: 16px; right: 16px; z-index: 5;
-    display: flex; align-items: center; justify-content: space-between; pointer-events: none;
-  }
-  .lb-topbar > * { pointer-events: auto; }
-  .lb-pill {
-    padding: 5px 12px; border-radius: 99px;
-    background: rgba(255, 255, 255, 0.12); backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    font-size: 12px; color: #f5f5f7; font-variant-numeric: tabular-nums;
-    display: inline-flex; align-items: center; gap: 6px;
-  }
+  .lb-main { flex: 1; min-width: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
+  .lb-topbar { height: 54px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; background: linear-gradient(180deg, rgba(0,0,0,0.5), transparent); z-index: 4; }
+  .lb-pill { display: inline-flex; align-items: center; gap: 10px; padding: 5px 12px; border-radius: 99px; background: rgba(255,255,255,0.1); font-size: 12px; color: #edf1f8; }
   .lb-actions { display: flex; align-items: center; gap: 6px; }
-  .lb-btn {
-    height: 32px; padding: 0 11px; border-radius: 99px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    background: rgba(255, 255, 255, 0.12); color: #f5f5f7;
-    font-size: 12px; font-weight: 500; cursor: pointer;
-    display: inline-flex; align-items: center; gap: 4px;
-    backdrop-filter: blur(12px); transition: background 0.14s;
-  }
-  .lb-btn:hover { background: rgba(255, 255, 255, 0.24); }
-  .lb-btn.on { background: var(--blue); border-color: var(--blue); }
-  .lb-btn.danger:hover { background: rgba(255, 59, 48, 0.85); border-color: transparent; }
-  .lb-stage {
-    width: 100%; height: 100%;
-    display: flex; align-items: center; justify-content: center;
-    cursor: grab; user-select: none; overflow: hidden;
-  }
+  .lb-btn { height: 31px; padding: 0 12px; border-radius: 99px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.08); color: #f4f6fb; font-size: 12px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+  .lb-btn:hover { background: rgba(255,255,255,0.18); }
+  .lb-btn.on { background: #fff; color: #10141c; border-color: transparent; }
+  .lb-btn.danger:hover { background: rgba(209, 56, 79, 0.3); border-color: rgba(209, 56, 79, 0.5); }
+  .lb-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; cursor: grab; user-select: none; }
   .lb-stage.dragging { cursor: grabbing; }
-  .lb-media {
-    max-width: 92%; max-height: 88%; border-radius: 10px;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
-    transform-origin: center center; transition: transform 0.08s linear;
-  }
-  .lb-nav {
-    position: absolute; top: 50%; transform: translateY(-50%); z-index: 4;
-    width: 44px; height: 44px; border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    background: rgba(255, 255, 255, 0.12); color: #fff;
-    font-size: 22px; line-height: 1; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    backdrop-filter: blur(12px); transition: background 0.14s;
-  }
-  .lb-nav:hover { background: rgba(255, 255, 255, 0.26); }
+  .lb-media { max-width: 92%; max-height: 92%; border-radius: 12px; box-shadow: 0 24px 70px rgba(0,0,0,0.55); transform-origin: center center; transition: transform 0.08s linear; }
+  .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.16); background: rgba(20,24,34,0.62); color: #fff; font-size: 22px; cursor: pointer; display: grid; place-items: center; z-index: 4; }
   .lb-nav.prev { left: 16px; }
   .lb-nav.next { right: 16px; }
-  .lb-hint {
-    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
-    font-size: 11px; color: rgba(255, 255, 255, 0.58);
-    background: rgba(0, 0, 0, 0.35); padding: 4px 12px; border-radius: 99px;
-    pointer-events: none; white-space: nowrap;
-  }
-  .lb-info {
-    width: 312px; flex-shrink: 0;
-    border-left: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(28, 28, 34, 0.88);
-    backdrop-filter: blur(20px);
-    display: flex; flex-direction: column; overflow: hidden;
-    transition: width 0.18s ease, opacity 0.15s ease;
-  }
+  .lb-hint { text-align: center; padding: 8px 0 12px; font-size: 11px; color: rgba(255,255,255,0.45); }
+  .lb-info { width: 320px; flex-shrink: 0; border-left: 1px solid rgba(255,255,255,0.1); background: rgba(16, 20, 28, 0.88); display: flex; flex-direction: column; overflow: hidden; transition: width 0.2s var(--ease), opacity 0.16s; }
   .lb-info.collapsed { width: 0; border-left: none; opacity: 0; }
-  .lb-info-head {
-    padding: 14px 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    font-size: 13px; font-weight: 600; color: #fff;
-  }
-  .lb-info-body {
-    overflow-y: auto; padding: 12px 14px;
-    display: flex; flex-direction: column; gap: 10px; font-size: 12px;
-    max-height: 46%; flex-shrink: 0;
-  }
-  .lb-gal-head {
-    padding: 8px 14px 6px;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-    font-size: 11.5px; font-weight: 600; color: rgba(255, 255, 255, 0.72);
-    display: flex; align-items: center; justify-content: space-between;
-  }
-  .lb-thumbs {
-    flex: 1; min-height: 0; overflow-y: auto; padding: 6px 12px 12px;
-    display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 92px; gap: 7px;
-    align-content: start;
-  }
-  .lb-thumbs::-webkit-scrollbar { width: 5px; }
-  .lb-thumbs::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 99px; }
-  .lb-thumb {
-    position: relative; width: 100%; height: 100%; border-radius: 8px; overflow: hidden;
-    border: 2px solid transparent; background: rgba(255, 255, 255, 0.06);
-    cursor: pointer; transition: border-color 0.14s, transform 0.14s;
-  }
-  .lb-thumb:hover { transform: scale(1.03); border-color: rgba(255, 255, 255, 0.45); }
-  .lb-thumb.active { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(0, 113, 227, 0.35); }
+  .lb-info-head { padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 13px; font-weight: 600; }
+  .lb-info-body { overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; font-size: 12px; max-height: 46%; flex-shrink: 0; }
+  .lb-gal-head { padding: 8px 14px 6px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 11.5px; font-weight: 600; color: rgba(255,255,255,0.7); display: flex; justify-content: space-between; }
+  .lb-thumbs { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 12px 12px; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 88px; gap: 7px; align-content: start; }
+  .lb-thumb { position: relative; width: 100%; height: 100%; border-radius: 8px; overflow: hidden; border: 2px solid transparent; cursor: pointer; }
+  .lb-thumb.active { border-color: #fff; }
   .lb-thumb img, .lb-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .lb-thumb-tag {
-    position: absolute; left: 3px; bottom: 3px;
-    padding: 1px 4px; border-radius: 4px;
-    background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 8.5px; pointer-events: none;
-  }
-  .lb-kv { display: flex; flex-direction: column; gap: 4px; }
-  .lb-k { color: rgba(255, 255, 255, 0.52); font-size: 11px; }
-  .lb-v { color: #f5f5f7; word-break: break-all; line-height: 1.5; }
+  .lb-thumb-tag { position: absolute; left: 3px; bottom: 3px; padding: 1px 4px; border-radius: 4px; background: rgba(0,0,0,0.65); color: #fff; font-size: 8.5px; }
+  .lb-kv { display: flex; flex-direction: column; gap: 3px; }
+  .lb-k { color: rgba(255,255,255,0.48); font-size: 11px; }
+  .lb-v { color: #eef2fa; word-break: break-all; line-height: 1.5; }
   .lb-tags { display: flex; flex-wrap: wrap; gap: 5px; }
-  .lb-tag {
-    padding: 3px 8px; border-radius: 6px;
-    background: rgba(255, 255, 255, 0.1); color: #e5e5ea; font-size: 11px;
-  }
-  .lb-code {
-    padding: 9px 10px; border-radius: 9px;
-    background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.1);
-    color: #d1d1d6; font-family: ui-monospace, Consolas, monospace;
-    font-size: 11px; line-height: 1.55; max-height: 190px; overflow-y: auto;
-    white-space: pre-wrap; word-break: break-word;
-  }
-  .lb-info-foot {
-    padding: 12px 16px; border-top: 1px solid rgba(255, 255, 255, 0.1);
-    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
-  }
+  .lb-tag { padding: 2px 8px; border-radius: 6px; background: rgba(255,255,255,0.1); color: #e5eaf5; font-size: 11px; }
+  .lb-code { padding: 9px 10px; border-radius: 9px; background: rgba(0,0,0,0.34); border: 1px solid rgba(255,255,255,0.1); color: #cfd6e6; font-family: ui-monospace, Consolas, monospace; font-size: 11px; line-height: 1.55; max-height: 160px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
+  .lb-info-foot { padding: 12px 14px; border-top: 1px solid rgba(255,255,255,0.1); display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
 
-  /* Apple 轻提示 Toast（顶部居中，不遮挡右侧图库栏） */
-  .toasts {
-    position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 120;
-    display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
-  }
+  /* 顶部居中轻提示 Toast */
+  .toasts { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 160; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
   .toast {
-    padding: 9px 15px; border-radius: 12px;
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(18px);
-    border: 1px solid var(--line);
-    color: var(--ink); font-size: 12.5px; font-weight: 500;
-    box-shadow: var(--shadow-md);
+    padding: 8px 14px; border-radius: 10px;
+    background: var(--cta-bg); color: var(--cta-ink);
+    font-size: 12px; font-weight: 500; box-shadow: var(--shadow-md);
+    animation: fadeRise 0.2s var(--ease);
   }
-  .toast.err { color: var(--err); border-color: rgba(255, 59, 48, 0.25); }
-  .toast.ok { color: #166534; border-color: rgba(40, 205, 65, 0.3); }
+  .toast.err { background: var(--err); color: #fff; }
+  .toast.ok { background: var(--cta-bg); color: var(--cta-ink); }
+  .sparkle-layer { display: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
 </style>
 </head>
 <body data-theme="kuro">
-  <header class="bar">
-    <div class="bar-left">
-      <div class="brand" onclick="showWelcomeHero()" title="点击查看 Aura 看板娘欢迎页">
-        <span class="brand-avatar">
-          <img src="/assets/aura_chibi_avatar.png" alt="Aura" onerror="this.style.display='none'" />
-        </span>
-        Aura 画廊
-        <span class="brand-sub">Atelier</span>
+<div class="app-shell">
+  <!-- 左栏：Kuro Editorial Atelier 导览与 Aura 看板娘卡 -->
+  <aside class="left-rail">
+    <div class="rail-brand" onclick="showWelcomeHero()" title="返回画室欢迎页">
+      <div class="brand-avatar">
+        <img src="/assets/aura_chibi_avatar.png" alt="Aura" onerror="this.style.display='none'" />
       </div>
-      <button id="healthBtn" class="status-pill" onclick="toggleHealth(event)" title="查看显卡显存、一键释放显存与模型就绪体检">
-        <span id="engineDot" class="led"></span>
-        <span id="engineText">检测引擎中</span>
-        <svg viewBox="0 0 24 24" style="width:12px;height:12px;opacity:0.55;"><polyline points="6 9 12 15 18 9"/></svg>
-      </button>
+      <div class="brand-text">
+        <h1>Aura Studio</h1>
+        <p>Local Atelier</p>
+      </div>
     </div>
-    <div class="bar-right">
-      <button id="themeBtn" class="btn-soft" onclick="cycleTheme()" title="切换界面主题（绯蓝画室 / 苹果极简 / 暗夜画室）">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
-        <span id="themeText">绯蓝画室</span>
-      </button>
-      <button id="soundBtn" class="btn-soft" onclick="toggleSound()" title="出图完成轻柔风铃音效开关">
-        <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-      </button>
-      <button id="helpBtn" class="btn-soft" onclick="toggleHelp(event)" title="10 秒上手指南">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2.2-2.3 3.7"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-        怎么用
-      </button>
-      <button class="btn-soft" onclick="openOutDir()">
-        <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
-        照片目录
-      </button>
-      <a class="btn-soft" href="http://127.0.0.1:7801" target="_blank">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
-        进阶版
-      </a>
-      <button id="sideToggle" class="btn-soft on" onclick="toggleSidebar()">
-        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
-        图库
-      </button>
-    </div>
-  </header>
 
-  <main class="workspace">
-    <section class="stage-col">
+    <div>
+      <div class="rail-sec-label">模型预设</div>
+      <nav class="rail-nav">
+        <button class="rail-nav-btn active" data-preset="auto" onclick="applyPresetAuto()">
+          <span>智能自动路由</span><span class="rail-nav-tag">Auto</span>
+        </button>
+        <button class="rail-nav-btn" data-preset="cyberpony" onclick="applyPresetCyberPony()">
+          <span>CyberPony 真人</span><span class="rail-nav-tag">无限制</span>
+        </button>
+        <button class="rail-nav-btn" data-preset="wai_il" onclick="applyPresetWai()">
+          <span>WAI 二次元</span><span class="rail-nav-tag">无限制</span>
+        </button>
+        <button class="rail-nav-btn" data-preset="krea2" onclick="applyPresetKrea2Nsfw()">
+          <span>Krea2 写实抓拍</span><span class="rail-nav-tag">LoRA</span>
+        </button>
+        <button class="rail-nav-btn" data-preset="anima" onclick="applyPresetAnima()">
+          <span>Anima 美学</span><span class="rail-nav-tag">二次元</span>
+        </button>
+      </nav>
+    </div>
+
+    <div class="rail-gpu-card">
+      <div class="rail-gpu-top">
+        <span class="rail-gpu-name">
+          <span id="engineDot" class="led"></span>
+          <span id="engineText">检测引擎中</span>
+        </span>
+        <span id="railVramNum" class="rail-vram-num">--</span>
+      </div>
+      <div class="rail-vram-track"><div id="railVramFill" class="rail-vram-fill"></div></div>
+      <div class="rail-gpu-links">
+        <button id="healthBtn" class="rail-mini-btn" onclick="toggleHealth(event)">模型体检</button>
+        <button class="rail-mini-btn" onclick="freeVramNow()">释放显存</button>
+      </div>
+    </div>
+
+    <!-- Kuro 经典 side-mascot-card：建筑级融入左栏，彻底告别画布漂浮贴纸 -->
+    <div id="mascotDock" class="side-mascot-card" data-mood="idle" onclick="onMascotClick()">
+      <div class="mascot-collapsed-row">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <img class="mascot-mini-av" src="/assets/aura_chibi_avatar.png" alt="Aura" />
+          <div>
+            <div class="mascot-card-name">Aura 助理</div>
+            <div style="font-size:10.5px;color:var(--ink-3);">点击展开看板娘</div>
+          </div>
+        </div>
+        <button class="mascot-link" onclick="toggleMascotCollapse(event)">展开</button>
+      </div>
+      <div class="mascot-card-copy">
+        <div class="mascot-card-head">
+          <span class="mascot-card-name">Aura</span>
+          <span id="mascotTag" class="mascot-card-tag">待命</span>
+        </div>
+        <div id="mascotText" class="mascot-card-text">输入构想按 Enter 起稿，出图中可继续打字排队。</div>
+      </div>
+      <div class="mascot-card-actions">
+        <button class="mascot-link" onclick="mascotGiveIdea(event)">换条灵感</button>
+        <button class="mascot-link muted" onclick="toggleMascotCollapse(event)">收起</button>
+      </div>
+      <img id="mascotImg" class="mascot-art" src="/assets/aura_mascot.png" alt="Aura" draggable="false" />
+    </div>
+  </aside>
+
+  <!-- 中栏：纯净作品舞台 + 单行输入坞 -->
+  <section class="stage-col">
+    <header class="stage-topbar">
       <div id="metaBar" class="meta-bar">
         <div class="meta-head" onclick="document.getElementById('metaBar').classList.toggle('open')">
           <div id="metaKv" class="meta-kv"></div>
-          <span style="color:var(--ink-3);font-size:12px;">详情</span>
+          <span style="color:var(--ink-3);font-size:11.5px;flex-shrink:0;">详情</span>
         </div>
         <div class="meta-detail">
-          <div id="metaUnderstand" style="color:var(--ink);"></div>
+          <div id="metaUnderstand" style="color:var(--ink);font-weight:500;"></div>
           <div id="metaCode" class="meta-code"></div>
         </div>
       </div>
 
-      <div id="viewport" class="viewport"
-           ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDropFile(event)">
-        <div id="stageContent" class="empty">
-          <div class="empty-title">开始创作</div>
-          <div class="empty-sub">在下方输入你想看到的画面，按 Enter 直接生成。<br/>也可以将任意图片拖到这里，一键生成透明背景 PNG。</div>
-        </div>
-
-        <div id="actionBar" class="action-bar">
-          <button id="actFavBtn" class="act" onclick="toggleFavoriteCurrent()" title="收藏/取消收藏当前作品">
-            <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-            收藏
-          </button>
-          <button class="act" onclick="reroll()" title="同词换随机种子">
-            <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-            再来一张
-          </button>
-          <button class="act" onclick="faceFixImg()" title="YOLO FaceDetailer 局部人脸精修（自动裁切高清重绘五官）">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2"/></svg>
-            修脸
-          </button>
-          <button class="act" onclick="refineImg()" title="全图低噪二遍精修（保留构图提升肌理与光影）">
-            <svg viewBox="0 0 24 24"><path d="M12 2l2.4 7.2H22l-6 4.4 2.3 7.2-6.3-4.6L5.7 20.8 8 13.6 2 9.2h7.6Z"/></svg>
-            精修
-          </button>
-          <button id="actCompareBtn" class="act" style="display:none;" onclick="toggleCompare()" title="拖拽滑块左右对比原图与处理后效果">
-            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
-            原图对比
-          </button>
-          <button class="act" onclick="upscale2x()" title="2× 锐利高清放大">
-            <svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-            高清放大
-          </button>
-          <button class="act" onclick="useAsRef()" title="设为参考图进行以图生图">
-            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-            设为参考
-          </button>
-          <button class="act" onclick="cutout()" title="输出透明背景 PNG">
-            <svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
-            透明抠图
-          </button>
-          <div class="act-sep"></div>
-          <button class="act" onclick="reuseMetaPrompt()" title="回填提示词继续修改">
-            <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-            复用词
-          </button>
-          <button class="act" onclick="copyRoutePrompt()" title="复制英文提示词">
-            <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            复制
-          </button>
-          <button class="act" onclick="downloadCurrent()" title="保存原图">
-            <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          </button>
-          <button class="act danger" onclick="deleteCurrent()" title="删除当前图片">
-            <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-          </button>
-        </div>
-
-        <div id="mascotDock" class="mascot-dock" data-mood="idle">
-          <div class="mascot-figure" onclick="onMascotClick()">
-            <button class="mascot-collapse-btn" onclick="toggleMascotCollapse(event)" title="收起看板娘为 Q 版悬浮球">–</button>
-            <img id="mascotImg" class="mascot-img" src="/assets/aura_mascot.png" alt="Aura 看板娘" draggable="false" />
-          </div>
-          <div id="mascotBubble" class="mascot-bubble">
-            <div class="mascot-bubble-head">
-              <span class="mascot-bubble-name">Aura 酱</span>
-              <span id="mascotTag" class="mascot-bubble-tag">待命</span>
-            </div>
-            <div id="mascotText">今天想画点什么呀？点我一下给你随机灵感，出图时也可以继续打下一条直接排队哦~</div>
-            <div class="mascot-bubble-actions">
-              <button class="mascot-mini-act" onclick="mascotGiveIdea(event)">✨ 给我灵感</button>
-              <button class="mascot-mini-act" onclick="mascotFreeVram(event)">🧹 释显存</button>
-            </div>
-          </div>
-          <div class="mascot-orb" onclick="toggleMascotCollapse(event)" title="唤出 Aura 看板娘">
-            <img src="/assets/aura_chibi_avatar.png" alt="Aura" />
-          </div>
-        </div>
-
-        <div id="busyVeil" class="busy-veil">
-          <img id="livePreviewImg" class="live-preview-img" src="" alt="实时采样预览" />
-          <div id="busySpinner" class="spinner"></div>
-          <div id="busyLabel" class="busy-label">正在生成...</div>
-          <div id="busyProgWrap" class="busy-prog-wrap"><div id="busyProgFill" class="busy-prog-fill"></div></div>
-          <div id="busyProgText" class="busy-prog-text"></div>
-          <div class="busy-meta">
-            <span id="st1">理解与路由</span>
-            <span id="st2">显卡渲染</span>
-            <span id="st3">完成保存</span>
-            <span id="busyTime">0.0s</span>
-          </div>
-          <button class="busy-cancel" onclick="cancelJob()">停止生成</button>
-        </div>
-      </div>
-
-      <div class="composer-wrap">
-        <div class="composer-inner">
-          <div id="advPopover" class="popover">
-            <div class="field">
-              <label class="field-label">智能改写提示词</label>
-              <div class="seg">
-                <button class="seg-b on" data-p="local" onclick="setProvider('local')">本地破甲</button>
-                <button class="seg-b" data-p="direct" onclick="setProvider('direct')">直接出图</button>
-                <button class="seg-b" data-p="minimax" onclick="setProvider('minimax')">云端精修</button>
-              </div>
-              <div id="providerHint" class="field-hint">本地破甲 Qwen3-8B：纯离线零审查，自动精准翻译为英文/Danbooru标签并锁定无限制底模</div>
-            </div>
-            <div id="localLlmBox" style="display:block;background:#f5f5f7;border-radius:12px;padding:10px;margin-bottom:12px;">
-              <div class="field" style="margin-bottom:8px;">
-                <label class="field-label">本地破甲服务（默认 Huihui-Qwen3-8B-abliterated-v2，纯 CPU 不占显存）</label>
-                <div class="seg" style="margin-bottom:7px;">
-                  <button class="seg-b" onclick="pickLocalUrl('http://127.0.0.1:8080/v1')">Qwen3破甲</button>
-                  <button class="seg-b" onclick="pickLocalUrl('http://127.0.0.1:11434/v1')">Ollama</button>
-                  <button class="seg-b" onclick="pickLocalUrl('http://127.0.0.1:1234/v1')">LMStudio</button>
-                </div>
-                <div style="display:flex;gap:6px;">
-                  <input id="localUrl" class="field-input" value="http://127.0.0.1:8080/v1" style="flex:1;background:#fff;" onchange="savePrefs()" />
-                  <button class="ctrl-btn" style="height:34px;border-radius:10px;background:#fff;box-shadow:var(--shadow-sm);" onclick="refreshLocalModels()">探测</button>
-                </div>
-              </div>
-              <div class="field" style="margin-bottom:0;">
-                <label class="field-label">模型名称（留空自动识别）</label>
-                <input id="localModel" list="localModelList" class="field-input" style="background:#fff;" placeholder="Huihui-Qwen3-8B-abliterated-v2" onchange="savePrefs()" />
-                <datalist id="localModelList"></datalist>
-              </div>
-            </div>
-            <div class="field">
-              <label class="field-label">画图模型</label>
-              <select id="ovModel" class="field-input" onchange="onModelChange()">
-                <option value="auto">自动选择（省心推荐）</option>
-                <option value="cyberpony">CyberRealisticPony V9（真人 无限制主力）</option>
-                <option value="wai_il">WAI-Illustrious v14（二次元 无限制主力）</option>
-                <option value="realvisxl">RealVisXL V5.0（真人 摄影无限制）</option>
-                <option value="anime25d">二次元 2.5D IL（2.5D 无限制）</option>
-                <option value="anima">Anima Aesthetic 1.1（二次元 无限制）</option>
-                <option value="krea2">Krea 2 Turbo（真人 需LoRA解锁）</option>
-                <option value="zit">Z-Image Turbo（真人 极速写实）</option>
-                <option value="flux3">FLUX 3 Klein（通用 有限制）</option>
-                <option value="qwen21">Qwen-Image 2.1（排版 有限制）</option>
-                <option value="h3_video">MiniMax H3 · 5 秒视频分镜词</option>
-              </select>
-            </div>
-            <div class="field">
-              <label class="field-label" style="display:flex;justify-content:space-between;align-items:center;">
-                <span>画风 / 角色增强包（LoRA，自动防冲突）</span>
-                <span id="loraCountHint" style="color:var(--ink-3);font-weight:400;">0 个已挂</span>
-              </label>
-              <div id="loraChips" class="lora-chips"></div>
-              <select id="loraPicker" class="field-input" onchange="onPickLora(this)">
-                <option value="">+ 添加适配当前底模的增强包...</option>
-              </select>
-            </div>
-            <div class="field">
-              <label class="field-label">画幅比例</label>
-              <select id="ovSize" class="field-input" onchange="updateOverrideBadge()">
-                <option value="auto">自动匹配</option>
-                <option value="port">竖图 832×1216</option>
-                <option value="sq">方图 1024×1024</option>
-                <option value="land">横图 1216×832</option>
-                <option value="wide">宽屏 1344×768</option>
-              </select>
-            </div>
-            <div class="field">
-              <label class="field-label">一次生成几张</label>
-              <div class="seg">
-                <button class="seg-b on" data-b="1" onclick="setBatch(1)">1 张</button>
-                <button class="seg-b" data-b="2" onclick="setBatch(2)">2 张</button>
-                <button class="seg-b" data-b="4" onclick="setBatch(4)">4 张</button>
-              </div>
-            </div>
-            <div class="field">
-              <label class="field-label">进阶参数微调（选填，留空用官方最优值）</label>
-              <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px;">
-                <input id="ovSeed" class="field-input" placeholder="Seed 留空随机" onchange="updateOverrideBadge()" />
-                <input id="ovSteps" class="field-input" placeholder="步数 自动" onchange="updateOverrideBadge()" />
-                <input id="ovCfg" class="field-input" placeholder="CFG 自动" onchange="updateOverrideBadge()" />
-              </div>
-            </div>
-            <div class="field">
-              <label class="field-label">不想出现的元素（选填）</label>
-              <input id="ovNeg" class="field-input" placeholder="留空自动屏蔽畸形手脚与水印" />
-            </div>
-          </div>
-
-          <div id="histPop" class="hist-pop">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding:0 4px;">
-              <b style="font-size:13px;color:var(--ink);">最近提示词历史</b>
-              <span style="font-size:11px;color:var(--ink-3);">点击一键回填</span>
-            </div>
-            <div id="histBody"></div>
-          </div>
-
-          <div id="queueStrip" class="queue-strip">
-            <div class="queue-items">
-              <span class="led busy"></span>
-              <b id="queueCountText" style="white-space:nowrap;">排队中 0 条</b>
-              <div id="queueChips" style="display:flex;gap:5px;overflow:hidden;"></div>
-            </div>
-            <button class="gal-mini danger" onclick="clearQueue()">清空队列</button>
-          </div>
-
-          <div id="comboBar" class="combo-bar"></div>
-
-          <div id="refStrip" class="ref-strip">
-            <div class="ref-left">
-              <img id="refThumb" class="ref-thumb" src="" />
-              <span id="refLabel" style="font-size:12.5px;color:var(--ink);font-weight:600;">参考图模式</span>
-              <div class="seg" style="width:214px;">
-                <button class="seg-b" data-d="0.45" onclick="setDenoise(0.45)" title="基本保留原图，只做小幅修改">保留原图</button>
-                <button class="seg-b on" data-d="0.65" onclick="setDenoise(0.65)" title="保留姿势构图，替换角色或风格">换角推荐</button>
-                <button class="seg-b" data-d="0.80" onclick="setDenoise(0.80)" title="大幅重绘，仅参考大致构图">大改重绘</button>
-              </div>
-              <button id="refNextBtn" class="ref-next-btn" style="display:none;" onclick="onRefNextStep()"></button>
-            </div>
-            <button class="btn-soft" style="height:26px;padding:0 10px;" onclick="clearRef()">取消</button>
-          </div>
-
-          <div class="dock-card">
-            <div class="input-row">
-              <textarea id="prompt" rows="1" placeholder="描述你想看到的画面，按 Enter 直接生成（Shift + Enter 换行）"></textarea>
-              <button id="goBtn" class="btn-primary" onclick="generate()">生成</button>
-            </div>
-            <div class="dock-foot">
-              <div class="preset-row">
-                <button class="preset" onclick="applyPresetCyberPony()" title="切换至 CyberRealisticPony V9 真人无限制主力">CyberPony 真人</button>
-                <button class="preset" onclick="applyPresetWai()" title="切换至 WAI-Illustrious v14 二次元无限制主力">WAI 二次元</button>
-                <button class="preset" onclick="applyPresetKrea2Nsfw()" title="自动切换 Krea 2 Turbo 并挂载 NSFW V5 写实抓拍 LoRA">Krea2 抓拍</button>
-                <button class="preset" onclick="applyPresetAnima()" title="自动切换 Anima Aesthetic 1.1（二次元 无限制）">Anima 二次元</button>
-              </div>
-              <div class="ctrl-row">
-                <button id="histBtn" class="ctrl-btn" onclick="toggleHistPop(event)" title="最近用过的提示词，点击一键回填">
-                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
-                  历史词
-                </button>
-                <label class="ctrl-btn" title="读取任意 ComfyUI / WebUI / Aura PNG 里的提示词与种子一键复刻">
-                  <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                  读图参数
-                  <input type="file" accept="image/png,image/webp" style="display:none" onchange="readPngInfo(this.files[0]);this.value=''" />
-                </label>
-                <button id="inspireBtn" class="ctrl-btn" onclick="openInspire()" title="72 套精选画风与 136 位内置角色词库">
-                  <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
-                  灵感
-                </button>
-                <label class="ctrl-btn" title="上传本地图片生成透明 PNG">
-                  <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                  传图抠图
-                  <input type="file" accept="image/*" style="display:none" onchange="uploadForCutout(this.files[0]);this.value=''" />
-                </label>
-                <button id="advBtn" class="ctrl-btn" onclick="toggleAdv(event)">
-                  <svg viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-                  <span id="advText">自动</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <aside id="sidebar" class="sidebar">
-      <div class="side-head">
-        <span id="galTitle">图库</span>
-        <div style="display:flex;align-items:center;gap:4px;">
-          <button id="galSelectBtn" class="gal-mini" onclick="toggleSelectMode()" title="多选批量删除">选择</button>
-          <button class="gal-mini" onclick="openFullscreenGallery()" title="全屏逐张查看细节与参数">全屏</button>
-          <button class="gal-mini" onclick="loadGallery()">刷新</button>
-        </div>
-      </div>
-      <div class="gal-search-wrap">
-        <input id="galSearch" class="gal-search" placeholder="搜索提示词 / 模型 / 文件名..." oninput="renderGallery()" />
-      </div>
-      <div id="galFilters" class="gal-filters"></div>
-      <div id="galBatch" class="gal-batch">
-        <span id="galSelCount">已选 0</span>
-        <div class="gal-batch-btns">
-          <button id="galAllBtn" class="gal-mini" onclick="toggleSelectAll()">全选</button>
-          <button class="gal-mini danger" onclick="deleteSelected()">删除</button>
-        </div>
-      </div>
-      <div id="gallery" class="gal-grid"></div>
-    </aside>
-  </main>
-
-  <div id="healthPop" class="health-pop">
-    <div class="health-head">
-      <div class="health-title">引擎状态与模型体检</div>
-      <button class="btn-soft" style="height:26px;padding:0 9px;font-size:11.5px;" onclick="loadHealth(true)">刷新</button>
-    </div>
-    <div id="healthBody" style="font-size:12px;color:var(--ink-3);">正在体检中...</div>
-  </div>
-
-  <div id="helpPop" class="help-pop">
-    <div class="help-title">10 秒上手指南（Aura Studio v6.0）</div>
-    <div class="help-list">
-      <div class="help-item"><b>1. 一句话出图：</b>在底部输入中文（如「海边日落人像」），按 <b>Enter</b> 由本地破甲 Qwen3-8B 自动翻译并匹配无限制底模。</div>
-      <div class="help-item"><b>2. 局部修脸 &amp; 对比：</b>成图下方点 <b>修脸</b> 自动裁切五官高清重绘；修脸/精修/超分/抠图后点 <b>原图对比</b> 可拖拽滑块像素级对比。</div>
-      <div class="help-item"><b>3. 快捷参考图 &amp; 抠图：</b><b>Ctrl+V</b> 粘贴截图或拖入图片直接设为参考图（按住 <b>Shift</b> 拖入直接透明抠图）。</div>
-      <div class="help-item"><b>4. 显存管理 &amp; 体检：</b>点击左上角显卡胶囊可查看 9 大底模绿灯体检、<b>一键释放显存</b> 或 <b>关闭后台引擎</b>。</div>
-    </div>
-  </div>
-
-  <div id="inspireSheet" class="sheet-backdrop" onclick="if(event.target===this)closeInspire()">
-    <div class="sheet">
-      <div class="sheet-head">
-        <div class="seg sheet-tabs">
-          <button class="seg-b on" data-it="styles" onclick="switchInspireTab('styles')">风格走廊</button>
-          <button class="seg-b" data-it="characters" onclick="switchInspireTab('characters')">角色库</button>
-          <button class="seg-b" data-it="my_assets" onclick="switchInspireTab('my_assets')">我的素材包</button>
-        </div>
-        <input id="inspireSearch" class="sheet-search" placeholder="搜索画风、角色名、作品或别名..." oninput="renderInspireGrid()" />
-        <button class="sheet-close" onclick="closeInspire()" title="关闭 (Esc)">
-          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      <div class="top-actions">
+        <button id="themeBtn" class="btn-soft" onclick="cycleTheme()" title="切换浅色 / 暗夜主题">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+          <span id="themeText">画室浅色</span>
+        </button>
+        <button id="soundBtn" class="btn-soft" onclick="toggleSound()" title="完成轻提示音开关">
+          <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+        </button>
+        <button id="helpBtn" class="btn-soft" onclick="toggleHelp(event)" title="操作指南">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2.2-2.3 3.7"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </button>
+        <button class="btn-soft" onclick="openOutDir()" title="打开输出文件夹">
+          <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+        </button>
+        <a class="btn-soft" href="http://127.0.0.1:7801" target="_blank" title="打开进阶工作台">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        </a>
+        <button id="sideToggle" class="btn-soft on" onclick="toggleSidebar()" title="展开/收起右侧图库">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
+          图库
         </button>
       </div>
-      <div class="sheet-sub">
-        <div id="inspireFilters" class="chip-scroll"></div>
-        <label id="outfitToggle" class="outfit-toggle">
-          <input id="includeOutfit" type="checkbox" checked />
-          包含官方服装
-        </label>
-        <button id="assetRefreshBtn" class="btn-soft" style="display:none;height:27px;padding:0 10px;font-size:12px;" onclick="refreshMyAssets()">刷新目录</button>
-      </div>
-      <div id="inspireBody" class="sheet-body"></div>
-    </div>
-  </div>
+    </header>
 
-  <div id="lightbox" class="lightbox">
-    <div class="lb-main">
-      <div class="lb-topbar">
-        <div class="lb-pill">
-          <span id="lbCounter">0 / 0</span>
-          <span style="opacity:0.45;">·</span>
-          <span id="lbFilename" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
-        </div>
-        <div class="lb-actions">
-          <button class="lb-btn" onclick="lbResetZoom()" title="重置缩放">1:1</button>
-          <button id="lbInfoToggle" class="lb-btn on" onclick="toggleLbInfo()" title="显示/隐藏参数栏">参数</button>
-          <button class="lb-btn" onclick="downloadCurrent()">下载</button>
-          <button class="lb-btn danger" onclick="lbDeleteCurrent()">删除</button>
-          <button class="lb-btn" onclick="closeLightbox()" title="退出全屏 (Esc)">关闭</button>
-        </div>
+    <div id="viewport" class="viewport"
+         ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDropFile(event)">
+      <div id="stageContent" class="empty"></div>
+
+      <div id="actionBar" class="action-bar">
+        <button id="actFavBtn" class="act" onclick="toggleFavoriteCurrent()" title="收藏 / 取消收藏">
+          <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          收藏
+        </button>
+        <button class="act" onclick="reroll()" title="同词换随机种子重绘">
+          <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          重绘
+        </button>
+        <button class="act" onclick="faceFixImg()" title="YOLO FaceDetailer 局部人脸精修">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2"/></svg>
+          修脸
+        </button>
+        <button class="act" onclick="refineImg()" title="全图低噪二遍精修">
+          <svg viewBox="0 0 24 24"><path d="M12 2l2.4 7.2H22l-6 4.4 2.3 7.2-6.3-4.6L5.7 20.8 8 13.6 2 9.2h7.6Z"/></svg>
+          精修
+        </button>
+        <button id="actCompareBtn" class="act" style="display:none;" onclick="toggleCompare()" title="左右滑块对比原图与处理效果">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+          对比
+        </button>
+        <button class="act" onclick="upscale2x()" title="2× 锐利高清放大">
+          <svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          超分
+        </button>
+        <button class="act" onclick="useAsRef()" title="设为参考图（Img2Img）">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          参考
+        </button>
+        <button class="act" onclick="cutout()" title="生成透明通道 PNG">
+          <svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+          抠图
+        </button>
+        <div class="act-sep"></div>
+        <button class="act icon-only" onclick="reuseMetaPrompt()" title="复用提示词">
+          <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </button>
+        <button class="act icon-only" onclick="copyRoutePrompt()" title="复制英文提示词">
+          <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </button>
+        <button class="act icon-only" onclick="downloadCurrent()" title="下载原图">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+        <button class="act icon-only danger" onclick="deleteCurrent()" title="删除当前作品">
+          <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        </button>
       </div>
-      <button class="lb-nav prev" onclick="lbStep(-1)" title="上一张 (←)">‹</button>
-      <div id="lbStage" class="lb-stage" onwheel="lbOnWheel(event)" ondblclick="lbToggleZoom()" onmousedown="lbStartDrag(event)">
-        <img id="lightboxImg" class="lb-media" src="" draggable="false" />
-        <video id="lightboxVideo" class="lb-media" controls autoplay loop playsinline style="display:none;"></video>
+
+      <div id="busyVeil" class="busy-veil">
+        <img id="livePreviewImg" class="live-preview-img" src="" alt="实时采样预览" />
+        <div id="busySpinner" class="spinner"></div>
+        <div id="busyLabel" class="busy-label">正在生成...</div>
+        <div id="busyProgWrap" class="busy-prog-wrap"><div id="busyProgFill" class="busy-prog-fill"></div></div>
+        <div id="busyProgText" class="busy-prog-text"></div>
+        <div class="busy-meta">
+          <span id="st1">理解与路由</span>
+          <span id="st2">显卡渲染</span>
+          <span id="st3">完成保存</span>
+          <span id="busyTime">0.0s</span>
+        </div>
+        <button class="busy-cancel" onclick="cancelJob()">停止生成</button>
       </div>
-      <button class="lb-nav next" onclick="lbStep(1)" title="下一张 (→)">›</button>
-      <div class="lb-hint">←/→ 切换 · 滚轮缩放 · 双击放大/还原 · 拖动平移 · Esc 退出</div>
     </div>
-    <aside id="lbInfo" class="lb-info">
-      <div class="lb-info-head">详情与生成参数</div>
-      <div id="lbInfoBody" class="lb-info-body"></div>
-      <div class="lb-gal-head">
-        <span>图库预览</span>
-        <span id="lbGalCount" style="color:rgba(255,255,255,0.45);font-weight:400;"></span>
+
+    <div class="composer-wrap">
+      <div class="composer-inner">
+        <div id="advPopover" class="popover">
+          <div class="field">
+            <label class="field-label">提示词编译引擎</label>
+            <div class="seg">
+              <button class="seg-b on" data-p="local" onclick="setProvider('local')">本地破甲</button>
+              <button class="seg-b" data-p="direct" onclick="setProvider('direct')">直接出图</button>
+              <button class="seg-b" data-p="minimax" onclick="setProvider('minimax')">云端精修</button>
+            </div>
+            <div id="providerHint" class="field-hint">本地破甲 Qwen3-8B：纯离线零审查，自动精准翻译并锁定无限制底模</div>
+          </div>
+          <div id="localLlmBox" style="display:block;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:12px;">
+            <div class="field" style="margin-bottom:8px;">
+              <label class="field-label">本地 LLM 服务（纯 CPU 零显存）</label>
+              <div class="seg" style="margin-bottom:7px;">
+                <button class="seg-b" onclick="pickLocalUrl('http://127.0.0.1:8080/v1')">Qwen3破甲</button>
+                <button class="seg-b" onclick="pickLocalUrl('http://127.0.0.1:11434/v1')">Ollama</button>
+                <button class="seg-b" onclick="pickLocalUrl('http://127.0.0.1:1234/v1')">LMStudio</button>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <input id="localUrl" class="field-input" value="http://127.0.0.1:8080/v1" style="flex:1;background:var(--white);" onchange="savePrefs()" />
+                <button class="ctrl-btn pill-adv" style="height:33px;" onclick="refreshLocalModels()">探测</button>
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label class="field-label">模型名称（留空自动识别）</label>
+              <input id="localModel" list="localModelList" class="field-input" style="background:var(--white);" placeholder="Huihui-Qwen3-8B-abliterated-v2" onchange="savePrefs()" />
+              <datalist id="localModelList"></datalist>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label">底模选择</label>
+            <select id="ovModel" class="field-input" onchange="onModelChange()">
+              <option value="auto">自动选择（省心推荐）</option>
+              <option value="cyberpony">CyberRealisticPony V9（真人 无限制主力）</option>
+              <option value="wai_il">WAI-Illustrious v14（二次元 无限制主力）</option>
+              <option value="realvisxl">RealVisXL V5.0（真人 摄影无限制）</option>
+              <option value="anime25d">二次元 2.5D IL（2.5D 无限制）</option>
+              <option value="anima">Anima Aesthetic 1.1（二次元 无限制）</option>
+              <option value="krea2">Krea 2 Turbo（真人 需LoRA解锁）</option>
+              <option value="zit">Z-Image Turbo（真人 极速写实）</option>
+              <option value="flux3">FLUX 3 Klein（通用 有限制）</option>
+              <option value="qwen21">Qwen-Image 2.1（排版 有限制）</option>
+              <option value="h3_video">MiniMax H3 · 5 秒视频分镜词</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" style="display:flex;justify-content:space-between;">
+              <span>增强包（LoRA，自动防冲突）</span>
+              <span id="loraCountHint" style="color:var(--ink-3);font-weight:400;">0 个已挂</span>
+            </label>
+            <div id="loraChips" class="lora-chips"></div>
+            <select id="loraPicker" class="field-input" onchange="onPickLora(this)">
+              <option value="">+ 添加适配当前底模的增强包...</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label">画幅比例</label>
+            <select id="ovSize" class="field-input" onchange="updateOverrideBadge()">
+              <option value="auto">自动匹配</option>
+              <option value="port">竖图 832×1216</option>
+              <option value="sq">方图 1024×1024</option>
+              <option value="land">横图 1216×832</option>
+              <option value="wide">宽屏 1344×768</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label">单次出图数量</label>
+            <div class="seg">
+              <button class="seg-b on" data-b="1" onclick="setBatch(1)">1 张</button>
+              <button class="seg-b" data-b="2" onclick="setBatch(2)">2 张</button>
+              <button class="seg-b" data-b="4" onclick="setBatch(4)">4 张</button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label">进阶参数（留空用官方最优值）</label>
+            <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px;">
+              <input id="ovSeed" class="field-input" placeholder="Seed 随机" onchange="updateOverrideBadge()" />
+              <input id="ovSteps" class="field-input" placeholder="步数 自动" onchange="updateOverrideBadge()" />
+              <input id="ovCfg" class="field-input" placeholder="CFG 自动" onchange="updateOverrideBadge()" />
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label">负面提示词（选填）</label>
+            <input id="ovNeg" class="field-input" placeholder="留空自动屏蔽畸形手脚与水印" />
+          </div>
+        </div>
+
+        <div id="histPop" class="hist-pop">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding:0 4px;">
+            <b style="font-size:12.5px;color:var(--ink);">最近提示词历史</b>
+            <span style="font-size:11px;color:var(--ink-3);">点击回填</span>
+          </div>
+          <div id="histBody"></div>
+        </div>
+
+        <div id="queueStrip" class="queue-strip">
+          <div class="queue-items">
+            <span class="led busy"></span>
+            <b id="queueCountText" style="white-space:nowrap;">排队中 0 条</b>
+            <div id="queueChips" style="display:flex;gap:5px;overflow:hidden;"></div>
+          </div>
+          <button class="gal-mini danger" onclick="clearQueue()">清空队列</button>
+        </div>
+
+        <div id="comboBar" class="combo-bar"></div>
+
+        <div id="refStrip" class="ref-strip">
+          <div class="ref-left">
+            <img id="refThumb" class="ref-thumb" src="" />
+            <span id="refLabel" style="font-size:12px;color:var(--ink);font-weight:600;">参考图模式</span>
+            <div class="seg" style="width:210px;">
+              <button class="seg-b" data-d="0.45" onclick="setDenoise(0.45)">保留原图</button>
+              <button class="seg-b on" data-d="0.65" onclick="setDenoise(0.65)">换角推荐</button>
+              <button class="seg-b" data-d="0.80" onclick="setDenoise(0.80)">大改重绘</button>
+            </div>
+            <button id="refNextBtn" class="ref-next-btn" style="display:none;" onclick="onRefNextStep()"></button>
+          </div>
+          <button class="btn-soft" style="height:26px;padding:0 10px;" onclick="clearRef()">取消</button>
+        </div>
+
+        <div class="dock-card">
+          <div class="input-row">
+            <textarea id="prompt" rows="1" placeholder="描述你想看到的画面，按 Enter 直接生成（Shift + Enter 换行）"></textarea>
+            <button id="goBtn" class="btn-primary" onclick="generate()">生成</button>
+          </div>
+          <div class="dock-foot">
+            <div class="dock-tools">
+              <button id="histBtn" class="ctrl-btn" onclick="toggleHistPop(event)" title="最近用过的提示词">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+                历史词
+              </button>
+              <label class="ctrl-btn" title="读取 PNG 提示词与种子参数">
+                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                读图参数
+                <input type="file" accept="image/png,image/webp" style="display:none" onchange="readPngInfo(this.files[0]);this.value=''" />
+              </label>
+              <button id="inspireBtn" class="ctrl-btn" onclick="openInspire()" title="画风走廊、角色库与本地素材包">
+                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+                灵感库
+              </button>
+              <label class="ctrl-btn" title="上传本地图片一键透明抠图">
+                <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                传图抠图
+                <input type="file" accept="image/*" style="display:none" onchange="uploadForCutout(this.files[0]);this.value=''" />
+              </label>
+            </div>
+            <button id="advBtn" class="ctrl-btn pill-adv" onclick="toggleAdv(event)">
+              <svg viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+              <span id="advText">自动</span>
+            </button>
+          </div>
+        </div>
       </div>
-      <div id="lbThumbs" class="lb-thumbs"></div>
-      <div class="lb-info-foot" style="grid-template-columns:1fr 1fr 1fr;">
-        <button class="lb-btn" style="justify-content:center;" onclick="lbCopyPrompt()">复制词</button>
-        <button class="lb-btn" style="justify-content:center;" onclick="lbLockSeed()" title="锁定当前种子和模型用于微调复现">锁种子</button>
-        <button class="lb-btn on" style="justify-content:center;" onclick="lbReusePrompt()">复用词</button>
+    </div>
+  </section>
+
+  <!-- 右栏：极净美术馆图库 -->
+  <aside id="sidebar" class="sidebar">
+    <div class="side-head">
+      <span id="galTitle">图库</span>
+      <div style="display:flex;align-items:center;gap:2px;">
+        <button id="galSelectBtn" class="gal-mini" onclick="toggleSelectMode()">选择</button>
+        <button class="gal-mini" onclick="openFullscreenGallery()">全屏</button>
+        <button class="gal-mini" onclick="loadGallery()">刷新</button>
       </div>
-    </aside>
+    </div>
+    <div class="gal-search-wrap">
+      <input id="galSearch" class="gal-search" placeholder="搜索提示词、模型或文件名..." oninput="renderGallery()" />
+    </div>
+    <div id="galFilters" class="gal-filters"></div>
+    <div id="galBatch" class="gal-batch">
+      <span id="galSelCount">已选 0</span>
+      <div class="gal-batch-btns">
+        <button id="galAllBtn" class="gal-mini" onclick="toggleSelectAll()">全选</button>
+        <button class="gal-mini danger" onclick="deleteSelected()">删除</button>
+      </div>
+    </div>
+    <div id="gallery" class="gal-grid"></div>
+  </aside>
+</div>
+
+<div id="healthPop" class="health-pop">
+  <div class="health-head">
+    <div class="health-title">引擎状态与模型体检</div>
+    <button class="btn-soft" style="height:26px;padding:0 9px;font-size:11.5px;" onclick="loadHealth(true)">刷新</button>
   </div>
-  <div id="sparkleLayer" class="sparkle-layer"></div>
-  <div id="toasts" class="toasts"></div>
+  <div id="healthBody" style="font-size:12px;color:var(--ink-3);">正在体检中...</div>
+</div>
+
+<div id="helpPop" class="help-pop">
+  <div class="help-title">操作指南</div>
+  <div class="help-list">
+    <div class="help-item"><b>一句话起稿：</b>在底部输入中文按 <b>Enter</b>，本地破甲模型自动翻译并匹配无限制底模；生成中可继续输入直接入队。</div>
+    <div class="help-item"><b>局部修脸与对比：</b>点 <b>修脸</b> 自动裁切五官高清重绘；修脸、精修或超分后点 <b>对比</b> 可左右拖拽核对细节。</div>
+    <div class="help-item"><b>参考图与参数复刻：</b><b>Ctrl+V</b> 粘贴截图或拖图设为参考；按住 <b>Shift</b> 拖图直抠透明 PNG；按住 <b>Alt</b> 拖图读取 PNG 元数据。</div>
+    <div class="help-item"><b>显存管理：</b>左侧显卡卡片可随时查看显存占用、一键释放显存或打开完整模型体检。</div>
+  </div>
+</div>
+
+<div id="inspireSheet" class="sheet-backdrop" onclick="if(event.target===this)closeInspire()">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="seg sheet-tabs">
+        <button class="seg-b on" data-it="styles" onclick="switchInspireTab('styles')">风格走廊</button>
+        <button class="seg-b" data-it="characters" onclick="switchInspireTab('characters')">角色库</button>
+        <button class="seg-b" data-it="my_assets" onclick="switchInspireTab('my_assets')">我的素材包</button>
+      </div>
+      <input id="inspireSearch" class="sheet-search" placeholder="搜索画风、角色名、作品或别名..." oninput="renderInspireGrid()" />
+      <button class="sheet-close" onclick="closeInspire()" title="关闭 (Esc)">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="sheet-sub">
+      <div id="inspireFilters" class="chip-scroll"></div>
+      <label id="outfitToggle" class="outfit-toggle">
+        <input id="includeOutfit" type="checkbox" checked />
+        包含官方服装
+      </label>
+      <button id="assetRefreshBtn" class="btn-soft" style="display:none;height:27px;padding:0 10px;font-size:12px;" onclick="refreshMyAssets()">刷新目录</button>
+    </div>
+    <div id="inspireBody" class="sheet-body"></div>
+  </div>
+</div>
+
+<div id="lightbox" class="lightbox">
+  <div class="lb-main">
+    <div class="lb-topbar">
+      <div class="lb-pill">
+        <span id="lbCounter">0 / 0</span>
+        <span style="opacity:0.45;">·</span>
+        <span id="lbFilename" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+      </div>
+      <div class="lb-actions">
+        <button class="lb-btn" onclick="lbResetZoom()">1:1</button>
+        <button id="lbInfoToggle" class="lb-btn on" onclick="toggleLbInfo()">参数</button>
+        <button class="lb-btn" onclick="downloadCurrent()">下载</button>
+        <button class="lb-btn danger" onclick="lbDeleteCurrent()">删除</button>
+        <button class="lb-btn" onclick="closeLightbox()">关闭</button>
+      </div>
+    </div>
+    <button class="lb-nav prev" onclick="lbStep(-1)">‹</button>
+    <div id="lbStage" class="lb-stage" onwheel="lbOnWheel(event)" ondblclick="lbToggleZoom()" onmousedown="lbStartDrag(event)">
+      <img id="lightboxImg" class="lb-media" src="" draggable="false" />
+      <video id="lightboxVideo" class="lb-media" controls autoplay loop playsinline style="display:none;"></video>
+    </div>
+    <button class="lb-nav next" onclick="lbStep(1)">›</button>
+    <div class="lb-hint">←/→ 切换 · 滚轮缩放 · 双击还原 · 拖动平移 · Esc 退出</div>
+  </div>
+  <aside id="lbInfo" class="lb-info">
+    <div class="lb-info-head">详情与生成参数</div>
+    <div id="lbInfoBody" class="lb-info-body"></div>
+    <div class="lb-gal-head">
+      <span>图库预览</span>
+      <span id="lbGalCount" style="color:rgba(255,255,255,0.45);font-weight:400;"></span>
+    </div>
+    <div id="lbThumbs" class="lb-thumbs"></div>
+    <div class="lb-info-foot">
+      <button class="lb-btn" style="justify-content:center;" onclick="lbCopyPrompt()">复制词</button>
+      <button class="lb-btn" style="justify-content:center;" onclick="lbLockSeed()">锁种子</button>
+      <button class="lb-btn on" style="justify-content:center;" onclick="lbReusePrompt()">复用词</button>
+    </div>
+  </aside>
+</div>
+<div id="sparkleLayer" class="sparkle-layer"></div>
+<div id="toasts" class="toasts"></div>
 
 <script>
 let galleryFiles = [];
@@ -1722,8 +1377,7 @@ let lastPreviewSeq = 0;
 let isServerBusy = false;
 
 const THEME_LIST = [
-  { id: "kuro", label: "绯蓝画室" },
-  { id: "apple", label: "苹果极简" },
+  { id: "kuro", label: "画室浅色" },
   { id: "midnight", label: "暗夜画室" },
 ];
 
@@ -1737,11 +1391,11 @@ const AURA_IDEAS = [
 ];
 
 const AURA_IDLE_LINES = [
-  "点一下「✨ 给我灵感」，我帮你挑一个绝美画面词~",
-  "画图时不用干等，直接继续打下一条按 Enter 就能自动排队连出！",
-  "修脸或超分完记得点「原图对比」，左右拖滑块看五官蜕变超解压~",
-  "Ctrl+V 直接粘贴截图设参考图，按住 Shift 拖图还能秒抠透明 PNG！",
-  "想打游戏腾显存？点左上角显卡胶囊，一键释放 6GB+ 显存秒回血！",
+  "渲染进行中也可以继续输入下一条，按 Enter 自动排入队列。",
+  "修脸、精修或放大后，点击「对比」即可左右拖拽检视细节。",
+  "支持 Ctrl+V 粘贴截图作为参考图，按住 Shift 拖入可直接抠图。",
+  "空闲时点击上方「释放显存」，可立即卸载显卡权重。",
+  "点击「换条灵感」，为你填入一条精选画面描述。",
 ];
 
 function applyTheme(id) {
@@ -1758,7 +1412,7 @@ function cycleTheme() {
   const next = THEME_LIST[(idx + 1) % THEME_LIST.length];
   applyTheme(next.id);
   toast(`已切换至「${next.label}」主题`, "ok");
-  setMascotMood("idle", `换上「${next.label}」新皮肤啦，感觉怎么样？✨`, "换装", 3500);
+  setMascotMood("idle", `已切换为${next.label}界面。`, "主题", 3200);
 }
 
 function toggleSound() {
@@ -1820,9 +1474,7 @@ function onMascotClick() {
   void dock.offsetWidth;
   dock.classList.add("bouncing");
   setTimeout(() => dock.classList.remove("bouncing"), 680);
-  const line = AURA_IDEAS.length && Math.random() < 0.35
-    ? "悄悄告诉你：点击下方的「✨ 给我灵感」可以直接生成超绝画面词哦~"
-    : AURA_IDLE_LINES[Math.floor(Math.random() * AURA_IDLE_LINES.length)];
+  const line = AURA_IDLE_LINES[Math.floor(Math.random() * AURA_IDLE_LINES.length)];
   setMascotMood("idle", line, "互动", 6500);
 }
 
@@ -1838,7 +1490,7 @@ function mascotGiveIdea(e) {
   if (e) e.stopPropagation();
   const idea = AURA_IDEAS[Math.floor(Math.random() * AURA_IDEAS.length)];
   quick(idea);
-  setMascotMood("done", "灵感已装填进输入框啦，按 Enter 就能直接开画！✨", "灵感", 4000);
+  setMascotMood("done", "已为你填入灵感描述，按 Enter 即可开始绘制。", "灵感", 4000);
 }
 
 function mascotFreeVram(e) {
@@ -1847,26 +1499,12 @@ function mascotFreeVram(e) {
 }
 
 function burstSparkles() {
-  const layer = document.getElementById("sparkleLayer");
-  const dock = document.getElementById("mascotDock");
-  if (!layer) return;
-  const r = dock ? dock.getBoundingClientRect() : { left: 100, top: window.innerHeight - 160, width: 120, height: 120 };
-  const cx = r.left + r.width * 0.5;
-  const cy = r.top + r.height * 0.35;
-  const colors = ["#5e9dff", "#d56786", "#ffd166", "#70e1f5", "#c44e6d"];
-  for (let i = 0; i < 16; i++) {
-    const dot = document.createElement("span");
-    dot.className = "sparkle-dot";
-    const angle = (Math.PI * 2 * i) / 16 + (Math.random() - 0.5) * 0.35;
-    const dist = 48 + Math.random() * 88;
-    dot.style.left = `${cx}px`;
-    dot.style.top = `${cy}px`;
-    dot.style.background = colors[i % colors.length];
-    dot.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
-    dot.style.setProperty("--dy", `${Math.sin(angle) * dist - 26}px`);
-    layer.appendChild(dot);
-    setTimeout(() => dot.remove(), 950);
-  }
+  const frame = document.getElementById("stageContent");
+  if (!frame) return;
+  frame.classList.remove("done-glow");
+  void frame.offsetWidth;
+  frame.classList.add("done-glow");
+  setTimeout(() => frame.classList.remove("done-glow"), 900);
 }
 
 function showWelcomeHero() {
@@ -1876,23 +1514,22 @@ function showWelcomeHero() {
   document.getElementById("actionBar").classList.remove("show");
   document.getElementById("metaBar").style.display = "none";
   document.querySelectorAll(".thumb").forEach(el => el.classList.remove("active"));
-  const dock = document.getElementById("mascotDock");
-  if (dock) dock.classList.add("hidden-hero");
+  document.getElementById("mascotDock")?.classList.add("hidden-hero");
   const stage = document.getElementById("stageContent");
   stage.className = "hero-welcome";
   stage.innerHTML = `<div class="hero-copy">
-      <div class="hero-eyebrow">AURA ATELIER EDITION · v7.0</div>
-      <div class="hero-title">灵感落笔，即刻成画</div>
-      <div class="hero-lead">内置纯离线破甲 LLM 智能翻译、9 大官方 Blueprint 底模、YOLO 局部修脸、实时潜空间预览与队列连发。直接输入中文按 <b>Enter</b> 开始，或点下面任意灵感试一试：</div>
+      <div class="hero-eyebrow">AURA STUDIO · LOCAL ATELIER</div>
+      <h2 class="hero-title">安静专注的本地创作画室</h2>
+      <p class="hero-lead">离线破甲语义路由、9 套官方 Blueprint 工作流、YOLO 局部修脸与实时潜空间预览。在下方输入画面描述，按 <b>Enter</b> 即可起稿。</p>
       <div class="hero-chips">
-        ${AURA_IDEAS.slice(0, 4).map(t => `<button class="hero-chip" onclick="quick('${escHtml(t).replace(/'/g, "\\'")}')">${escHtml(t.slice(0, 14))}…</button>`).join("")}
+        ${AURA_IDEAS.slice(0, 4).map((t, i) => `<button class="hero-chip" onclick="quick('${escHtml(t).replace(/'/g, "\'")}')"><span class="hero-chip-idx">0${i + 1}</span><span>${escHtml(t.slice(0, 20))}…</span></button>`).join("")}
       </div>
     </div>
     <div class="hero-mascot-col">
-      <img src="/assets/aura_mascot.png" alt="Aura 看板娘" onclick="mascotGiveIdea(event)" title="点我获取随机出图灵感" />
+      <img src="/assets/aura_mascot.png" alt="Aura" onclick="mascotGiveIdea(event)" title="点击填入随机灵感" />
       <div class="hero-mascot-bubble">
-        <b>Aura 酱 · 画室向导</b>
-        欢迎回来！右侧图库随时可切回作品，需要我帮忙想词就直接点我吧 ✨
+        <b>Aura · 画室助理</b>
+        <p>一切已就绪。从右侧图库点选旧作，或在下方直接输入新的构想。</p>
       </div>
     </div>`;
 }
@@ -2085,8 +1722,8 @@ async function toggleFavoriteCurrent() {
   const it = galleryItems.find(x => x.rel === currentRel);
   if (it) it.favorite = res.favorite;
   updateFavButton();
-  toast(res.favorite ? "★ 已加入星标收藏夹" : "已取消收藏", "ok");
-  if (res.favorite) setMascotMood("done", "神图收进星标收藏夹啦，绝不会弄丢！★", "收藏", 3000);
+  toast(res.favorite ? "已加入收藏夹" : "已取消收藏", "ok");
+  if (res.favorite) setMascotMood("done", "已归档至收藏夹。", "已收藏", 3000);
   loadGallery();
 }
 
@@ -2199,7 +1836,7 @@ async function freeVramNow() {
     const res = await fetch("/api/free_vram", { method: "POST", headers: {"Content-Type": "application/json"}, body: "{}" }).then(r => r.json());
     if (!res.ok) { toast(res.error || "释放失败", "err"); return; }
     toast(res.msg || "显存已释放", "ok");
-    setMascotMood("sleep", `显存已经腾出 ${Number(res.freed_gb || 0).toFixed(1)} GB 啦，我先打个盹 Zzz~`, "已释放", 5000);
+    setMascotMood("sleep", `已释放 ${Number(res.freed_gb || 0).toFixed(1)} GB 显存，引擎进入低占用待机。`, "待机", 5000);
     loadHealth(false);
     poll();
   } catch (e) { toast("释放显存失败", "err"); }
@@ -2262,6 +1899,16 @@ function quick(txt) {
   promptEl.focus();
 }
 
+function syncPresetRail() {
+  const cur = document.getElementById("ovModel")?.value || "auto";
+  document.querySelectorAll(".rail-nav-btn").forEach(b => b.classList.toggle("active", b.dataset.preset === cur));
+}
+function applyPresetAuto() {
+  document.getElementById("ovModel").value = "auto";
+  selectedLoras = [];
+  renderLoraChips(); renderLoraPicker(); updateOverrideBadge(); syncPresetRail();
+  toast("已切换为智能自动路由", "ok");
+}
 function applyPresetCyberPony() {
   document.getElementById("ovModel").value = "cyberpony";
   onModelChange();
@@ -2458,6 +2105,7 @@ function onModelChange() {
   renderLoraPicker();
   renderLoraChips();
   updateOverrideBadge();
+  syncPresetRail();
 }
 
 function renderLoraPicker() {
@@ -2505,6 +2153,7 @@ function onPickLora(sel) {
   renderLoraPicker();
   renderLoraChips();
   updateOverrideBadge();
+  syncPresetRail();
 }
 
 function setLoraStrength(idx, val) {
@@ -2518,6 +2167,7 @@ function removeLora(idx) {
   renderLoraPicker();
   renderLoraChips();
   updateOverrideBadge();
+  syncPresetRail();
 }
 
 async function openInspire(targetTab = "") {
@@ -3072,7 +2722,7 @@ function reuseMetaPrompt() {
 
 const GAL_CAT_ORDER = [
   ["all", "全部"],
-  ["fav", "★ 收藏"],
+  ["fav", "已收藏"],
   ["anime", "二次元"],
   ["real", "真人写实"],
   ["video", "视频"],
@@ -3180,7 +2830,7 @@ function renderGallery() {
       : `<img src="/img_thumb/${encodeURI(it.rel)}" loading="lazy" />`;
     return `<div class="thumb ${it.rel === currentRel ? "active" : ""} ${isSel ? "selected" : ""}" style="animation-delay:${delay}ms;" data-rel="${escHtml(it.rel)}" onclick="onThumbClick('${safeRel}')">
       ${mediaHtml}
-      ${it.favorite ? `<span class="thumb-fav">★</span>` : ""}
+      ${it.favorite ? `<span class="thumb-fav" title="已收藏"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>` : ""}
       <span class="thumb-check">${isSel ? "✓" : ""}</span>
       <span class="thumb-tag">${escHtml(it.cat_label || "")}</span>
     </div>`;
@@ -3405,9 +3055,11 @@ async function poll() {
       txt.textContent = (s.progress_max > 0) ? `采样 ${s.progress_val}/${s.progress_max} (${s.progress_pct}%)` : "生成中";
     } else if (s.comfy_ok) {
       dot.className = "led ok";
-      txt.textContent = s.gpu
-        ? `${s.gpu.name} · ${s.gpu.vram_used_gb.toFixed(1)}/${s.gpu.vram_total_gb.toFixed(0)}G`
-        : "显卡引擎已就绪";
+      txt.textContent = s.gpu ? s.gpu.name : "引擎已就绪";
+      const vn = document.getElementById("railVramNum");
+      const vf = document.getElementById("railVramFill");
+      if (vn && s.gpu) vn.textContent = `${s.gpu.vram_used_gb.toFixed(1)} / ${s.gpu.vram_total_gb.toFixed(0)} GB`;
+      if (vf && s.gpu) vf.style.width = `${Math.min(100, s.gpu.vram_pct)}%`;
     } else {
       dot.className = "led"; txt.textContent = "待机（按需启动）";
     }
@@ -3453,7 +3105,7 @@ async function poll() {
         pw.classList.add("show");
         pf.style.width = `${s.progress_pct}%`;
         pt.textContent = `采样进度 ${s.progress_val} / ${s.progress_max} 步 · ${s.progress_pct}%`;
-        setMascotMood("painting", `画笔全速运转中！进度 ${s.progress_pct}%（${s.progress_val}/${s.progress_max} 步）✨`, "绘图中", 0);
+        setMascotMood("painting", `正在渲染细节 · ${s.progress_val}/${s.progress_max} 步（${s.progress_pct}%）`, "绘制中", 0);
       } else {
         pw.classList.remove("show");
         pf.style.width = "0%";
@@ -3480,7 +3132,7 @@ async function poll() {
         toast(s.msg || "完成", "ok");
         playChime("done");
         burstSparkles();
-        setMascotMood("done", "大功告成！快点成图放大或「原图对比」看看细节吧 ✨", "完成", 5000);
+        setMascotMood("done", "绘制完成，可点击画面进入全屏检视或局部修脸。", "已完成", 5000);
         if (s.route_info) renderMeta(s.route_info);
         if (s.last_file) {
           lastSeenFile = s.last_file;
@@ -3507,6 +3159,7 @@ try {
 } catch (e) {}
 
 loadPrefs();
+syncPresetRail();
 loadLoras();
 loadGallery();
 loadHealth(false);

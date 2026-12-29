@@ -1,9 +1,9 @@
 <div align="center">
 
-# 🎨 Aura Studio v7.0 · Kuro Atelier Edition（极简 AI 画布）
+# 🎨 Aura Studio v7.5 · Kuro Atelier Edition
 
-**一套零框架依赖、Kuro 绯蓝画室 × Apple 毛玻璃美学的 ComfyUI 本地创作工作台**  
-**专属互动看板娘 Aura 酱 · 实时潜空间预览流 · 连续任务队列 · YOLO 局部修脸与分屏对比 · 3 套主题皮肤**
+**一套零框架依赖、Kuro 编辑级三栏画室美学的 ComfyUI 本地创作工作台**  
+**离线破甲路由 · 专属画室看板娘 · 实时潜空间预览 · 后台队列连发 · YOLO 局部修脸与分屏对比**
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Backend ComfyUI](https://img.shields.io/badge/Backend-ComfyUI%20API-111111)](https://github.com/comfyanonymous/ComfyUI)
@@ -16,13 +16,13 @@
 
 ## ✨ 界面一览（实机截图）
 
-### 1. Kuro 绯蓝画室主工作台 · 专属互动看板娘 + 星标收藏 + 自动分类图库
-> 采用 **Kuro Atelier 绯蓝极光美学**（天蓝 `#5e9dff` × 玫瑰绯 `#d56786`），左上角配备独立生成的 Q 版品牌头像；左下角常驻可折叠透明 **Aura 看板娘**（支持呼吸漂浮、鼠标视差、思考/挥笔/庆祝/休眠 6 种情绪状态机与一键随机灵感）；成图悬浮胶囊集成 **★ 收藏 / 再来一张 / YOLO 局部修脸 / 全图精修 / 原图分屏对比 / 2× 超分 / 设为参考 / 透明抠图**，底部新增 **历史提示词** 与 **PNG 元数据一键读图复刻**。
+### 1. Kuro 编辑级三栏主工作台 · 专属画室看板娘 + 极净图库
+> 彻底克制的冷白纸感画室布局（左栏导览 + 模型预设 + 显卡状态卡 + Kuro 风格 `side-mascot-card` 看板娘；中栏最大留白画作舞台 + 精炼操作胶囊 + 单行输入坞；右栏零遮挡 1:1 美术馆图库与收藏筛选），告别刺眼渐变与杂乱按钮。
 
-![Aura Studio v7.0 主界面](docs/ui_main.png)
+![Aura Studio 主界面](docs/ui_main.png)
 
-### 2. Aura 酱 Atelier 欢迎页 & 3 套一键主题（绯蓝画室 / 苹果极简 / 暗夜画室）
-> 点击左上角 Q 版头像随时呼出 Kuro 风格双栏 Hero 欢迎舞台与快捷灵感卡片；右上角一键切换 **绯蓝画室（默认）**、**苹果极简** 与 **暗夜画室（护眼 Dark Mode）**，并附带纯 Web Audio API 合成的轻柔完成风铃提示音。
+### 2. 画室欢迎页 & 暗夜画室护眼模式
+> 点击左上角独立 Q 版品牌头像随时切回 Kuro 风格欢迎舞台与快捷灵感卡片；右上角一键切换 **画室浅色** 与 **暗夜画室（Dark Mode）**。
 
 ![Aura 看板娘欢迎页](docs/ui_hero.png)
 
