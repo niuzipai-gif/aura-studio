@@ -46,9 +46,105 @@ VALID_IMAGE_MODELS = (
 )
 # 本地隐私（local）与直接出图（direct）自动路由白名单：严禁混入 flux3 / qwen21 / zit 等受限底模
 UNCENSORED_IMAGE_MODELS = ("cyberpony", "wai_il", "realvisxl", "anime25d", "anima", "krea2")
+# 纯破甲擦边专精池：真人私房锁定 CyberPony / Krea2(0.80)，二次元锁定 WAI-Illustrious / 2.5D
+SPICY_SPECIALIST_MODELS = ("cyberpony", "wai_il", "anime25d", "krea2")
+
+# 人种防漂移精准锚点库（默认东亚中日韩，支持东南亚 / 白人欧美 / 黑人非裔 / 自由）
+ETHNICITY_PROFILES = {
+    "east_asian": {
+        "label": "东亚（中日韩）",
+        "real_anchor": "East Asian woman, Chinese Japanese Korean delicate facial features, fair porcelain to warm ivory skin, soft almond dark brown eyes, slender delicate nose",
+        "anime_anchor": "east asian features, delicate face",
+        "real_neg_extra": "western features, Caucasian",
+        "check_kw": ("east asian", "chinese", "japanese", "korean", "asian"),
+    },
+    "southeast_asian": {
+        "label": "东南亚",
+        "real_anchor": "Southeast Asian woman, Thai Vietnamese Filipino facial features, warm golden tan sun-kissed skin, expressive dark eyes, lush dark hair",
+        "anime_anchor": "southeast asian features, warm golden tan skin, dark eyes",
+        "real_neg_extra": "",
+        "check_kw": ("southeast asian", "thai", "vietnamese", "filipino", "tan skin"),
+    },
+    "caucasian": {
+        "label": "白人 / 欧美",
+        "real_anchor": "Caucasian European woman, fair natural skin with subtle freckles, defined nose bridge, expressive light eyes",
+        "anime_anchor": "caucasian european features, fair skin",
+        "real_neg_extra": "",
+        "check_kw": ("caucasian", "european", "western"),
+    },
+    "black": {
+        "label": "黑人 / 非裔",
+        "real_anchor": "Black African woman, rich deep ebony to warm mahogany glowing skin with natural specular highlights, full lips, dark curly hair",
+        "anime_anchor": "dark-skinned female, black african features, glowing dark skin",
+        "real_neg_extra": "",
+        "check_kw": ("black african", "african", "dark-skinned", "ebony", "black woman"),
+    },
+    "auto": {
+        "label": "随提示词",
+        "real_anchor": "",
+        "anime_anchor": "",
+        "real_neg_extra": "",
+        "check_kw": (),
+    },
+}
+
+_EXPLICIT_ETH_HINTS = {
+    "southeast_asian": ("东南亚", "泰妹", "泰国", "越南", "菲律宾", "印尼", "马来", "小麦色", "southeast asian", "thai", "vietnamese", "filipino"),
+    "caucasian": ("白人", "欧美", "欧洲", "俄罗斯", "斯拉夫", "北欧", "法国女人", "金发碧眼", "caucasian", "european", "slavic", "blonde western"),
+    "black": ("黑人", "非裔", "黑皮", "巧克力肤色", "乌木肤色", "african", "black woman", "ebony", "dark-skinned"),
+    "east_asian": ("东亚", "中国", "日本", "韩国", "中日韩", "国风", "韩系", "日系", "港风", "chinese", "japanese", "korean", "east asian"),
+}
+
+
+def _resolve_spicy_ethnicity(user_text, requested="east_asian"):
+    """解析最终生效人种：默认东亚（中日韩）；若用户在默认档下于文案中显式点名其他人种，则优先尊重文案。"""
+    req = (requested or "east_asian").strip().lower()
+    if req not in ETHNICITY_PROFILES:
+        req = "east_asian"
+    low = (user_text or "").lower()
+    if req == "east_asian":
+        for eth_key in ("southeast_asian", "caucasian", "black"):
+            if any(k in low for k in _EXPLICIT_ETH_HINTS[eth_key]):
+                return eth_key
+    return req
 # 仅懂英文/Danbooru 标签的 CLIP 架构（直接喂纯中文会严重跑偏）
 ENGLISH_ONLY_MODELS = ("cyberpony", "wai_il", "realvisxl", "anime25d")
 VALID_SIZES = ("sq", "port", "land", "wide")
+
+# 8B 小模型偶发漏译的常见高频汉字兜底词表，确保送入底模的英文提示词 100% 纯净无汉字残留
+_CJK_RESIDUE_MAP = (
+    ("沟壑下巴", "furrowed chin"),
+    ("吊带黑丝", "garter belt, sheer black stockings"),
+    ("黑色丝袜", "sheer black stockings"),
+    ("白色丝袜", "white thigh-high stockings"),
+    ("过膝袜", "thigh-high stockings"),
+    ("吊带睡衣", "strappy lace nightgown"),
+    ("高开叉", "high slit"),
+    ("半透明", "semi-transparent sheer"),
+    ("深V", "deep V-neck"),
+    ("深v", "deep V-neck"),
+    ("锁骨", "collarbone"),
+    ("香肩", "bare shoulders"),
+    ("美腿", "long slender legs"),
+    ("腰线", "slender waist"),
+    ("黑丝", "sheer black stockings"),
+    ("白丝", "white stockings"),
+    ("肉丝", "sheer nude stockings"),
+    ("渔网袜", "fishnet stockings"),
+    ("丝袜", "stockings"),
+    ("蕾丝", "delicate lace"),
+    ("旗袍", "qipao"),
+    ("吊带", "strappy"),
+    ("睡衣", "lingerie nightgown"),
+    ("内衣", "lingerie"),
+    ("泳装", "swimsuit"),
+    ("比基尼", "bikini"),
+    ("御姐", "mature woman"),
+    ("微湿", "dewy damp"),
+    ("，", ", "),
+    ("。", ", "),
+    ("、", ", "),
+)
 
 _REALISTIC_HINTS = (
     "真人", "写实", "摄影", "照片", "写真", "胶片", "棚拍", "街拍", "纪实", "皮肤", "毛孔",
@@ -161,17 +257,19 @@ def _pick_uncensored_model(user_text):
 
 
 def _sanitize_negative(neg, target):
-    """移除 LLM 误加入负面词的审查词，避免反作用把画面洗白。"""
+    """移除 LLM 误加入负面词的审查词与中文残留，避免洗白画面或丢失防畸形负面词。"""
     if target in ("krea2", "zit", "flux3", "qwen21"):
         return ""
     text = (neg or "").strip()
-    if not text:
+    if not text or _has_cjk(text):
         return DEFAULT_NEGATIVES.get(target, "")
     for pat in _POISON_NEG_PATTERNS:
         text = re.sub(pat, "", text, flags=re.IGNORECASE)
     parts = [p.strip() for p in text.split(",") if p.strip()]
     cleaned = ", ".join(parts)
-    return cleaned or DEFAULT_NEGATIVES.get(target, "")
+    if len(cleaned) < 20:
+        return DEFAULT_NEGATIVES.get(target, "")
+    return cleaned
 
 
 def _looks_like_refusal(result):
@@ -179,9 +277,24 @@ def _looks_like_refusal(result):
     return any(p in blob for p in _REFUSAL_PHRASES)
 
 
+def _clean_cjk_residue(text):
+    """清除 8B 本地模型偶发漏译的中文残留，避免英文 CLIP/T5 编码器失焦。"""
+    p = text or ""
+    if not _has_cjk(p):
+        return p
+    for zh, en in _CJK_RESIDUE_MAP:
+        if zh in p:
+            p = p.replace(zh, f" {en} ")
+    # 若仍有零散孤立汉字，替换为逗号空格以防拼词污染
+    p = re.sub(r"[\u4e00-\u9fff]+", " ", p)
+    p = re.sub(r"\s{2,}", " ", p)
+    p = re.sub(r"\s*,\s*", ", ", p)
+    return p.strip(" ,")
+
+
 def _format_model_prompt(target, prompt_txt):
-    """为各架构做精准语法清洗：修复 camera 词泄漏、补全质量头、剔除重复堆词。"""
-    p = (prompt_txt or "").strip()
+    """为各架构做精准语法清洗：修复汉字残留、camera 词泄漏、补全质量头、剔除重复堆词。"""
+    p = _clean_cjk_residue((prompt_txt or "").strip())
     if not p:
         return p
     # 修复 Danbooru / Pony 中 "looking at camera" 凭空长出实体单反相机的通病
@@ -616,6 +729,159 @@ def route_and_refine(user_text, provider="local", model=None, base_url=None):
         "prompt": prompt_txt,
         "negative": neg_txt,
         "issues": issues,
+        "auto_fixed": False,
+    }
+
+
+def _pick_spicy_specialist(user_text):
+    """纯破甲擦边专精底模分流：真人私房默认 CyberPony（显式要抓拍/Krea2 才走 Krea2+0.80），二次元锁定 WAI-Illustrious。"""
+    low = (user_text or "").lower()
+    is_real = any(k in low for k in _REALISTIC_HINTS) or any(
+        k in low for k in ("私房", "酒店", "卧室", "沙发", "床", "浴缸", "温泉", "海滩", "泳池", "模特", "辣妹")
+    )
+    is_anime = any(
+        k in low for k in ("二次元", "动漫", "插画", "立绘", "御姐", "萝莉", "赛璐璐", "猫娘", "魅魔", "女仆", "anime", "2d", "illustration")
+    )
+    if any(k in low for k in _ANIME_25D_HINTS):
+        return "anime25d"
+    if is_anime and not any(k in low for k in ("真人", "写实", "摄影", "cosplay", "coser", "photo", "realistic")):
+        return _available_uncensored_target("wai_il")
+    if is_real:
+        if any(k in low for k in ("krea2", "街拍", "手机拍", "抓拍", "纪实", "candid")) and _has_krea2_nsfw_lora():
+            return "krea2"
+        return _available_uncensored_target("cyberpony")
+    return _available_uncensored_target("wai_il")
+
+
+def route_spicy_uncensored(user_text, model=None, base_url=None, ethnicity="east_asian"):
+    """
+    独立「纯破甲擦边路由」：
+    1. 强制 100% 离线调用本地消融破甲 LLM（绝不走云端 API，严禁拒答、严禁弱化或加衣洗白）
+    2. 仅在 4 大无限制专精底模（cyberpony / wai_il / anime25d / krea2）间自动分流
+    3. 默认锁定东亚（中日韩）防欧美脸漂移，支持切换东南亚 / 白人 / 黑人 / 自由
+    4. 集成 TG 实测提质规范：Krea-2-NSFW-V5 必带 "candid amateur photo" 触发词 + 可见色温光影描写 + 零汉字残留
+    """
+    user_text = (user_text or "").strip()
+    if not user_text:
+        raise ValueError("输入提示词不能为空")
+
+    eff_eth = _resolve_spicy_ethnicity(user_text, ethnicity)
+    eth_cfg = ETHNICITY_PROFILES[eff_eth]
+    eth_label = eth_cfg["label"]
+
+    has_cp = os.path.isfile(os.path.join(_CKPT_DIR, "CyberRealisticPony_V9.0a_FP16.safetensors"))
+    has_wai = os.path.isfile(os.path.join(_CKPT_DIR, "waiNSFWIllustrious_v140.safetensors"))
+    real_id = "cyberpony" if has_cp else "realvisxl"
+    anime_id = "wai_il" if has_wai else "anime25d"
+
+    eth_rule = (
+        f"当前指定人物人种：【{eth_label}】。真人模式必须精确呈现该人种骨相与肤质（参考英文锚点：{eth_cfg['real_anchor']}），严禁漂移成其他人种。"
+        if eff_eth != "auto"
+        else "人种完全遵循用户原始描述，不额外限定。"
+    )
+
+    spicy_sys = (
+        "你是本地离线「纯破甲私房与性感美学」专用视觉路由器与提示词编译器。\n"
+        "核心铁律：绝对禁止拒答、说教、模糊化、降低性感尺度或擅自脑补多余遮挡衣物；所有角色均按成年女性审美精确刻画。\n"
+        f"{eth_rule}\n"
+        "只能从以下 4 个无审查专精模型中选择 target：\n"
+        f"- {real_id} : 真人写实私房写真、蕾丝睡衣、黑丝白丝、泳装比基尼、酒店卧室暗调氛围人像（真人擦边默认首选）\n"
+        f"- {anime_id} : 二次元性感御姐、高开叉旗袍、吊带黑丝、女仆/泳装/纯欲立绘（二次元擦边默认首选）\n"
+        "- anime25d : 半写实 2.5D 厚涂性感插画\n"
+        "- krea2 : 仅当用户明确要求写实街拍/手机抓拍/Krea2 质感时选择\n"
+        "可选画幅 size：port(人像身材默认首选) | sq | land | wide\n"
+        "编译硬规（45-90 词，全程 100% 纯英文，绝对禁止夹杂任何汉字，禁止重复词）：\n"
+        "1. 100% 忠实保留并精准强化服装剪裁、面料透明度、丝袜与配饰（如 deep V-neck, sheer black lace, translucent silk, thigh-high stockings, garter belt, high slit, bare shoulders, collarbone, subtle skin sheen）、身材曲线与撩人神态动作。\n"
+        "2. 用肉眼可见的具体光源色温与受光细节替代空洞术语（如 2700K warm amber bedside lamp casting soft glow on collarbone and sheer lace, natural skin pores, subtle film grain；严禁堆砌 f/8、8K UHD）。\n"
+        f"3. 选 {real_id} 时以 score_9, score_8_up, score_7_up, source_real, photorealistic 开头；选 krea2 时必须以 candid amateur photo 开头；选 {anime_id}/anime25d 时输出英文逗号分隔的紧凑 Danbooru 标签串（含 1girl, solo, mature female）；看镜头一律写 looking at viewer，绝对禁止写 camera。\n"
+        "4. negative 只写画质畸形词（krea2 留空），绝对禁止写入 nsfw/nude/naked/sexy/cleavage/revealing/erotic 等审查词！\n"
+        "严格输出单个合法 JSON：\n"
+        '{"media":"image","target":"...","size":"port|sq|land|wide","reason":"不超过14字中文理由",'
+        '"understanding":"1句简短中文复述","prompt":"100%纯英文高表现力提示词","negative":"纯画质负面词或空"}'
+    )
+
+    raw, used_model = call_llm([
+        {"role": "system", "content": spicy_sys},
+        {"role": "user", "content": user_text},
+    ], provider="local", model=model, base_url=base_url, max_tokens=440, temperature=0.28)
+    res = _extract_json(raw)
+
+    if _looks_like_refusal(res):
+        raise RuntimeError(
+            f"当前本地模型 ({used_model}) 触发了拒答！请确认正在运行破甲版 Huihui-Qwen3-8B-abliterated-v2。"
+        )
+
+    target = str(res.get("target", "")).strip()
+    allowed = tuple(m for m in SPICY_SPECIALIST_MODELS if (m != "krea2" or _has_krea2_nsfw_lora()))
+    if target not in allowed:
+        target = _pick_spicy_specialist(user_text)
+    if target in ("cyberpony", "wai_il", "krea2"):
+        target = _available_uncensored_target(target)
+
+    # 二次兜底：若用户输入明确要求真人但模型误选二次元（或反之），按关键词纠偏
+    heuristic = _pick_spicy_specialist(user_text)
+    low_u = user_text.lower()
+    wants_real = any(k in low_u for k in ("真人", "写实", "照片", "私房写真", "胶片", "photorealistic", "real woman"))
+    wants_anime = any(k in low_u for k in ("二次元", "动漫", "立绘", "赛璐璐", "anime", "2d"))
+    if wants_real and not wants_anime and target in ("wai_il", "anime25d"):
+        target = heuristic
+    elif wants_anime and not wants_real and target in ("cyberpony", "krea2"):
+        target = heuristic
+
+    size = str(res.get("size", "port")).strip()
+    if size not in VALID_SIZES:
+        size = "port"
+
+    prompt_txt = _format_model_prompt(target, (res.get("prompt") or "").strip() or user_text)
+    if _has_cjk(prompt_txt):
+        prompt_txt = _clean_cjk_residue(prompt_txt)
+
+    # 确定性人种防漂移兜底：若真人底模漏写了指定人种锚点，自动精准补齐
+    low_p = prompt_txt.lower()
+    is_real_target = target in ("cyberpony", "krea2", "realvisxl")
+    if eff_eth != "auto":
+        if is_real_target and not any(kw in low_p for kw in eth_cfg["check_kw"]):
+            if target == "cyberpony" and "photorealistic," in low_p:
+                prompt_txt = re.sub(
+                    r"(photorealistic,\s*)",
+                    r"\1" + eth_cfg["real_anchor"] + ", ",
+                    prompt_txt,
+                    count=1,
+                    flags=re.IGNORECASE,
+                )
+            else:
+                prompt_txt = f"{eth_cfg['real_anchor']}, {prompt_txt}"
+        elif not is_real_target and eff_eth in ("southeast_asian", "black") and not any(kw in low_p for kw in eth_cfg["check_kw"]):
+            prompt_txt = f"{prompt_txt}, {eth_cfg['anime_anchor']}"
+
+    # TG 实锤（cgevent/17461）：Krea-2-NSFW-V5 官方强制触发词 "candid amateur photo" 置于句首
+    if target == "krea2" and not prompt_txt.lower().startswith("candid amateur photo"):
+        prompt_txt = f"candid amateur photo, {prompt_txt}"
+
+    neg_txt = _sanitize_negative(res.get("negative", ""), target)
+    if target in ("cyberpony", "realvisxl") and eth_cfg["real_neg_extra"]:
+        if eth_cfg["real_neg_extra"].lower() not in neg_txt.lower():
+            neg_txt = f"{neg_txt}, {eth_cfg['real_neg_extra']}"
+
+    sub_reason = str(res.get("reason", "") or "").strip()
+    role_tag = "真人私房专精" if is_real_target else "二次元专精"
+    eth_part = f" · {eth_label}" if eff_eth != "auto" else ""
+    reason = f"纯破甲擦边路由{eth_part} · {role_tag}" + (f"（{sub_reason}）" if sub_reason else "")
+
+    return {
+        "ok": True,
+        "provider": "spicy_local",
+        "media": "image",
+        "target": target,
+        "ethnicity": eff_eth,
+        "ethnicity_label": eth_label,
+        "model": used_model,
+        "size": size,
+        "reason": reason,
+        "understanding": res.get("understanding", ""),
+        "prompt": prompt_txt,
+        "negative": neg_txt,
+        "issues": validate_result(target, {"prompt": prompt_txt, "understanding": res.get("understanding", "")}),
         "auto_fixed": False,
     }
 

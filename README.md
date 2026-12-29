@@ -1,9 +1,9 @@
 <div align="center">
 
-# 🎨 Aura Studio v8.0 · Warm Alabaster Gallery & Leica Darkroom
+# 🎨 Aura Studio v9.0 · Gallery + Standalone Konva Canvas
 
-**一套零框架依赖、美术馆画册级三栏美学的 ComfyUI 本地创作工作台**  
-**自托管编辑体排版 · 实时画作环境背光 · 离线破甲路由 · 实时潜空间预览 · YOLO 局部修脸与分屏对比**
+**一套零框架依赖、美术馆画册级三栏美学 + 独立 Konva 局绘画布的 ComfyUI 本地创作工作台**  
+**独立局绘/消除/无缝扩图画布（CropAndStitch） · ControlNet 锁姿势/锁构图 · IP-Adapter 锁人脸 · 离线破甲路由 · 软删除回收站**
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Backend ComfyUI](https://img.shields.io/badge/Backend-ComfyUI%20API-111111)](https://github.com/comfyanonymous/ComfyUI)
@@ -21,7 +21,12 @@
 
 ![Aura Studio 主界面](docs/ui_main.png)
 
-### 2. 画室欢迎页 & 徕卡暗房（Leica Darkroom）护眼模式
+### 2. 独立局绘与无缝扩图画布（Aura Canvas · `/canvas`）
+> 不覆盖主画室，独立路由 `/canvas` 直达：前端基于开源 **Konva.js v9**（支持无限缩放/拖拽、画笔/橡皮/矩形蒙版、`Ctrl+Z` 撤销重做、原地前后对比），后端直连开源工业标准 **`ComfyUI-Inpaint-CropAndStitch` + `DifferentialDiffusion`**，只对涂抹区域高清采样并无缝羽化拼回原图，一键完成 **涂抹局绘 / 智能消除 / 四边无缝扩图**。同时主画室参考图支持 4 种专业控制模式：**以图生图 / 锁姿势（ControlNet Union OpenPose）/ 锁构图（Depth Anything V2）/ 锁人脸（IP-Adapter Plus Face）**，并配套 **软删除回收站** 与 **图库分页**。
+
+![Aura Canvas 独立局绘画布](docs/ui_canvas.png)
+
+### 3. 画室欢迎页 & 徕卡暗房（Leica Darkroom）护眼模式
 > 点击左上角独立 Q 版品牌头像随时切回欢迎舞台与快捷灵感卡片；右上角一键切换 **暖石美术馆浅色** 与 **徕卡暗房深色（Leica Darkroom）**。
 
 ![Aura 看板娘欢迎页](docs/ui_hero.png)

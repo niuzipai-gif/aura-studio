@@ -61,8 +61,11 @@ if not os.path.isfile(LOCAL_GGUF_PATH):
     if os.path.isfile(fallback_gguf):
         LOCAL_GGUF_PATH = fallback_gguf
 UI_HTML_PATH = os.path.join(BASE_DIR, "studio_ui.html")
+CANVAS_HTML_PATH = os.path.join(BASE_DIR, "canvas_ui.html")
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
 HISTORY_PATH = os.path.join(BASE_DIR, "Data", "studio_history.json")
+TRASH_DIR = os.path.join(BASE_DIR, "Data", "trash")
+TRASH_META_PATH = os.path.join(TRASH_DIR, "trash_meta.json")
 ASSET_THUMB_DIR = os.path.join(BASE_DIR, "Data", "asset_thumbs")
 MY_ASSET_ROOTS = _CFG.get("my_asset_roots") or []
 
@@ -1034,9 +1037,10 @@ def _sync_comfy_output(rel_out):
     return rel_out
 
 
-def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_input_name=None, denoise=1.0, loras=None):
-    """严格对齐 ComfyUI 官方 Blueprint 节点配方：支持 CLIPSetLastLayer(-2)、ModelSamplingAuraFlow、ConditioningZeroOut 与最多 3 个 LoRA 链式挂接。"""
-    d = float(denoise) if ref_input_name else 1.0
+def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_input_name=None, denoise=1.0, loras=None, use_pag=False, ref_mode="img2img"):
+    """严格对齐 ComfyUI 官方 Blueprint 节点配方：支持 CLIPSetLastLayer(-2)、ModelSamplingAuraFlow、PAG、ControlNet Union(OpenPose/Depth)、IP-Adapter Face 与最多 3 个 LoRA。"""
+    is_img2img = bool(ref_input_name and ref_mode == "img2img")
+    d = float(denoise) if is_img2img else 1.0
     is_ckpt = model_id in ("cyberpony", "wai_il", "realvisxl", "anime25d")
     use_clip_skip2 = model_id in ("cyberpony", "wai_il", "anime25d")
     aura_shift = None
@@ -1065,7 +1069,8 @@ def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_inp
             "3": {"class_type": "VAELoader", "inputs": {"vae_name": "qwen_image_vae.safetensors"}},
             "4": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": prompt}},
             "5": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["4", 0]}},
-            "7": {"class_type": "KSampler", "inputs": {"model": ["1", 0], "positive": ["4", 0], "negative": ["5", 0], "latent_image": ["6", 0], "seed": seed, "steps": steps, "cfg": cfg, "sampler_name": "euler", "scheduler": "simple", "denoise": d}},
+            # TG 实测（aichutuce/18）：Krea 2 用 euler 易出现喷枪磨皮假脸，三阶 ab3 显著恢复皮肤毛孔与自然肤质
+            "7": {"class_type": "KSampler", "inputs": {"model": ["1", 0], "positive": ["4", 0], "negative": ["5", 0], "latent_image": ["6", 0], "seed": seed, "steps": steps, "cfg": cfg, "sampler_name": "ab3", "scheduler": "simple", "denoise": d}},
             "8": {"class_type": "VAEDecode", "inputs": {"samples": ["7", 0], "vae": ["3", 0]}},
             "9": {"class_type": "SaveImage", "inputs": {"images": ["8", 0], "filename_prefix": "Auto_Krea2"}},
         }
@@ -1207,12 +1212,94 @@ def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_inp
         wf["111"] = {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": m_ref, "shift": float(aura_shift)}}
         m_ref = ["111", 0]
 
+    # 纯破甲擦边路由为 SDXL/Pony/Illustrious 启用原生微扰注意力引导（PAG），增强手部结构、眼眸神采与蕾丝丝袜细节
+    if use_pag and is_ckpt:
+        wf["112"] = {"class_type": "PerturbedAttentionGuidance", "inputs": {"model": m_ref, "scale": 2.0}}
+        m_ref = ["112", 0]
+
+    pos_ref = ["4", 0]
+    neg_ref = ["5", 0]
+
+    # 参考图控制模式：支持 ControlNet Union ProMax (OpenPose 锁姿势 / Depth 锁构图) 与 IP-Adapter Plus Face (锁人脸)
+    if ref_input_name and ref_mode in ("pose", "depth", "face") and is_ckpt:
+        wf["60"] = {"class_type": "LoadImage", "inputs": {"image": ref_input_name}}
+        if ref_mode == "pose":
+            wf["61"] = {
+                "class_type": "DWPreprocessor",
+                "inputs": {
+                    "image": ["60", 0],
+                    "detect_hand": "enable",
+                    "detect_body": "enable",
+                    "detect_face": "enable",
+                    "resolution": 1024,
+                    "bbox_detector": "yolox_l.torchscript.pt",
+                    "pose_estimator": "dw-ll_ucoco_384_bs5.torchscript.pt",
+                    "scale_stick_for_xinsr_cn": "enable",
+                },
+            }
+            wf["62"] = {"class_type": "ControlNetLoader", "inputs": {"control_net_name": "controlnet_union_sdxl_promax.safetensors"}}
+            wf["63"] = {"class_type": "SetUnionControlNetType", "inputs": {"control_net": ["62", 0], "type": "openpose"}}
+            wf["64"] = {
+                "class_type": "ControlNetApplyAdvanced",
+                "inputs": {
+                    "positive": pos_ref,
+                    "negative": neg_ref,
+                    "control_net": ["63", 0],
+                    "image": ["61", 0],
+                    "strength": 0.82,
+                    "start_percent": 0.0,
+                    "end_percent": 0.90,
+                    "vae": vae_ref,
+                },
+            }
+            pos_ref, neg_ref = ["64", 0], ["64", 1]
+        elif ref_mode == "depth":
+            wf["61"] = {
+                "class_type": "DepthAnythingV2Preprocessor",
+                "inputs": {"image": ["60", 0], "ckpt_name": "depth_anything_v2_vitb.pth", "resolution": 1024},
+            }
+            wf["62"] = {"class_type": "ControlNetLoader", "inputs": {"control_net_name": "controlnet_union_sdxl_promax.safetensors"}}
+            wf["63"] = {"class_type": "SetUnionControlNetType", "inputs": {"control_net": ["62", 0], "type": "depth"}}
+            wf["64"] = {
+                "class_type": "ControlNetApplyAdvanced",
+                "inputs": {
+                    "positive": pos_ref,
+                    "negative": neg_ref,
+                    "control_net": ["63", 0],
+                    "image": ["61", 0],
+                    "strength": 0.72,
+                    "start_percent": 0.0,
+                    "end_percent": 0.85,
+                    "vae": vae_ref,
+                },
+            }
+            pos_ref, neg_ref = ["64", 0], ["64", 1]
+        elif ref_mode == "face":
+            wf["61"] = {"class_type": "IPAdapterUnifiedLoader", "inputs": {"model": m_ref, "preset": "PLUS FACE (portraits)"}}
+            wf["62"] = {
+                "class_type": "IPAdapterAdvanced",
+                "inputs": {
+                    "model": ["61", 0],
+                    "ipadapter": ["61", 1],
+                    "image": ["60", 0],
+                    "weight": 0.72,
+                    "weight_type": "linear",
+                    "combine_embeds": "concat",
+                    "start_at": 0.0,
+                    "end_at": 0.90,
+                    "embeds_scaling": "V only",
+                },
+            }
+            m_ref = ["62", 0]
+
     wf["7"]["inputs"]["model"] = m_ref
+    wf["7"]["inputs"]["positive"] = pos_ref
+    wf["7"]["inputs"]["negative"] = neg_ref
     wf["4"]["inputs"]["clip"] = c_ref
     if not zero_neg:
         wf["5"]["inputs"]["clip"] = c_ref
 
-    if ref_input_name:
+    if is_img2img:
         wf["60"] = {"class_type": "LoadImage", "inputs": {"image": ref_input_name}}
         wf["6"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["60", 0], "vae": vae_ref}}
     else:
@@ -1403,7 +1490,100 @@ def _run_job_then_drain(fn, *args):
         _drain_next_queued_job()
 
 
-def list_gallery_items(limit=240):
+def _load_trash_meta():
+    if not os.path.isfile(TRASH_META_PATH):
+        return {}
+    try:
+        with open(TRASH_META_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _save_trash_meta(data):
+    os.makedirs(TRASH_DIR, exist_ok=True)
+    tmp = TRASH_META_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, TRASH_META_PATH)
+
+
+def move_to_trash(rel):
+    """软删除：把图片连同元数据移入 Data/trash，支持一键恢复防误删。"""
+    full = _safe_join(OUT_DIR, rel)
+    if not rel or not full or not os.path.isfile(full):
+        return False, "文件不存在"
+    os.makedirs(TRASH_DIR, exist_ok=True)
+    tid = f"{int(time.time()*1000)}_{os.path.basename(full)}"
+    dst = os.path.join(TRASH_DIR, tid)
+    shutil.move(full, dst)
+    old_meta = load_history().get(rel) or {}
+    remove_history_entry(rel)
+    with HISTORY_LOCK:
+        tm = _load_trash_meta()
+        tm[tid] = {"id": tid, "orig_rel": rel, "deleted_at": int(time.time()), "meta": old_meta}
+        _save_trash_meta(tm)
+    return True, tid
+
+
+def list_trash_items():
+    tm = _load_trash_meta()
+    items = []
+    dirty = False
+    for tid, info in sorted(tm.items(), key=lambda kv: kv[1].get("deleted_at", 0), reverse=True):
+        fp = os.path.join(TRASH_DIR, tid)
+        if not os.path.isfile(fp):
+            dirty = True
+            continue
+        items.append({"id": tid, "orig_rel": info.get("orig_rel", tid), "deleted_at": info.get("deleted_at", 0)})
+    if dirty:
+        with HISTORY_LOCK:
+            _save_trash_meta({x["id"]: tm[x["id"]] for x in items if x["id"] in tm})
+    return items
+
+
+def restore_from_trash(tid):
+    tm = _load_trash_meta()
+    info = tm.get(tid)
+    src = os.path.join(TRASH_DIR, tid)
+    if not info or not os.path.isfile(src):
+        return False, "回收站中未找到该文件"
+    rel = info.get("orig_rel") or tid
+    dst = _safe_join(OUT_DIR, rel)
+    if not dst:
+        return False, "非法路径"
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    if os.path.exists(dst):
+        base, ext = os.path.splitext(dst)
+        dst = f"{base}_restored_{int(time.time())}{ext}"
+        rel = os.path.relpath(dst, OUT_DIR).replace("\\", "/")
+    shutil.move(src, dst)
+    if info.get("meta"):
+        save_history_entry(rel, info["meta"])
+    with HISTORY_LOCK:
+        tm = _load_trash_meta()
+        tm.pop(tid, None)
+        _save_trash_meta(tm)
+    return True, rel
+
+
+def empty_trash():
+    tm = _load_trash_meta()
+    n = 0
+    for tid in list(tm.keys()):
+        fp = os.path.join(TRASH_DIR, tid)
+        if os.path.isfile(fp):
+            try:
+                os.remove(fp)
+                n += 1
+            except Exception:
+                pass
+    with HISTORY_LOCK:
+        _save_trash_meta({})
+    return n
+
+
+def list_gallery_items(limit=240, offset=0):
     hist = load_history()
     raw = []
     for root, _dirs, files in os.walk(OUT_DIR):
@@ -1413,18 +1593,24 @@ def list_gallery_items(limit=240):
                 rel = os.path.relpath(full, OUT_DIR).replace("\\", "/")
                 raw.append((os.path.getmtime(full), rel))
     raw.sort(key=lambda x: x[0], reverse=True)
+    total = len(raw)
+    counts = {"all": total, "fav": 0}
+    # 统计全量分类计数，同时仅对当前分页窗口拼装详细列表，告别 240 张硬截断
+    for _mtime, rel in raw:
+        meta = hist.get(rel) or {}
+        is_video = rel.lower().endswith(_ALLOWED_VIDEO_EXTS)
+        cat = "video" if is_video else _classify_gallery_item(rel, meta)
+        if bool(meta.get("favorite")):
+            counts["fav"] += 1
+        counts[cat] = counts.get(cat, 0) + 1
+    page_slice = raw[offset:offset + limit] if limit > 0 else raw[offset:]
     items = []
-    counts = {"all": 0, "fav": 0}
-    for mtime, rel in raw[:limit]:
+    for mtime, rel in page_slice:
         meta = hist.get(rel) or {}
         is_video = rel.lower().endswith(_ALLOWED_VIDEO_EXTS)
         cat = "video" if is_video else _classify_gallery_item(rel, meta)
         cat_label = "视频" if is_video else _GALLERY_CAT_LABELS.get(cat, "其他作品")
         fav = bool(meta.get("favorite"))
-        counts["all"] += 1
-        if fav:
-            counts["fav"] += 1
-        counts[cat] = counts.get(cat, 0) + 1
         items.append({
             "rel": rel,
             "cat": cat,
@@ -1441,14 +1627,22 @@ def list_gallery_items(limit=240):
             ]).lower(),
             "ts": int(meta.get("ts") or mtime),
         })
-    return {"items": items, "files": [x["rel"] for x in items], "counts": counts}
+    return {
+        "items": items,
+        "files": [x["rel"] for x in items],
+        "counts": counts,
+        "total": total,
+        "offset": offset,
+        "has_more": (offset + len(items)) < total,
+        "trash_count": len(list_trash_items()),
+    }
 
 
 def list_gallery(limit=120):
     return list_gallery_items(limit)["files"]
 
 
-def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_rel=None, denoise=0.65, route_meta=None, loras=None, fixed_seed=None, override_steps=None, override_cfg=None):
+def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_rel=None, denoise=0.65, route_meta=None, loras=None, fixed_seed=None, override_steps=None, override_cfg=None, use_pag=False, auto_face_fix=False, ref_mode="img2img"):
     if not ensure_comfy_started():
         raise RuntimeError("未能启动本机 ComfyUI 引擎（8188 端口）")
 
@@ -1465,9 +1659,9 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
         seed = (int(fixed_seed) + i) if (fixed_seed is not None and int(fixed_seed) > 0) else random.randint(1, 2_000_000_000)
         wf = build_workflow(
             target, prompt, neg, size_cfg["w"], size_cfg["h"], seed,
-            use_steps, use_cfg, ref_input_name=ref_input, denoise=denoise, loras=loras,
+            use_steps, use_cfg, ref_input_name=ref_input, denoise=denoise, loras=loras, use_pag=use_pag, ref_mode=ref_mode,
         )
-        mode_tag = "以图生图" if ref_input else "出图"
+        mode_tag = {"pose": "锁姿势出图", "depth": "锁构图出图", "face": "锁人脸出图"}.get(ref_mode, "以图生图") if ref_input else "出图"
         lora_tag = f" · {len(loras)} LoRA" if loras else ""
         tag = f"（第 {i+1}/{batch} 张）" if batch > 1 else ""
         _reset_progress()
@@ -1522,6 +1716,12 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
     cancelled = CANCEL_EVENT.is_set()
     CANCEL_EVENT.clear()
     _reset_progress()
+    # 若开启「出图自动修脸」且成功生成图片，则直接无缝串联 YOLO FaceDetailer 并自动关联原图对比
+    if auto_face_fix and not cancelled and last_out:
+        with STATE_LOCK:
+            STATE["msg"] = "首图已出，自动串联 YOLO 局部修脸精修中..."
+        run_face_fix_existing(last_out)
+        return
     with STATE_LOCK:
         STATE["stage"] = 3
         STATE["busy"] = False
@@ -1549,6 +1749,9 @@ def run_smart_job(params):
         local_url = (params.get("local_url") or "").strip() or None
         local_model = (params.get("local_model") or "").strip() or None
         ref_rel = (params.get("ref_file") or "").strip() or None
+        ref_mode = (params.get("ref_mode") or "img2img").strip().lower()
+        if ref_mode not in ("img2img", "pose", "depth", "face"):
+            ref_mode = "img2img"
         denoise = float(params.get("denoise") or 0.65)
         raw_loras = params.get("loras") or []
         raw_seed = str(params.get("seed") or "").strip()
@@ -1561,9 +1764,16 @@ def run_smart_job(params):
         except ValueError:
             override_cfg = None
 
+        is_spicy_route = override_model == "auto_spicy"
+        ethnicity = (params.get("ethnicity") or "east_asian").strip()
+        auto_face_fix = bool(params.get("auto_face_fix"))
+        if is_spicy_route:
+            # 纯破甲擦边路由强制 100% 本地离线破甲 LLM，严禁误传云端
+            llm_provider = "local"
+
         provider_label = {
             "minimax": "云端 MiniMax-M3.1-Flash",
-            "local": f"本地破甲 LLM ({local_model or 'Huihui-Qwen3-8B'})",
+            "local": f"{'纯破甲擦边路由' if is_spicy_route else '本地破甲 LLM'} ({local_model or 'Huihui-Qwen3-8B'})",
             "direct": "直连透传",
         }.get(llm_provider, llm_provider)
 
@@ -1571,8 +1781,8 @@ def run_smart_job(params):
             STATE["stage"] = 1
             STATE["msg"] = f"{provider_label} 正在处理提示词..."
 
-        # local 模式或 direct 模式遇到纯中文输入给英文底模时，自动按需拉起本地破甲 8B 做 1:1 忠实直译
-        need_local_llm = (llm_provider == "local") or (
+        # local 模式、纯破甲擦边路由或 direct 中文送给英文底模时，自动按需拉起本地破甲 8B
+        need_local_llm = is_spicy_route or (llm_provider == "local") or (
             llm_provider == "direct"
             and prompt_harness._has_cjk(raw_text)
             and (override_model == "auto" or override_model in prompt_harness.ENGLISH_ONLY_MODELS)
@@ -1580,7 +1790,11 @@ def run_smart_job(params):
         if need_local_llm:
             ensure_local_llm_started(local_url)
 
-        if override_model == "auto":
+        if is_spicy_route:
+            routed = prompt_harness.route_spicy_uncensored(
+                raw_text, model=local_model, base_url=local_url, ethnicity=ethnicity
+            )
+        elif override_model == "auto":
             routed = prompt_harness.route_and_refine(
                 raw_text, provider=llm_provider, model=local_model, base_url=local_url
             )
@@ -1593,6 +1807,12 @@ def run_smart_job(params):
             routed["reason"] = "手动指定模型"
 
         target = routed["target"]
+        # ControlNet Union ProMax 与 IP-Adapter Plus Face 专适 SDXL 架构：若路由选到了非 SDXL 底模则平滑切至无限制 SDXL 主力
+        if ref_rel and ref_mode in ("pose", "depth", "face") and target not in ("cyberpony", "wai_il", "realvisxl", "anime25d"):
+            target = "wai_il" if target == "anima" else "cyberpony"
+            routed["target"] = target
+            routed["prompt"] = prompt_harness._format_model_prompt(target, routed.get("prompt", ""))
+            routed["negative"] = prompt_harness._sanitize_negative(routed.get("negative", ""), target)
         size_id = override_size if override_size != "auto" else routed.get("size", "sq")
         if size_id not in SIZE_MAP:
             size_id = "sq"
@@ -1605,13 +1825,31 @@ def run_smart_job(params):
             info = lora_index.get(name)
             if info and target in info["compatible_models"]:
                 safe_loras.append({"name": name, "strength": float(lr.get("strength") or 0.75)})
-        # 当本地破甲/直连模式自动选到 krea2 且未手动挂 LoRA 时，按提示词强度自适应挂接 Krea-2 NSFW-V5（日常写实 0.50 防穿帮，无限制/裸露场景 0.80 满解锁）
-        if target == "krea2" and not safe_loras and llm_provider in ("local", "direct"):
-            krea_v5 = r"krea2\krea2_nsfw_v5_verite_realism.safetensors"
-            if krea_v5 in lora_index:
-                low_raw = (raw_text or "").lower()
-                is_exp = any(k in low_raw for k in prompt_harness._EXPLICIT_HINTS)
-                safe_loras.append({"name": krea_v5, "strength": 0.80 if is_exp else 0.50})
+
+        # 纯破甲擦边路由自动挂载本机高分肤质/细节/眼神/私拍 LoRA（用户未手动挂包时自动生效）
+        if not safe_loras:
+            if target == "krea2" and (is_spicy_route or llm_provider in ("local", "direct")):
+                krea_v5 = r"krea2\krea2_nsfw_v5_verite_realism.safetensors"
+                krea_real = r"krea2\krea2_realism_lora.safetensors"
+                if krea_v5 in lora_index:
+                    low_raw = (raw_text or "").lower()
+                    is_exp = is_spicy_route or any(k in low_raw for k in prompt_harness._EXPLICIT_HINTS)
+                    safe_loras.append({"name": krea_v5, "strength": 0.80 if is_exp else 0.50})
+                if is_spicy_route and krea_real in lora_index:
+                    safe_loras.append({"name": krea_real, "strength": 0.45})
+            elif is_spicy_route and target == "cyberpony":
+                add_det = r"pony\add_detail_xl.safetensors"
+                if add_det in lora_index:
+                    safe_loras.append({"name": add_det, "strength": 0.45})
+            elif is_spicy_route and target == "wai_il":
+                eye_det = r"illustrious\eye_detail_glossy_illus.safetensors"
+                if eye_det in lora_index:
+                    safe_loras.append({"name": eye_det, "strength": 0.65})
+
+        # 常规自动路由切到 Krea2 且挂了 NSFW-V5 时也补齐官方触发词 "candid amateur photo"
+        if target == "krea2" and any("nsfw_v5" in (x.get("name") or "").lower() for x in safe_loras):
+            if not (routed.get("prompt") or "").lower().startswith("candid amateur photo"):
+                routed["prompt"] = f"candid amateur photo, {routed.get('prompt', '')}"
 
         route_info = {
             "media": routed["media"],
@@ -1642,14 +1880,16 @@ def run_smart_job(params):
         final_neg = override_neg or routed.get("negative", "")
         LAST_RUN = {
             "target": target, "prompt": routed["prompt"], "neg": final_neg,
-            "size_id": size_id, "raw_text": raw_text, "ref_rel": ref_rel,
+            "size_id": size_id, "raw_text": raw_text, "ref_rel": ref_rel, "ref_mode": ref_mode,
             "denoise": denoise, "route_meta": route_info, "loras": safe_loras,
             "override_steps": override_steps, "override_cfg": override_cfg,
+            "use_pag": is_spicy_route, "auto_face_fix": auto_face_fix,
         }
         _run_comfy_batch(
             target, routed["prompt"], final_neg, size_id, batch, t0,
             raw_text=raw_text, ref_rel=ref_rel, denoise=denoise, route_meta=route_info, loras=safe_loras,
             fixed_seed=fixed_seed, override_steps=override_steps, override_cfg=override_cfg,
+            use_pag=is_spicy_route, auto_face_fix=auto_face_fix, ref_mode=ref_mode,
         )
     except Exception as e:
         with STATE_LOCK:
@@ -1888,6 +2128,261 @@ def run_refine_existing(rel_path):
             STATE["msg"] = "精修出错"
 
 
+def run_inpaint_job(body):
+    """独立画布局部重绘 / 智能消除 / 无缝扩图（ComfyUI-Inpaint-CropAndStitch + DifferentialDiffusion）。"""
+    import base64
+    t0 = time.time()
+    try:
+        rel_path = (body.get("file") or "").strip()
+        mode = (body.get("mode") or "inpaint").strip().lower()
+        mask_data_url = (body.get("mask_data_url") or "").strip()
+        raw_prompt = (body.get("prompt") or "").strip()
+        req_model = (body.get("model") or "auto").strip()
+        denoise = max(0.20, min(0.99, float(body.get("denoise") or 0.72)))
+        blend_px = max(4, min(128, int(body.get("blend_pixels") or 32)))
+        ext_up = max(1.0, min(2.5, float(body.get("ext_up") or 1.0)))
+        ext_down = max(1.0, min(2.5, float(body.get("ext_down") or 1.0)))
+        ext_left = max(1.0, min(2.5, float(body.get("ext_left") or 1.0)))
+        ext_right = max(1.0, min(2.5, float(body.get("ext_right") or 1.0)))
+
+        full = _safe_join(OUT_DIR, rel_path)
+        if not full or not os.path.isfile(full):
+            raise RuntimeError("原图不存在")
+        if not ensure_comfy_started():
+            raise RuntimeError("未能启动本机 ComfyUI 引擎")
+
+        src_meta = load_history().get(rel_path) or {}
+        cat = _classify_gallery_item(rel_path, src_meta)
+        if req_model in ("cyberpony", "wai_il", "realvisxl", "anime25d"):
+            target = req_model
+        elif src_meta.get("target") in ("cyberpony", "wai_il", "realvisxl", "anime25d"):
+            target = src_meta["target"]
+        else:
+            target = "wai_il" if cat == "anime" else "cyberpony"
+
+        ckpt_map = {
+            "cyberpony": ("CyberRealisticPony_V9.0a_FP16.safetensors", "dpmpp_2m_sde", "karras", 28, 5.5, -2),
+            "wai_il": ("waiNSFWIllustrious_v140.safetensors", "euler_ancestral", "normal", 26, 5.0, -2),
+            "realvisxl": ("RealVisXL_V5.0_fp16.safetensors", "dpmpp_2m_sde", "karras", 28, 5.0, -1),
+            "anime25d": ("another_realistic_anime_25d_IL.safetensors", "euler_ancestral", "normal", 26, 5.0, -2),
+        }
+        ckpt, sampler, sched, steps, cfg, clip_skip = ckpt_map[target]
+        if not os.path.isfile(os.path.join(COMFY_DIR, "models", "checkpoints", ckpt)):
+            ckpt = "RealVisXL_V5.0_fp16.safetensors"
+            target = "realvisxl"
+            clip_skip = -1
+
+        # 翻译中文局绘描述（零审查离线破甲）
+        if raw_prompt:
+            if prompt_harness._has_cjk(raw_prompt):
+                ensure_local_llm_started(None)
+                tr = prompt_harness.refine_prompt(raw_prompt, target=target, provider="local")
+                prompt_txt = tr.get("prompt") or raw_prompt
+                neg_txt = tr.get("negative") or prompt_harness.DEFAULT_NEGATIVES[target]
+            else:
+                prompt_txt = prompt_harness._format_model_prompt(target, raw_prompt)
+                neg_txt = prompt_harness.DEFAULT_NEGATIVES[target]
+        elif mode == "remove":
+            prompt_txt = prompt_harness._format_model_prompt(target, "clean seamless natural background, consistent lighting and texture, empty area")
+            neg_txt = prompt_harness.DEFAULT_NEGATIVES[target]
+        else:
+            prompt_txt = src_meta.get("prompt") or prompt_harness._format_model_prompt(target, "seamless natural continuation of scene, matching lighting, high detail")
+            neg_txt = src_meta.get("negative") or prompt_harness.DEFAULT_NEGATIVES[target]
+
+        ref_input = _stage_ref_image(rel_path)
+        if not ref_input:
+            raise RuntimeError("无法暂存原图")
+
+        # 保存前端导出的黑白蒙版 PNG 到 ComfyUI/input/
+        mask_input = f"studio_mask_{int(time.time()*1000)}.png"
+        mask_full = os.path.join(COMFY_DIR, "input", mask_input)
+        if mask_data_url and "," in mask_data_url:
+            b64 = mask_data_url.split(",", 1)[1]
+            with open(mask_full, "wb") as f:
+                f.write(base64.b64decode(b64))
+        else:
+            # 扩图未涂抹时生成全黑蒙版，让 InpaintCropImproved 仅重绘外扩边
+            with Image.open(full) as im:
+                Image.new("RGB", im.size, (0, 0, 0)).save(mask_full)
+
+        nodes_set = _get_comfy_node_keys(use_cache=False)
+        use_crop_stitch = ("InpaintCropImproved" in nodes_set) and ("InpaintStitchImproved" in nodes_set)
+        seed = random.randint(1, 2_000_000_000)
+
+        wf = {
+            "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ckpt}},
+            "2": {"class_type": "LoadImage", "inputs": {"image": ref_input}},
+            "3": {"class_type": "LoadImage", "inputs": {"image": mask_input}},
+            "4": {"class_type": "ImageToMask", "inputs": {"image": ["3", 0], "channel": "red"}},
+            "5": {"class_type": "CLIPSetLastLayer", "inputs": {"clip": ["1", 1], "stop_at_clip_layer": clip_skip}},
+            "6": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["5", 0], "text": prompt_txt}},
+            "7": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["5", 0], "text": neg_txt}},
+            "8": {"class_type": "DifferentialDiffusion", "inputs": {"model": ["1", 0]}},
+        }
+        if use_crop_stitch:
+            is_out = (mode == "outpaint")
+            wf["9"] = {
+                "class_type": "InpaintCropImproved",
+                "inputs": {
+                    "image": ["2", 0],
+                    "mask": ["4", 0],
+                    "downscale_algorithm": "bilinear",
+                    "upscale_algorithm": "bicubic",
+                    "preresize": False,
+                    "preresize_mode": "ensure minimum resolution",
+                    "preresize_min_width": 1024,
+                    "preresize_min_height": 1024,
+                    "preresize_max_width": 4096,
+                    "preresize_max_height": 4096,
+                    "mask_fill_holes": True,
+                    "mask_expand_pixels": 12 if not is_out else 0,
+                    "mask_invert": False,
+                    "mask_blend_pixels": blend_px,
+                    "mask_hipass_filter": 0.1,
+                    "extend_for_outpainting": is_out,
+                    "extend_up_factor": ext_up if is_out else 1.0,
+                    "extend_down_factor": ext_down if is_out else 1.0,
+                    "extend_left_factor": ext_left if is_out else 1.0,
+                    "extend_right_factor": ext_right if is_out else 1.0,
+                    "context_from_mask_extend_factor": 1.45,
+                    "output_resize_to_target_size": True,
+                    "output_target_width": 1024,
+                    "output_target_height": 1024,
+                    "output_padding": "32",
+                    "device_mode": "cpu (compatible)",
+                },
+            }
+            wf["10"] = {
+                "class_type": "InpaintModelConditioning",
+                "inputs": {
+                    "positive": ["6", 0],
+                    "negative": ["7", 0],
+                    "vae": ["1", 2],
+                    "pixels": ["9", 1],
+                    "mask": ["9", 2],
+                    "noise_mask": True,
+                },
+            }
+            wf["11"] = {
+                "class_type": "KSampler",
+                "inputs": {
+                    "model": ["8", 0],
+                    "positive": ["10", 0],
+                    "negative": ["10", 1],
+                    "latent_image": ["10", 2],
+                    "seed": seed,
+                    "steps": steps,
+                    "cfg": cfg,
+                    "sampler_name": sampler,
+                    "scheduler": sched,
+                    "denoise": denoise,
+                },
+            }
+            wf["12"] = {"class_type": "VAEDecode", "inputs": {"samples": ["11", 0], "vae": ["1", 2]}}
+            wf["13"] = {"class_type": "InpaintStitchImproved", "inputs": {"stitcher": ["9", 0], "inpainted_image": ["12", 0]}}
+            wf["14"] = {"class_type": "SaveImage", "inputs": {"images": ["13", 0], "filename_prefix": f"Canvas_{mode}_{target}"}}
+        else:
+            wf["10"] = {
+                "class_type": "InpaintModelConditioning",
+                "inputs": {
+                    "positive": ["6", 0],
+                    "negative": ["7", 0],
+                    "vae": ["1", 2],
+                    "pixels": ["2", 0],
+                    "mask": ["4", 0],
+                    "noise_mask": True,
+                },
+            }
+            wf["11"] = {
+                "class_type": "KSampler",
+                "inputs": {
+                    "model": ["8", 0],
+                    "positive": ["10", 0],
+                    "negative": ["10", 1],
+                    "latent_image": ["10", 2],
+                    "seed": seed,
+                    "steps": steps,
+                    "cfg": cfg,
+                    "sampler_name": sampler,
+                    "scheduler": sched,
+                    "denoise": denoise,
+                },
+            }
+            wf["12"] = {"class_type": "VAEDecode", "inputs": {"samples": ["11", 0], "vae": ["1", 2]}}
+            wf["14"] = {"class_type": "SaveImage", "inputs": {"images": ["12", 0], "filename_prefix": f"Canvas_{mode}_{target}"}}
+
+        _reset_progress()
+        engine_tag = "CropAndStitch + DiffDiffusion" if use_crop_stitch else "DiffDiffusion Inpaint"
+        mode_zh = {"inpaint": "局部重绘", "remove": "智能消除", "outpaint": "无缝扩图"}.get(mode, "局部重绘")
+        with STATE_LOCK:
+            STATE["stage"] = 2
+            STATE["msg"] = f"独立画布 {mode_zh}（{engine_tag}）渲染中..."
+        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID})
+        pid = res.get("prompt_id")
+        if not pid:
+            raise RuntimeError(f"画布任务提交失败: {res}")
+
+        out_rel = ""
+        while True:
+            if CANCEL_EVENT.is_set():
+                CANCEL_EVENT.clear()
+                _reset_progress()
+                with STATE_LOCK:
+                    STATE["stage"] = 3
+                    STATE["busy"] = False
+                    STATE["elapsed"] = round(time.time() - t0, 1)
+                    STATE["msg"] = "已取消画布局绘"
+                return
+            hist = comfy_request(f"/api/history/{pid}")
+            if pid in hist:
+                entry = hist[pid]
+                st = entry.get("status", {})
+                if st.get("status_str") == "error":
+                    raise RuntimeError(json.dumps(st.get("messages", st), ensure_ascii=False)[:400])
+                for _nid, out in entry.get("outputs", {}).items():
+                    for img in out.get("images", []):
+                        sub = img.get("subfolder", "")
+                        fn = img.get("filename", "")
+                        out_rel = f"{sub}/{fn}" if sub else fn
+                break
+            with STATE_LOCK:
+                STATE["elapsed"] = round(time.time() - t0, 1)
+            time.sleep(0.9)
+
+        if out_rel:
+            _sync_comfy_output(out_rel)
+            save_history_entry(out_rel, {
+                "ts": int(time.time()),
+                "raw_text": raw_prompt or src_meta.get("raw_text", ""),
+                "prompt": prompt_txt,
+                "negative": neg_txt,
+                "target": target,
+                "target_name": f"{MODEL_MAP[target]['name']} · {mode_zh}",
+                "size_label": f"画布 {mode_zh} {denoise:.2f}",
+                "seed": seed,
+                "ref_file": rel_path,
+                "denoise": denoise,
+                "understanding": f"Aura Canvas {mode_zh}（{engine_tag}）",
+                "reason": mode_zh,
+            })
+
+        _reset_progress()
+        with STATE_LOCK:
+            STATE["stage"] = 3
+            STATE["busy"] = False
+            STATE["last_file"] = out_rel
+            STATE["elapsed"] = round(time.time() - t0, 1)
+            STATE["msg"] = f"画布{mode_zh}完成 · {STATE['elapsed']}s"
+            STATE["error"] = ""
+    except Exception as e:
+        CANCEL_EVENT.clear()
+        _reset_progress()
+        with STATE_LOCK:
+            STATE["busy"] = False
+            STATE["error"] = str(e)
+            STATE["msg"] = "画布局绘出错"
+
+
 def run_face_fix_existing(rel_path):
     """真·局部人脸精修（FaceDetailer）：自动三级探测 Ultralytics YOLO -> MediaPipe -> 全图低噪精修。"""
     t0 = time.time()
@@ -1914,11 +2409,18 @@ def run_face_fix_existing(rel_path):
             prompt = src_meta.get("prompt") or "masterpiece, best quality, detailed anime face, crisp expressive eyes, clean lineart"
             neg = src_meta.get("negative") or prompt_harness.DEFAULT_NEGATIVES["wai_il"]
         else:
-            ckpt = "RealVisXL_V5.0_fp16.safetensors"
-            target = "realvisxl"
+            # 若原图源自 CyberRealisticPony，复用同一底模避免额外重载 6GB 显存且肤质光影 100% 统一
+            cp_ckpt = "CyberRealisticPony_V9.0a_FP16.safetensors"
+            if src_meta.get("target") == "cyberpony" and os.path.isfile(os.path.join(COMFY_DIR, "models", "checkpoints", cp_ckpt)):
+                ckpt = cp_ckpt
+                target = "cyberpony"
+                neg = src_meta.get("negative") or prompt_harness.DEFAULT_NEGATIVES["cyberpony"]
+            else:
+                ckpt = "RealVisXL_V5.0_fp16.safetensors"
+                target = "realvisxl"
+                neg = src_meta.get("negative") or prompt_harness.DEFAULT_NEGATIVES["realvisxl"]
             sampler, sched = "dpmpp_2m_sde", "karras"
             prompt = src_meta.get("prompt") or "authentic candid close-up portrait, sharp detailed eyes, natural skin texture, fine pores, realistic lighting"
-            neg = src_meta.get("negative") or prompt_harness.DEFAULT_NEGATIVES["realvisxl"]
 
         ref_input = _stage_ref_image(rel_path)
         if not ref_input:
@@ -2177,6 +2679,15 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(html)
             return
+        if parsed.path == "/canvas":
+            with open(CANVAS_HTML_PATH, "rb") as f:
+                html = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(html)))
+            self.end_headers()
+            self.wfile.write(html)
+            return
         if parsed.path == "/api/status":
             with STATE_LOCK:
                 snap = dict(STATE)
@@ -2227,7 +2738,19 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(data)
             return
         if parsed.path == "/api/gallery":
-            self._send_json(list_gallery_items())
+            qs = urllib.parse.parse_qs(parsed.query)
+            try:
+                lim = max(20, min(1000, int((qs.get("limit") or ["120"])[0])))
+            except Exception:
+                lim = 120
+            try:
+                off = max(0, int((qs.get("offset") or ["0"])[0]))
+            except Exception:
+                off = 0
+            self._send_json(list_gallery_items(limit=lim, offset=off))
+            return
+        if parsed.path == "/api/trash":
+            self._send_json({"ok": True, "items": list_trash_items()})
             return
         if parsed.path == "/api/meta":
             qs = urllib.parse.parse_qs(parsed.query)
@@ -2504,15 +3027,26 @@ class Handler(BaseHTTPRequestHandler):
             threading.Thread(target=run_upscale_existing, args=(body.get("file", ""),), daemon=True).start()
             self._send_json({"ok": True})
             return
+        if self.path == "/api/inpaint":
+            CANCEL_EVENT.clear()
+            _reset_progress()
+            with STATE_LOCK:
+                if STATE["busy"]:
+                    self._send_json({"ok": False, "error": "当前已有任务在进行中"})
+                    return
+                STATE["busy"] = True
+                STATE["stage"] = 1
+                STATE["error"] = ""
+                STATE["elapsed"] = 0.0
+                STATE["started_at"] = time.time()
+                STATE["msg"] = "准备独立画布局部重绘..."
+            threading.Thread(target=_run_job_then_drain, args=(run_inpaint_job, body), daemon=True).start()
+            self._send_json({"ok": True})
+            return
         if self.path == "/api/delete":
             rel = body.get("file", "")
-            full = _safe_join(OUT_DIR, rel)
-            if not rel or not full or not os.path.isfile(full):
-                self._send_json({"ok": False, "error": "文件不存在"})
-                return
-            os.remove(full)
-            remove_history_entry(rel)
-            self._send_json({"ok": True})
+            ok, info = move_to_trash(rel)
+            self._send_json({"ok": ok, "trash_id": info if ok else "", "error": "" if ok else info})
             return
         if self.path == "/api/delete_batch":
             rels = body.get("files") or []
@@ -2522,17 +3056,20 @@ class Handler(BaseHTTPRequestHandler):
             deleted = 0
             errors = []
             for rel in rels:
-                full = _safe_join(OUT_DIR, rel)
-                if not rel or not full or not os.path.isfile(full):
-                    errors.append(str(rel))
-                    continue
-                try:
-                    os.remove(full)
-                    remove_history_entry(rel)
+                ok, info = move_to_trash(rel)
+                if ok:
                     deleted += 1
-                except Exception as e:
-                    errors.append(f"{rel}: {e}")
+                else:
+                    errors.append(f"{rel}: {info}")
             self._send_json({"ok": True, "deleted": deleted, "errors": errors})
+            return
+        if self.path == "/api/trash/restore":
+            ok, info = restore_from_trash(body.get("id", ""))
+            self._send_json({"ok": ok, "file": info if ok else "", "error": "" if ok else info})
+            return
+        if self.path == "/api/trash/empty":
+            n = empty_trash()
+            self._send_json({"ok": True, "cleared": n})
             return
         if self.path == "/api/open_dir":
             try:

@@ -51,10 +51,22 @@ def main():
             creationflags=flags,
             close_fds=True,
         )
-        for _ in range(40):
+        for _ in range(48):
             if port_alive():
                 break
             time.sleep(0.25)
+        if not port_alive():
+            try:
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(
+                    0,
+                    f"Aura Studio 启动超时（端口 {PORT} 未响应），请查看日志：\n{LOG_PATH}",
+                    "Aura Studio 启动异常",
+                    0x10,
+                )
+            except Exception:
+                pass
+            return
     webbrowser.open(URL)
 
 

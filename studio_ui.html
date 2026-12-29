@@ -159,6 +159,41 @@
   }
   .rail-nav-btn.active .rail-nav-tag { color: var(--accent); opacity: 0.78; }
 
+  /* 纯破甲擦边路由专属子控件：人种分档 + 自动修脸 */
+  .spicy-subpanel {
+    display: none; flex-direction: column; gap: 7px;
+    margin: 4px 2px 6px; padding: 9px 9px 8px;
+    border-radius: 12px; border: 1px solid var(--line);
+    background: var(--white); box-shadow: var(--shadow-sm);
+    animation: fadeRise 0.2s var(--ease);
+  }
+  .spicy-subpanel.show { display: flex; }
+  .spicy-sub-title {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 10.5px; font-weight: 600; color: var(--ink-3);
+  }
+  .eth-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+  .eth-pill {
+    height: 23px; padding: 0 7px; border-radius: 7px;
+    border: 1px solid var(--line); background: var(--surface);
+    color: var(--ink-2); font-family: inherit; font-size: 11px; font-weight: 500;
+    cursor: pointer; transition: all 0.14s ease;
+  }
+  .eth-pill:hover { color: var(--ink); border-color: var(--line-strong); }
+  .eth-pill.on {
+    background: var(--accent-soft); color: var(--accent);
+    border-color: var(--accent-line); font-weight: 600;
+  }
+  .facefix-toggle {
+    width: 100%; height: 26px; padding: 0 9px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--surface);
+    color: var(--ink-2); font-family: inherit; font-size: 11px; font-weight: 500;
+    display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; transition: all 0.14s ease;
+  }
+  .facefix-toggle:hover { color: var(--ink); border-color: var(--line-strong); }
+  .facefix-toggle.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); font-weight: 600; }
+
   /* 左侧紧凑显卡状态卡 */
   .rail-gpu-card {
     background: transparent;
@@ -897,6 +932,39 @@
   .toast.ok { background: var(--cta-bg); color: var(--cta-ink); }
   .sparkle-layer { display: none; }
 
+  /* 回收站与图库分页 */
+  .gal-load-more {
+    display: none; width: calc(100% - 20px); margin: 4px 10px 10px; height: 28px;
+    border-radius: 8px; border: 1px solid var(--line); background: var(--white);
+    color: var(--ink-2); font-family: inherit; font-size: 11.5px; font-weight: 500;
+    cursor: pointer; flex-shrink: 0;
+  }
+  .gal-load-more.show { display: block; }
+  .gal-load-more:hover { color: var(--ink); border-color: var(--line-strong); }
+  .trash-pop {
+    position: fixed; top: 58px; right: 16px; width: 300px; max-height: 420px; z-index: 60;
+    background: var(--white); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: var(--shadow-lg); padding: 12px; display: none; flex-direction: column; gap: 8px;
+  }
+  .trash-pop.open { display: flex; animation: fadeRise 0.18s var(--ease); }
+  .trash-list { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; max-height: 320px; }
+  .trash-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 9px; border-radius: 10px; background: var(--surface); font-size: 11.5px;
+  }
+  .trash-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); flex: 1; }
+
+  /* 窄屏与半屏分屏响应式断点：保证中栏画布永远宽敞 */
+  @media (max-width: 1280px) {
+    .app-shell { grid-template-columns: 196px 1fr 224px; }
+    .gal-grid { grid-auto-rows: 94px; }
+  }
+  @media (max-width: 1024px) {
+    .app-shell { grid-template-columns: 176px 1fr 0px; }
+    .sidebar { display: none; }
+    .sidebar.mobile-open { display: flex; position: fixed; right: 0; top: 0; bottom: 0; width: 256px; z-index: 50; box-shadow: var(--shadow-lg); }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
@@ -922,6 +990,22 @@
         <button class="rail-nav-btn active" data-preset="auto" onclick="applyPresetAuto()">
           <span>智能自动路由</span><span class="rail-nav-tag">Auto</span>
         </button>
+        <button class="rail-nav-btn" data-preset="auto_spicy" onclick="applyPresetSpicy()">
+          <span>破甲擦边路由</span><span class="rail-nav-tag">纯破甲</span>
+        </button>
+        <div id="spicyOptions" class="spicy-subpanel">
+          <div class="spicy-sub-title"><span>默认人种</span><span id="ethActiveHint">东亚(中日韩)</span></div>
+          <div class="eth-grid">
+            <button class="eth-pill on" data-eth="east_asian" onclick="setEthnicity('east_asian')" title="默认东亚：中国/日本/韩国面孔与肤质">东亚</button>
+            <button class="eth-pill" data-eth="southeast_asian" onclick="setEthnicity('southeast_asian')" title="东南亚：泰/越/菲暖小麦肤色">东南亚</button>
+            <button class="eth-pill" data-eth="caucasian" onclick="setEthnicity('caucasian')" title="白人 / 欧美立体骨相">欧美</button>
+            <button class="eth-pill" data-eth="black" onclick="setEthnicity('black')" title="黑人 / 非裔深肤高光">非裔</button>
+            <button class="eth-pill" data-eth="auto" onclick="setEthnicity('auto')" title="不锁定人种，完全随提示词">自由</button>
+          </div>
+          <button id="autoFaceFixBtn" class="facefix-toggle" onclick="toggleAutoFaceFix()">
+            <span>出图自动修脸 (YOLO)</span><span id="autoFaceFixState">关</span>
+          </button>
+        </div>
         <button class="rail-nav-btn" data-preset="cyberpony" onclick="applyPresetCyberPony()">
           <span>CyberPony 真人</span><span class="rail-nav-tag">无限制</span>
         </button>
@@ -994,6 +1078,10 @@
       </div>
 
       <div class="top-actions">
+        <button class="btn-soft" onclick="openCanvasPage()" title="打开独立 Konva 局部重绘与无缝扩图画布">
+          <svg viewBox="0 0 24 24"><path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/></svg>
+          画布
+        </button>
         <button id="themeBtn" class="btn-soft" onclick="cycleTheme()" title="切换浅色 / 暗夜主题">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
           <span id="themeText">暖石画廊</span>
@@ -1034,6 +1122,10 @@
         <button class="act" onclick="faceFixImg()" title="YOLO FaceDetailer 局部人脸精修">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2"/></svg>
           修脸
+        </button>
+        <button class="act" onclick="openCanvasPage(currentRel)" title="在独立画布涂抹局部重绘 / 消除 / 扩图">
+          <svg viewBox="0 0 24 24"><path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/></svg>
+          局绘
         </button>
         <button class="act" onclick="refineImg()" title="全图低噪二遍精修">
           <svg viewBox="0 0 24 24"><path d="M12 2l2.4 7.2H22l-6 4.4 2.3 7.2-6.3-4.6L5.7 20.8 8 13.6 2 9.2h7.6Z"/></svg>
@@ -1121,6 +1213,7 @@
             <label class="field-label">底模选择</label>
             <select id="ovModel" class="field-input" onchange="onModelChange()">
               <option value="auto">自动选择（省心推荐）</option>
+              <option value="auto_spicy">破甲擦边路由（纯离线无限制 · 真人/二次元分流）</option>
               <option value="cyberpony">CyberRealisticPony V9（真人 无限制主力）</option>
               <option value="wai_il">WAI-Illustrious v14（二次元 无限制主力）</option>
               <option value="realvisxl">RealVisXL V5.0（真人 摄影无限制）</option>
@@ -1198,7 +1291,13 @@
           <div class="ref-left">
             <img id="refThumb" class="ref-thumb" src="" />
             <span id="refLabel" style="font-size:12px;color:var(--ink);font-weight:600;">参考图模式</span>
-            <div class="seg" style="width:210px;">
+            <div class="seg" style="width:248px;">
+              <button class="seg-b on" data-rm="img2img" onclick="setRefMode('img2img')" title="以图生图重绘">以图生图</button>
+              <button class="seg-b" data-rm="pose" onclick="setRefMode('pose')" title="ControlNet OpenPose 锁姿势">锁姿势</button>
+              <button class="seg-b" data-rm="depth" onclick="setRefMode('depth')" title="ControlNet Depth 锁构图">锁构图</button>
+              <button class="seg-b" data-rm="face" onclick="setRefMode('face')" title="IP-Adapter Plus Face 锁人脸">锁人脸</button>
+            </div>
+            <div id="refDenoiseSeg" class="seg" style="width:196px;">
               <button class="seg-b" data-d="0.45" onclick="setDenoise(0.45)">保留原图</button>
               <button class="seg-b on" data-d="0.65" onclick="setDenoise(0.65)">换角推荐</button>
               <button class="seg-b" data-d="0.80" onclick="setDenoise(0.80)">大改重绘</button>
@@ -1250,6 +1349,7 @@
       <span id="galTitle">图库</span>
       <div style="display:flex;align-items:center;gap:2px;">
         <button id="galSelectBtn" class="gal-mini" onclick="toggleSelectMode()">选择</button>
+        <button id="trashBtn" class="gal-mini" onclick="toggleTrashPop(event)" title="查看软删除回收站，支持一键恢复">回收站</button>
         <button class="gal-mini" onclick="openFullscreenGallery()">全屏</button>
         <button class="gal-mini" onclick="loadGallery()">刷新</button>
       </div>
@@ -1266,7 +1366,19 @@
       </div>
     </div>
     <div id="gallery" class="gal-grid"></div>
+    <button id="galLoadMore" class="gal-load-more" onclick="loadMoreGallery()">加载更多作品</button>
   </aside>
+</div>
+
+<div id="trashPop" class="trash-pop">
+  <div style="display:flex;align-items:center;justify-content:space-between;">
+    <b style="font-size:13px;">回收站（防误删可恢复）</b>
+    <div style="display:flex;gap:5px;">
+      <button class="gal-mini danger" onclick="emptyTrashNow()">清空</button>
+      <button class="gal-mini" onclick="document.getElementById('trashPop').classList.remove('open')">关闭</button>
+    </div>
+  </div>
+  <div id="trashList" class="trash-list"></div>
 </div>
 
 <div id="healthPop" class="health-pop">
@@ -1396,6 +1508,20 @@ let mascotCollapsed = false;
 let mascotHideTimer = null;
 let lastPreviewSeq = 0;
 let isServerBusy = false;
+let spicyEthnicity = "east_asian";
+let autoFaceFix = false;
+let refMode = "img2img";
+let galleryLimit = 120;
+let galleryTotal = 0;
+let galleryHasMore = false;
+
+const ETH_LABELS = {
+  east_asian: "东亚(中日韩)",
+  southeast_asian: "东南亚",
+  caucasian: "白人/欧美",
+  black: "黑人/非裔",
+  auto: "自由",
+};
 
 const THEME_LIST = [
   { id: "kuro", label: "暖石画廊" },
@@ -1898,6 +2024,8 @@ function savePrefs() {
       batchCount,
       ovModel: document.getElementById("ovModel").value,
       ovSize: document.getElementById("ovSize").value,
+      spicyEthnicity,
+      autoFaceFix,
     }));
   } catch (e) {}
 }
@@ -1910,8 +2038,11 @@ function loadPrefs() {
     if (p.localModel) document.getElementById("localModel").value = p.localModel;
     if (p.ovModel) document.getElementById("ovModel").value = p.ovModel;
     if (p.ovSize) document.getElementById("ovSize").value = p.ovSize;
+    if (p.spicyEthnicity && ETH_LABELS[p.spicyEthnicity]) spicyEthnicity = p.spicyEthnicity;
+    if (typeof p.autoFaceFix === "boolean") autoFaceFix = p.autoFaceFix;
     if (p.batchCount) setBatch(p.batchCount, true);
     if (p.llmProvider) setProvider(p.llmProvider, true);
+    syncSpicyControls();
   } catch (e) {}
 }
 
@@ -1921,15 +2052,52 @@ function quick(txt) {
   promptEl.focus();
 }
 
+function syncSpicyControls() {
+  const cur = document.getElementById("ovModel")?.value || "auto";
+  const panel = document.getElementById("spicyOptions");
+  if (panel) panel.classList.toggle("show", cur === "auto_spicy");
+  document.querySelectorAll(".eth-pill").forEach(b => b.classList.toggle("on", b.dataset.eth === spicyEthnicity));
+  const hint = document.getElementById("ethActiveHint");
+  if (hint) hint.textContent = ETH_LABELS[spicyEthnicity] || "东亚(中日韩)";
+  const fBtn = document.getElementById("autoFaceFixBtn");
+  const fSt = document.getElementById("autoFaceFixState");
+  if (fBtn) fBtn.classList.toggle("on", autoFaceFix);
+  if (fSt) fSt.textContent = autoFaceFix ? "已开" : "关";
+}
+function setEthnicity(eth) {
+  spicyEthnicity = ETH_LABELS[eth] ? eth : "east_asian";
+  syncSpicyControls();
+  updateOverrideBadge();
+  toast(`破甲路由默认人种：${ETH_LABELS[spicyEthnicity]}`, "ok");
+}
+function toggleAutoFaceFix() {
+  autoFaceFix = !autoFaceFix;
+  syncSpicyControls();
+  updateOverrideBadge();
+  toast(autoFaceFix ? "已开启出图自动 YOLO 局部修脸" : "已关闭自动修脸（极速直出）", "ok");
+}
 function syncPresetRail() {
   const cur = document.getElementById("ovModel")?.value || "auto";
   document.querySelectorAll(".rail-nav-btn").forEach(b => b.classList.toggle("active", b.dataset.preset === cur));
+  syncSpicyControls();
 }
 function applyPresetAuto() {
   document.getElementById("ovModel").value = "auto";
   selectedLoras = [];
   renderLoraChips(); renderLoraPicker(); updateOverrideBadge(); syncPresetRail();
   toast("已切换为智能自动路由", "ok");
+}
+function applyPresetSpicy() {
+  document.getElementById("ovModel").value = "auto_spicy";
+  if (llmProvider !== "local") setProvider("local", true);
+  selectedLoras = selectedLoras.filter(item => {
+    const info = localLoras.find(x => x.rel === item.name);
+    return !info || info.compatible_models.some(cm => ["cyberpony", "wai_il", "anime25d", "krea2"].includes(cm));
+  });
+  renderLoraChips(); renderLoraPicker(); updateOverrideBadge(); syncPresetRail();
+  setMascotMood("idle", "已切换至纯破甲擦边路由：100% 离线零审查，自动按真人/二次元分流至 CyberPony 或 WAI。", "纯破甲", 4200);
+  toast("已启用「破甲擦边路由」（100% 本地离线 · 真人 CyberPony / 二次元 WAI 自动分流）", "ok");
+  promptEl.focus();
 }
 function applyPresetCyberPony() {
   document.getElementById("ovModel").value = "cyberpony";
@@ -2034,6 +2202,72 @@ function setDenoise(v) {
   document.querySelectorAll(".seg-b[data-d]").forEach(b => b.classList.toggle("on", Number(b.dataset.d) === v));
 }
 
+function setRefMode(m) {
+  refMode = m || "img2img";
+  document.querySelectorAll(".seg-b[data-rm]").forEach(b => b.classList.toggle("on", b.dataset.rm === refMode));
+  const dSeg = document.getElementById("refDenoiseSeg");
+  if (dSeg) dSeg.style.display = refMode === "img2img" ? "flex" : "none";
+  const lbl = document.getElementById("refLabel");
+  if (lbl) {
+    lbl.textContent = {
+      img2img: "以图生图",
+      pose: "锁姿势 (OpenPose)",
+      depth: "锁构图 (Depth)",
+      face: "锁人脸 (IP-Adapter)",
+    }[refMode] || "参考图模式";
+  }
+}
+
+function openCanvasPage(rel) {
+  const targetRel = rel || currentRel || "";
+  const url = targetRel ? `/canvas?file=${encodeURIComponent(targetRel)}` : "/canvas";
+  window.location.href = url;
+}
+
+async function toggleTrashPop(ev) {
+  if (ev) ev.stopPropagation();
+  const pop = document.getElementById("trashPop");
+  const open = !pop.classList.contains("open");
+  pop.classList.toggle("open", open);
+  if (!open) return;
+  const list = document.getElementById("trashList");
+  list.innerHTML = `<div style="font-size:12px;color:var(--ink-3);padding:8px;">读取回收站...</div>`;
+  const res = await fetch("/api/trash").then(r => r.json());
+  const items = res.items || [];
+  if (!items.length) {
+    list.innerHTML = `<div style="font-size:12px;color:var(--ink-3);padding:12px;text-align:center;">回收站为空</div>`;
+    return;
+  }
+  list.innerHTML = items.map(x => `
+    <div class="trash-row">
+      <span class="trash-name" title="${escHtml(x.orig_rel)}">${escHtml(x.orig_rel)}</span>
+      <button class="gal-mini on" onclick="restoreTrashItem('${escHtml(x.id).replace(/'/g, "\\'")}')">恢复</button>
+    </div>
+  `).join("");
+}
+
+async function restoreTrashItem(id) {
+  const res = await fetch("/api/trash/restore", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }),
+  }).then(r => r.json());
+  if (res.ok) {
+    toast("已恢复到图库：" + res.file, "ok");
+    await loadGallery();
+    document.getElementById("trashPop").classList.remove("open");
+    if (res.file) showImage(res.file);
+  } else toast(res.error || "恢复失败", "err");
+}
+
+async function emptyTrashNow() {
+  if (!confirm("确定永久清空回收站里的全部文件？此操作不可撤销。")) return;
+  const res = await fetch("/api/trash/empty", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(r => r.json());
+  if (res.ok) {
+    toast(`已永久清理 ${res.cleared || 0} 个文件`, "ok");
+    document.getElementById("trashPop").classList.remove("open");
+    loadGallery();
+  }
+}
+
 function updateOverrideBadge() {
   const m = document.getElementById("ovModel").value;
   const s = document.getElementById("ovSize").value;
@@ -2041,16 +2275,17 @@ function updateOverrideBadge() {
   const txt = document.getElementById("advText");
   const pTag = { minimax: "云端精修", local: "本地破甲", direct: "直接出图" }[llmProvider] || "本地破甲";
   const mTag = {
-    auto: "", cyberpony: "CyberPony真人", wai_il: "WAI二次元", realvisxl: "RealVisXL真人",
+    auto: "", auto_spicy: "破甲擦边路由", cyberpony: "CyberPony真人", wai_il: "WAI二次元", realvisxl: "RealVisXL真人",
     flux3: "FLUX3有限制", anime25d: "2.5D无限制", anima: "Anima无限制",
     zit: "ZIT极速", krea2: "Krea2真人", qwen21: "Qwen有限制", h3_video: "视频分镜"
   }[m] || m;
   const lCount = selectedLoras.length;
   const hasSeed = !!(document.getElementById("ovSeed")?.value.trim());
   const custom = m !== "auto" || s !== "auto" || batchCount > 1 || llmProvider !== "local" || lCount > 0 || hasSeed;
+  const ethShort = m === "auto_spicy" ? ({ east_asian: "东亚", southeast_asian: "东南亚", caucasian: "欧美", black: "非裔", auto: "自由" }[spicyEthnicity] || "东亚") : "";
   btn.classList.toggle("on", custom);
   txt.textContent = custom
-    ? `${pTag}${mTag ? " · " + mTag : ""}${lCount ? " · " + lCount + " 增强包" : ""}${hasSeed ? " · 锁种" : ""}${batchCount > 1 ? " · " + batchCount + "张" : ""}`
+    ? `${pTag}${mTag ? " · " + mTag : ""}${ethShort ? " · " + ethShort : ""}${autoFaceFix && m === "auto_spicy" ? " · 修脸" : ""}${lCount ? " · " + lCount + " 增强包" : ""}${hasSeed ? " · 锁种" : ""}${batchCount > 1 ? " · " + batchCount + "张" : ""}`
     : "自动";
   savePrefs();
   renderComboBar();
@@ -2091,6 +2326,8 @@ function updatePromptPlaceholder() {
     promptEl.placeholder = "补充想改的服装、场景或光影（留空也可直接点生成）";
   } else if (activeChar || activeStyle) {
     promptEl.placeholder = "可继续补充中文场景/动作/表情（也可留空直接按 Enter 生成）";
+  } else if (document.getElementById("ovModel")?.value === "auto_spicy") {
+    promptEl.placeholder = "纯破甲擦边路由已启用：描述真人私房或二次元造型、服饰材质与光影（按 Enter 生成）";
   } else {
     promptEl.placeholder = "描述你想看到的画面，按 Enter 直接生成（Shift + Enter 换行）";
   }
@@ -2116,11 +2353,19 @@ async function loadLoras() {
 
 function onModelChange() {
   const m = document.getElementById("ovModel").value;
+  const spicyPool = ["cyberpony", "wai_il", "anime25d", "krea2"];
+  if (m === "auto_spicy" && llmProvider !== "local") {
+    setProvider("local", true);
+    toast("纯破甲擦边路由已自动锁定为本地离线破甲 LLM", "ok");
+  }
   if (m !== "auto") {
     const before = selectedLoras.length;
     selectedLoras = selectedLoras.filter(item => {
       const info = localLoras.find(x => x.rel === item.name);
-      return !info || info.compatible_models.includes(m);
+      if (!info) return true;
+      return m === "auto_spicy"
+        ? info.compatible_models.some(cm => spicyPool.includes(cm))
+        : info.compatible_models.includes(m);
     });
     if (selectedLoras.length < before) toast("已自动移除与新底模不兼容的 LoRA", "ok");
   }
@@ -2133,8 +2378,11 @@ function onModelChange() {
 function renderLoraPicker() {
   const sel = document.getElementById("loraPicker");
   const m = document.getElementById("ovModel").value;
+  const spicyPool = ["cyberpony", "wai_il", "anime25d", "krea2"];
   const picked = new Set(selectedLoras.map(x => x.name));
-  const avail = localLoras.filter(x => !picked.has(x.rel) && (m === "auto" || x.compatible_models.includes(m)));
+  const avail = localLoras.filter(x => !picked.has(x.rel) && (
+    m === "auto" || (m === "auto_spicy" ? x.compatible_models.some(cm => spicyPool.includes(cm)) : x.compatible_models.includes(m))
+  ));
   sel.innerHTML = `<option value="">+ 添加适配当前底模的 LoRA（共 ${avail.length} 个可用）...</option>` +
     avail.map(x => {
       const label = `[${x.arch_label}] ${x.folder ? x.folder + "/" : ""}${x.name}`;
@@ -2864,13 +3112,27 @@ function renderGallery() {
 }
 
 async function loadGallery() {
-  const res = await fetch("/api/gallery").then(r => r.json());
+  const res = await fetch(`/api/gallery?limit=${galleryLimit}&offset=0`).then(r => r.json());
   galleryItems = res.items || (res.files || []).map(rel => ({ rel, cat: "other", cat_label: "作品" }));
   galleryCounts = res.counts || { all: galleryItems.length };
+  galleryTotal = res.total || galleryItems.length;
+  galleryHasMore = !!res.has_more;
+  const lmBtn = document.getElementById("galLoadMore");
+  if (lmBtn) {
+    lmBtn.classList.toggle("show", galleryHasMore);
+    lmBtn.textContent = `加载更多（已显示 ${galleryItems.length}/${galleryTotal}）`;
+  }
+  const tBtn = document.getElementById("trashBtn");
+  if (tBtn) tBtn.textContent = res.trash_count > 0 ? `回收站(${res.trash_count})` : "回收站";
   if (galleryFilter !== "all" && !(galleryCounts[galleryFilter] > 0)) galleryFilter = "all";
   renderGallery();
   if (!currentRel && galleryFiles.length) showImage(galleryFiles[0]);
   else if (!currentRel && !galleryFiles.length) showWelcomeHero();
+}
+
+async function loadMoreGallery() {
+  galleryLimit += 120;
+  await loadGallery();
 }
 
 function buildComposedPrompt() {
@@ -2902,11 +3164,14 @@ async function generate() {
       local_url: document.getElementById("localUrl").value.trim(),
       local_model: document.getElementById("localModel").value.trim(),
       ref_file: refRel,
+      ref_mode: refMode,
       denoise: refDenoise,
       loras: selectedLoras,
       seed: (document.getElementById("ovSeed")?.value || "").trim(),
       steps: (document.getElementById("ovSteps")?.value || "").trim(),
-      cfg: (document.getElementById("ovCfg")?.value || "").trim()
+      cfg: (document.getElementById("ovCfg")?.value || "").trim(),
+      ethnicity: spicyEthnicity,
+      auto_face_fix: document.getElementById("ovModel").value === "auto_spicy" ? autoFaceFix : false
     })
   }).then(r => r.json());
   if (!res.ok) { toast(res.error || "提交失败", "err"); return; }
