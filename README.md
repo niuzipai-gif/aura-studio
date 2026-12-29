@@ -1,9 +1,9 @@
 <div align="center">
 
-# 🎨 Aura Studio v7.5 · Kuro Atelier Edition
+# 🎨 Aura Studio v8.0 · Warm Alabaster Gallery & Leica Darkroom
 
-**一套零框架依赖、Kuro 编辑级三栏画室美学的 ComfyUI 本地创作工作台**  
-**离线破甲路由 · 专属画室看板娘 · 实时潜空间预览 · 后台队列连发 · YOLO 局部修脸与分屏对比**
+**一套零框架依赖、美术馆画册级三栏美学的 ComfyUI 本地创作工作台**  
+**自托管编辑体排版 · 实时画作环境背光 · 离线破甲路由 · 实时潜空间预览 · YOLO 局部修脸与分屏对比**
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Backend ComfyUI](https://img.shields.io/badge/Backend-ComfyUI%20API-111111)](https://github.com/comfyanonymous/ComfyUI)
@@ -16,13 +16,13 @@
 
 ## ✨ 界面一览（实机截图）
 
-### 1. Kuro 编辑级三栏主工作台 · 专属画室看板娘 + 极净图库
-> 彻底克制的冷白纸感画室布局（左栏导览 + 模型预设 + 显卡状态卡 + Kuro 风格 `side-mascot-card` 看板娘；中栏最大留白画作舞台 + 精炼操作胶囊 + 单行输入坞；右栏零遮挡 1:1 美术馆图库与收藏筛选），告别刺眼渐变与杂乱按钮。
+### 1. 暖石美术馆三栏工作台 · 实时画作环境背光 + 极净图库
+> 遵循旗舰前端工艺标准（`impeccable` + `taste-skill`）重塑的 3 层材质层级（暖石画墙 `#EEECE7` × 丝绢双栏 `#F8F7F4` × 镜面浮雕白卡 `#FFFFFF`），搭载 100% 离线自托管字体（`Instrument Serif` + `Plus Jakarta Sans` + `JetBrains Mono`）、随作品实时渲染的柔焦环境背光（Ambient Backlight）、无边框硬件遥测与极简博物馆铭牌。
 
 ![Aura Studio 主界面](docs/ui_main.png)
 
-### 2. 画室欢迎页 & 暗夜画室护眼模式
-> 点击左上角独立 Q 版品牌头像随时切回 Kuro 风格欢迎舞台与快捷灵感卡片；右上角一键切换 **画室浅色** 与 **暗夜画室（Dark Mode）**。
+### 2. 画室欢迎页 & 徕卡暗房（Leica Darkroom）护眼模式
+> 点击左上角独立 Q 版品牌头像随时切回欢迎舞台与快捷灵感卡片；右上角一键切换 **暖石美术馆浅色** 与 **徕卡暗房深色（Leica Darkroom）**。
 
 ![Aura 看板娘欢迎页](docs/ui_hero.png)
 
