@@ -9,6 +9,7 @@ Aura Studio / 极简 AI 画布后端（v4）
   - 轻量 history.json 作品元数据档案（记录中文原话、精炼词、模型、画幅、种子）
   - 一键再来一张（复用精炼词省 Token）、连出 1/2/4 张、删除废图
 """
+import base64
 import hashlib
 import importlib.util
 import json
@@ -17,6 +18,7 @@ import os
 import random
 import re
 import shutil
+import socket
 import struct
 import subprocess
 import threading
@@ -88,7 +90,10 @@ SIZE_MAP = {
 STATE_LOCK = threading.Lock()
 HISTORY_LOCK = threading.Lock()
 CANCEL_EVENT = threading.Event()
+_COMFY_CLIENT_ID = "aura_studio_v6"
 _COMFY_ALIVE_CACHE = {"ts": 0.0, "ok": False}
+_GPU_STATS_CACHE = {"ts": 0.0, "data": None}
+_OBJ_INFO_CACHE = {"ts": 0.0, "keys": set()}
 STATE = {
     "busy": False,
     "stage": 0,
@@ -100,6 +105,10 @@ STATE = {
     "route_info": None,
     "completed": 0,
     "batch_total": 1,
+    "progress_val": 0,
+    "progress_max": 0,
+    "progress_pct": 0,
+    "progress_node": "",
 }
 LAST_RUN = None
 _LORA_CACHE = {}
@@ -469,9 +478,326 @@ def comfy_alive(use_cache=False):
     return ok
 
 
+def _reset_progress():
+    with STATE_LOCK:
+        STATE["progress_val"] = 0
+        STATE["progress_max"] = 0
+        STATE["progress_pct"] = 0
+        STATE["progress_node"] = ""
+
+
+def _shorten_gpu_name(raw_name):
+    s = str(raw_name or "").strip()
+    if not s:
+        return "GPU"
+    s = re.sub(r"^cuda:\d+\s*", "", s, flags=re.I)
+    s = re.sub(r"\s*:\s*.*$", "", s)
+    s = re.sub(r"^NVIDIA\s+GeForce\s+", "", s, flags=re.I)
+    s = re.sub(r"^NVIDIA\s+", "", s, flags=re.I)
+    return s.strip() or "GPU"
+
+
+def get_gpu_stats(use_cache=True):
+    now = time.time()
+    if use_cache and _GPU_STATS_CACHE["data"] is not None and (now - _GPU_STATS_CACHE["ts"]) < 2.5:
+        return _GPU_STATS_CACHE["data"]
+    try:
+        st = comfy_request("/api/system_stats", timeout=1.0)
+        devs = st.get("devices") or []
+        sys_info = st.get("system") or {}
+        if devs:
+            d0 = devs[0]
+            vt = float(d0.get("vram_total") or 0)
+            vf = float(d0.get("vram_free") or 0)
+            vu = max(0.0, vt - vf)
+            data = {
+                "name": _shorten_gpu_name(d0.get("name", "")),
+                "raw_name": d0.get("name", ""),
+                "vram_total_gb": round(vt / (1024 ** 3), 2),
+                "vram_used_gb": round(vu / (1024 ** 3), 2),
+                "vram_free_gb": round(vf / (1024 ** 3), 2),
+                "vram_pct": round((vu / vt * 100.0), 1) if vt > 0 else 0.0,
+                "ram_total_gb": round(float(sys_info.get("ram_total") or 0) / (1024 ** 3), 1),
+                "ram_free_gb": round(float(sys_info.get("ram_free") or 0) / (1024 ** 3), 1),
+                "comfy_version": sys_info.get("comfyui_version", ""),
+            }
+            _GPU_STATS_CACHE["ts"] = now
+            _GPU_STATS_CACHE["data"] = data
+            return data
+    except Exception:
+        pass
+    _GPU_STATS_CACHE["ts"] = now
+    _GPU_STATS_CACHE["data"] = None
+    return None
+
+
+def _get_comfy_node_keys(use_cache=True):
+    now = time.time()
+    if use_cache and _OBJ_INFO_CACHE["keys"] and (now - _OBJ_INFO_CACHE["ts"]) < 15.0:
+        return _OBJ_INFO_CACHE["keys"]
+    try:
+        info = comfy_request("/object_info", timeout=3.0)
+        keys = set(info.keys()) if isinstance(info, dict) else set()
+        _OBJ_INFO_CACHE["ts"] = now
+        _OBJ_INFO_CACHE["keys"] = keys
+        return keys
+    except Exception:
+        return set()
+
+
+def _detect_face_detailer_mode(node_keys=None):
+    keys = node_keys if node_keys is not None else (_get_comfy_node_keys() if comfy_alive(use_cache=True) else set())
+    yolo_path = os.path.join(COMFY_DIR, "models", "ultralytics", "bbox", "face_yolov8n.pt")
+    if "UltralyticsDetectorProvider" in keys and "FaceDetailer" in keys and os.path.isfile(yolo_path):
+        return "ultralytics"
+    if "MediaPipeFaceMeshToSEGS" in keys and "DetailerForEach" in keys:
+        return "mediapipe"
+    return "refine"
+
+
+def _ws_recv_exact(sock, n):
+    buf = bytearray()
+    while len(buf) < n:
+        chunk = sock.recv(n - len(buf))
+        if not chunk:
+            return None
+        buf.extend(chunk)
+    return bytes(buf)
+
+
+def _comfy_ws_watcher_loop():
+    """纯标准库 ComfyUI WebSocket 进度监听线程：实时采集采样步数与节点状态，零第三方依赖。"""
+    parsed = urllib.parse.urlparse(COMFY_API)
+    host = parsed.hostname or "127.0.0.1"
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    while True:
+        sock = None
+        try:
+            sock = socket.create_connection((host, port), timeout=3.0)
+            sock.settimeout(12.0)
+            ws_key = base64.b64encode(os.urandom(16)).decode("ascii")
+            req = (
+                f"GET /ws?clientId={_COMFY_CLIENT_ID} HTTP/1.1\r\n"
+                f"Host: {host}:{port}\r\n"
+                f"Upgrade: websocket\r\n"
+                f"Connection: Upgrade\r\n"
+                f"Sec-WebSocket-Key: {ws_key}\r\n"
+                f"Sec-WebSocket-Version: 13\r\n\r\n"
+            )
+            sock.sendall(req.encode("ascii"))
+            hdr = b""
+            while b"\r\n\r\n" not in hdr and len(hdr) < 4096:
+                chunk = sock.recv(1024)
+                if not chunk:
+                    raise ConnectionError("ws handshake closed")
+                hdr += chunk
+            if b"101 " not in hdr.split(b"\r\n", 1)[0]:
+                raise ConnectionError("ws upgrade failed")
+            sock.settimeout(30.0)
+            while True:
+                head = _ws_recv_exact(sock, 2)
+                if not head:
+                    break
+                b0, b1 = head[0], head[1]
+                opcode = b0 & 0x0F
+                masked = bool(b1 & 0x80)
+                length = b1 & 0x7F
+                if length == 126:
+                    ext = _ws_recv_exact(sock, 2)
+                    if not ext:
+                        break
+                    length = struct.unpack("!H", ext)[0]
+                elif length == 127:
+                    ext = _ws_recv_exact(sock, 8)
+                    if not ext:
+                        break
+                    length = struct.unpack("!Q", ext)[0]
+                mask_key = _ws_recv_exact(sock, 4) if masked else b""
+                payload = _ws_recv_exact(sock, length) if length > 0 else b""
+                if payload is None:
+                    break
+                if masked and mask_key:
+                    payload = bytes(b ^ mask_key[i % 4] for i, b in enumerate(payload))
+                if opcode == 0x8:  # close
+                    break
+                if opcode == 0x9:  # ping -> pong
+                    try:
+                        sock.sendall(bytes([0x8A, 0x80, 0, 0, 0, 0]))
+                    except Exception:
+                        break
+                    continue
+                if opcode != 0x1:  # only parse text JSON frames
+                    continue
+                try:
+                    msg = json.loads(payload.decode("utf-8", errors="ignore"))
+                except Exception:
+                    continue
+                mtype = msg.get("type")
+                data = msg.get("data") or {}
+                if mtype == "progress":
+                    val = int(data.get("value") or 0)
+                    mx = int(data.get("max") or 0)
+                    pct = int(round(val / mx * 100)) if mx > 0 else 0
+                    with STATE_LOCK:
+                        if STATE["busy"]:
+                            STATE["progress_val"] = val
+                            STATE["progress_max"] = mx
+                            STATE["progress_pct"] = max(0, min(100, pct))
+                elif mtype == "executing":
+                    node_id = data.get("node")
+                    with STATE_LOCK:
+                        if STATE["busy"]:
+                            if node_id is None:
+                                STATE["progress_pct"] = 100
+                            else:
+                                STATE["progress_node"] = str(node_id)
+        except Exception:
+            time.sleep(2.5)
+        finally:
+            if sock:
+                try:
+                    sock.close()
+                except Exception:
+                    pass
+
+
+def _start_comfy_ws_watcher():
+    t = threading.Thread(target=_comfy_ws_watcher_loop, name="ComfyWSWatcher", daemon=True)
+    t.start()
+
+
+_MODEL_REQUIREMENTS = [
+    ("cyberpony", True, ["models/checkpoints/CyberRealisticPony_V9.0a_FP16.safetensors"], ""),
+    ("wai_il", True, ["models/checkpoints/waiNSFWIllustrious_v140.safetensors"], ""),
+    ("realvisxl", True, ["models/checkpoints/RealVisXL_V5.0_fp16.safetensors"], ""),
+    ("anime25d", True, ["models/checkpoints/another_realistic_anime_25d_IL.safetensors"], ""),
+    ("anima", True, ["models/diffusion_models/anima-aesthetic-v1.1.safetensors", "models/text_encoders/qwen_3_06b_base.safetensors", "models/vae/qwen_image_vae.safetensors"], ""),
+    ("krea2", True, ["models/diffusion_models/krea2_turbo_fp8_scaled.safetensors", "models/text_encoders/qwen3vl_4b_int8_convrot.safetensors", "models/vae/qwen_image_vae.safetensors"], "models/loras/krea2/krea2_nsfw_v5_verite_realism.safetensors"),
+    ("zit", False, ["models/diffusion_models/z_image_turbo_int8_convrot.safetensors", "models/text_encoders/qwen_3_4b_fp8_mixed.safetensors", "models/vae/ae.safetensors"], ""),
+    ("flux3", False, ["models/diffusion_models/flux3-image-klein-int8-convrot.safetensors", "models/text_encoders/qwen3vl_4b_int8_convrot.safetensors", "models/vae/flux2-vae.safetensors"], ""),
+    ("qwen21", False, ["models/diffusion_models/qwen_image_2.1_int8_convrot.safetensors", "models/text_encoders/qwen3vl_8b_w4a8.safetensors", "models/vae/qwen_image_vae.safetensors"], ""),
+]
+
+
+def get_health_report():
+    comfy_ok = comfy_alive(use_cache=False)
+    gpu = get_gpu_stats(use_cache=False) if comfy_ok else None
+    node_keys = _get_comfy_node_keys(use_cache=False) if comfy_ok else set()
+    face_mode = _detect_face_detailer_mode(node_keys)
+    llm_probe = prompt_harness.list_local_models("http://127.0.0.1:8080/v1")
+    models_out = []
+    ready_count = 0
+    for mid, is_uncensored, reqs, opt_lora in _MODEL_REQUIREMENTS:
+        missing = [r for r in reqs if not os.path.isfile(os.path.join(COMFY_DIR, *r.split("/")))]
+        ready = len(missing) == 0
+        if ready:
+            ready_count += 1
+        note = ""
+        if opt_lora:
+            has_opt = os.path.isfile(os.path.join(COMFY_DIR, *opt_lora.split("/")))
+            note = "NSFW-V5 LoRA 已就绪" if has_opt else "缺 NSFW-V5 LoRA（仅基础版）"
+        models_out.append({
+            "id": mid,
+            "name": MODEL_MAP.get(mid, {}).get("name", mid),
+            "ready": ready,
+            "uncensored": is_uncensored,
+            "missing": missing,
+            "note": note,
+        })
+    upscale_ok = os.path.isfile(os.path.join(COMFY_DIR, "models", "upscale_models", "RealESRGAN_x4plus.pth"))
+    cutout_ok = ("LoadBackgroundRemovalModel" in node_keys) if comfy_ok else os.path.isdir(os.path.join(COMFY_DIR, "models"))
+    yolo_ok = os.path.isfile(os.path.join(COMFY_DIR, "models", "ultralytics", "bbox", "face_yolov8n.pt"))
+    return {
+        "ok": True,
+        "version": "6.0",
+        "comfy_ok": comfy_ok,
+        "gpu": gpu,
+        "llm_ok": bool(llm_probe.get("ok")),
+        "llm_models": llm_probe.get("models") or [],
+        "llm_gguf_ready": os.path.isfile(LOCAL_GGUF_PATH),
+        "face_detailer_mode": face_mode,
+        "ready_count": ready_count,
+        "total_count": len(models_out),
+        "models": models_out,
+        "tools": [
+            {"id": "face_detailer", "name": "FaceDetailer 局部修脸", "ready": face_mode in ("ultralytics", "mediapipe"), "note": "YOLO 人脸检测 (真人+二次元)" if face_mode == "ultralytics" else ("MediaPipe 人脸检测" if face_mode == "mediapipe" else ("已装权重待加载节点" if yolo_ok else "将自动回退全图精修"))},
+            {"id": "upscale", "name": "RealESRGAN 2× 超分", "ready": upscale_ok, "note": "RealESRGAN_x4plus.pth" if upscale_ok else "缺 RealESRGAN_x4plus.pth"},
+            {"id": "cutout", "name": "BiRefNet-V2 透明抠图", "ready": cutout_ok, "note": "支持 RGBA 真透明通道"},
+        ],
+    }
+
+
+def free_comfy_vram():
+    with STATE_LOCK:
+        if STATE["busy"]:
+            return {"ok": False, "error": "当前有任务正在生成中，请先停止任务再释放显存"}
+    if not comfy_alive(use_cache=False):
+        return {"ok": True, "already_idle": True, "freed_gb": 0.0, "msg": "ComfyUI 当前未运行，显存已空闲"}
+    before = get_gpu_stats(use_cache=False)
+    before_used = before["vram_used_gb"] if before else 0.0
+    try:
+        url = f"{COMFY_API}/free"
+        data = json.dumps({"unload_models": True, "free_memory": True}).encode("utf-8")
+        req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(req, timeout=10) as _r:
+            pass
+    except Exception as e:
+        return {"ok": False, "error": f"显存释放请求失败: {e}"}
+    time.sleep(0.5)
+    after = get_gpu_stats(use_cache=False)
+    after_used = after["vram_used_gb"] if after else 0.0
+    freed = round(max(0.0, before_used - after_used), 2)
+    return {
+        "ok": True,
+        "before_used_gb": before_used,
+        "after_used_gb": after_used,
+        "freed_gb": freed,
+        "gpu": after,
+        "msg": f"已卸载显存模型（释放 {freed:.2f} GB，当前占用 {after_used:.2f} GB）",
+    }
+
+
+def shutdown_background_engines(target="all"):
+    with STATE_LOCK:
+        if STATE["busy"]:
+            return {"ok": False, "error": "当前有任务正在执行，请先停止任务"}
+    stopped = []
+    ports = []
+    if target in ("all", "comfy"):
+        ports.append(("ComfyUI (8188)", 8188))
+    if target in ("all", "llm"):
+        ports.append(("本地破甲 LLM (8080)", 8080))
+    for label, port in ports:
+        try:
+            if os.name == "nt":
+                ps = (
+                    f"$c = Get-NetTCPConnection -LocalPort {port} -State Listen -ErrorAction SilentlyContinue; "
+                    f"if ($c) {{ $c | ForEach-Object {{ Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }}; Write-Output 'KILLED' }}"
+                )
+                r = subprocess.run(
+                    ["powershell", "-NoProfile", "-Command", ps],
+                    capture_output=True, text=True, timeout=8,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+                if "KILLED" in (r.stdout or ""):
+                    stopped.append(label)
+        except Exception:
+            pass
+    _COMFY_ALIVE_CACHE["ts"] = 0.0
+    _COMFY_ALIVE_CACHE["ok"] = False
+    _GPU_STATS_CACHE["ts"] = 0.0
+    _GPU_STATS_CACHE["data"] = None
+    _OBJ_INFO_CACHE["ts"] = 0.0
+    _OBJ_INFO_CACHE["keys"] = set()
+    msg = f"已关闭：{'、'.join(stopped)}（下次生成将自动按需拉起）" if stopped else "后台引擎当前均已处于待机状态"
+    return {"ok": True, "stopped": stopped, "msg": msg}
+
+
 def cancel_active_job():
     """置位取消标志并请求 ComfyUI 中断当前采样。"""
     CANCEL_EVENT.set()
+    _reset_progress()
     try:
         if comfy_alive():
             comfy_request("/api/interrupt", payload={}, timeout=3)
@@ -960,12 +1286,13 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
         mode_tag = "以图生图" if ref_input else "出图"
         lora_tag = f" · {len(loras)} LoRA" if loras else ""
         tag = f"（第 {i+1}/{batch} 张）" if batch > 1 else ""
+        _reset_progress()
         with STATE_LOCK:
             STATE["stage"] = 2
             STATE["batch_total"] = batch
             STATE["completed"] = completed
             STATE["msg"] = f"{model_cfg['name']}{lora_tag} · {size_cfg['label']} {mode_tag}中{tag}..."
-        res = comfy_request("/api/prompt", {"prompt": wf})
+        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID})
         pid = res.get("prompt_id")
         if not pid:
             raise RuntimeError(f"提交失败: {res}")
@@ -1010,6 +1337,7 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
 
     cancelled = CANCEL_EVENT.is_set()
     CANCEL_EVENT.clear()
+    _reset_progress()
     with STATE_LOCK:
         STATE["stage"] = 3
         STATE["busy"] = False
@@ -1178,10 +1506,11 @@ def _run_cutout_rgba(src_full_path, inp_name, src_rel=""):
             "4": {"class_type": "MaskToImage", "inputs": {"mask": ["3", 0]}},
             "5": {"class_type": "SaveImage", "inputs": {"images": ["4", 0], "filename_prefix": "_tmp_biref_mask"}},
         }
+        _reset_progress()
         with STATE_LOCK:
             STATE["stage"] = 2
             STATE["msg"] = "BiRefNet-V2 发丝级透明抠图中..."
-        res = comfy_request("/api/prompt", {"prompt": wf})
+        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID})
         pid = res.get("prompt_id")
         if not pid:
             raise RuntimeError(f"抠图提交失败: {res}")
@@ -1306,10 +1635,11 @@ def run_refine_existing(rel_path):
         )
         wf["9"]["inputs"]["filename_prefix"] = f"Auto_Refine_{target}"
         label = MODEL_MAP[target]["name"]
+        _reset_progress()
         with STATE_LOCK:
             STATE["stage"] = 2
             STATE["msg"] = f"低噪二遍精修中（{label}，denoise 0.28）..."
-        res = comfy_request("/api/prompt", {"prompt": wf})
+        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID})
         pid = res.get("prompt_id")
         if not pid:
             raise RuntimeError(f"提交失败: {res}")
@@ -1357,6 +1687,7 @@ def run_refine_existing(rel_path):
                 "reason": "二遍精修",
             })
 
+        _reset_progress()
         with STATE_LOCK:
             STATE["stage"] = 3
             STATE["busy"] = False
@@ -1366,10 +1697,190 @@ def run_refine_existing(rel_path):
             STATE["error"] = ""
     except Exception as e:
         CANCEL_EVENT.clear()
+        _reset_progress()
         with STATE_LOCK:
             STATE["busy"] = False
             STATE["error"] = str(e)
             STATE["msg"] = "精修出错"
+
+
+def run_face_fix_existing(rel_path):
+    """真·局部人脸精修（FaceDetailer）：自动三级探测 Ultralytics YOLO -> MediaPipe -> 全图低噪精修。"""
+    t0 = time.time()
+    try:
+        full = _safe_join(OUT_DIR, rel_path)
+        if not full or not os.path.isfile(full):
+            raise RuntimeError("原图不存在")
+        if not ensure_comfy_started():
+            raise RuntimeError("未能启动本机 ComfyUI 引擎")
+        mode = _detect_face_detailer_mode(_get_comfy_node_keys(use_cache=False))
+        if mode == "refine":
+            run_refine_existing(rel_path)
+            return
+
+        src_meta = load_history().get(rel_path) or {}
+        cat = _classify_gallery_item(rel_path, src_meta)
+        is_anime = (cat == "anime")
+        if is_anime:
+            ckpt = "waiNSFWIllustrious_v140.safetensors"
+            if not os.path.isfile(os.path.join(COMFY_DIR, "models", "checkpoints", ckpt)):
+                ckpt = "another_realistic_anime_25d_IL.safetensors"
+            target = "wai_il"
+            sampler, sched = "euler_ancestral", "normal"
+            prompt = src_meta.get("prompt") or "masterpiece, best quality, detailed anime face, crisp expressive eyes, clean lineart"
+            neg = src_meta.get("negative") or prompt_harness.DEFAULT_NEGATIVES["wai_il"]
+        else:
+            ckpt = "RealVisXL_V5.0_fp16.safetensors"
+            target = "realvisxl"
+            sampler, sched = "dpmpp_2m_sde", "karras"
+            prompt = src_meta.get("prompt") or "authentic candid close-up portrait, sharp detailed eyes, natural skin texture, fine pores, realistic lighting"
+            neg = src_meta.get("negative") or prompt_harness.DEFAULT_NEGATIVES["realvisxl"]
+
+        ref_input = _stage_ref_image(rel_path)
+        if not ref_input:
+            raise RuntimeError("无法暂存原图用于局部修脸")
+        seed = random.randint(1, 2_000_000_000)
+
+        wf = {
+            "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ckpt}},
+            "2": {"class_type": "LoadImage", "inputs": {"image": ref_input}},
+            "3": {"class_type": "CLIPSetLastLayer", "inputs": {"clip": ["1", 1], "stop_at_clip_layer": -2 if is_anime else -1}},
+            "4": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["3", 0], "text": prompt}},
+            "5": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["3", 0], "text": neg}},
+        }
+        if mode == "ultralytics":
+            wf["6"] = {"class_type": "UltralyticsDetectorProvider", "inputs": {"model_name": "bbox/face_yolov8n.pt"}}
+            wf["7"] = {
+                "class_type": "FaceDetailer",
+                "inputs": {
+                    "image": ["2", 0],
+                    "model": ["1", 0],
+                    "clip": ["3", 0],
+                    "vae": ["1", 2],
+                    "guide_size": 512,
+                    "guide_size_for": True,
+                    "max_size": 1024,
+                    "seed": seed,
+                    "steps": 20,
+                    "cfg": 5.0,
+                    "sampler_name": sampler,
+                    "scheduler": sched,
+                    "positive": ["4", 0],
+                    "negative": ["5", 0],
+                    "denoise": 0.38,
+                    "feather": 12,
+                    "noise_mask": True,
+                    "force_inpaint": True,
+                    "bbox_threshold": 0.38,
+                    "bbox_dilation": 12,
+                    "bbox_crop_factor": 2.6,
+                    "sam_detection_hint": "center-1",
+                    "sam_dilation": 0,
+                    "sam_threshold": 0.93,
+                    "sam_bbox_expansion": 0,
+                    "sam_mask_hint_threshold": 0.7,
+                    "sam_mask_hint_use_negative": "False",
+                    "drop_size": 10,
+                    "bbox_detector": ["6", 0],
+                    "wildcard": "",
+                    "cycle": 1,
+                },
+            }
+            wf["8"] = {"class_type": "SaveImage", "inputs": {"images": ["7", 0], "filename_prefix": f"Auto_FaceFix_{target}"}}
+            engine_label = "YOLO FaceDetailer"
+        else:
+            wf["6"] = {
+                "class_type": "MediaPipeFaceMeshToSEGS",
+                "inputs": {
+                    "image": ["2", 0], "crop_factor": 2.6, "bbox_fill": False,
+                    "crop_min_size": 48, "drop_size": 10, "dilation": 10,
+                    "face": True, "mouth": False, "left_eyebrow": False,
+                    "left_eye": False, "left_pupil": False, "right_eyebrow": False,
+                    "right_eye": False, "right_pupil": False,
+                },
+            }
+            wf["7"] = {
+                "class_type": "DetailerForEach",
+                "inputs": {
+                    "image": ["2", 0], "segs": ["6", 0], "model": ["1", 0], "clip": ["3", 0], "vae": ["1", 2],
+                    "guide_size": 512, "guide_size_for": True, "max_size": 1024, "seed": seed,
+                    "steps": 20, "cfg": 5.0, "sampler_name": sampler, "scheduler": sched,
+                    "positive": ["4", 0], "negative": ["5", 0], "denoise": 0.38, "feather": 12,
+                    "noise_mask": True, "force_inpaint": True, "wildcard": "", "cycle": 1,
+                },
+            }
+            wf["8"] = {"class_type": "SaveImage", "inputs": {"images": ["7", 0], "filename_prefix": f"Auto_FaceFix_{target}"}}
+            engine_label = "MediaPipe FaceDetailer"
+
+        label = MODEL_MAP.get(target, {}).get("name", target)
+        _reset_progress()
+        with STATE_LOCK:
+            STATE["stage"] = 2
+            STATE["msg"] = f"局部人脸精修中（{engine_label} · {label}）..."
+        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID})
+        pid = res.get("prompt_id")
+        if not pid:
+            raise RuntimeError(f"提交失败: {res}")
+        out_rel = ""
+        while True:
+            if CANCEL_EVENT.is_set():
+                CANCEL_EVENT.clear()
+                _reset_progress()
+                with STATE_LOCK:
+                    STATE["stage"] = 3
+                    STATE["busy"] = False
+                    STATE["elapsed"] = round(time.time() - t0, 1)
+                    STATE["msg"] = "已取消修脸"
+                    STATE["error"] = ""
+                return
+            hist = comfy_request(f"/api/history/{pid}")
+            if pid in hist:
+                entry = hist[pid]
+                st = entry.get("status", {})
+                if st.get("status_str") == "error":
+                    raise RuntimeError(json.dumps(st.get("messages", st), ensure_ascii=False)[:400])
+                for _nid, out in entry.get("outputs", {}).items():
+                    for img in out.get("images", []):
+                        sub = img.get("subfolder", "")
+                        fn = img.get("filename", "")
+                        out_rel = f"{sub}/{fn}" if sub else fn
+                break
+            with STATE_LOCK:
+                STATE["elapsed"] = round(time.time() - t0, 1)
+            time.sleep(0.8)
+
+        if out_rel:
+            _sync_comfy_output(out_rel)
+            save_history_entry(out_rel, {
+                "ts": int(time.time()),
+                "raw_text": src_meta.get("raw_text", ""),
+                "prompt": prompt,
+                "negative": neg,
+                "target": target,
+                "target_name": f"{label} · 局部修脸",
+                "size_label": f"{engine_label} 0.38",
+                "seed": seed,
+                "ref_file": rel_path,
+                "denoise": 0.38,
+                "understanding": src_meta.get("understanding", "自动裁切人脸高精度重绘"),
+                "reason": "自动裁切人脸高清重绘",
+            })
+
+        _reset_progress()
+        with STATE_LOCK:
+            STATE["stage"] = 3
+            STATE["busy"] = False
+            STATE["last_file"] = out_rel
+            STATE["elapsed"] = round(time.time() - t0, 1)
+            STATE["msg"] = f"局部修脸完成（{engine_label}）· {STATE['elapsed']}s"
+            STATE["error"] = ""
+    except Exception as e:
+        CANCEL_EVENT.clear()
+        _reset_progress()
+        with STATE_LOCK:
+            STATE["busy"] = False
+            STATE["error"] = str(e)
+            STATE["msg"] = "修脸出错"
 
 
 def run_upscale_existing(rel_path):
@@ -1393,10 +1904,11 @@ def run_upscale_existing(rel_path):
             "4": {"class_type": "ImageScaleBy", "inputs": {"image": ["3", 0], "upscale_method": "lanczos", "scale_by": 0.5}},
             "5": {"class_type": "SaveImage", "inputs": {"images": ["4", 0], "filename_prefix": "Auto_2xHD"}},
         }
+        _reset_progress()
         with STATE_LOCK:
             STATE["stage"] = 2
             STATE["msg"] = "2× 高清超分重建中..."
-        res = comfy_request("/api/prompt", {"prompt": wf})
+        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID})
         pid = res.get("prompt_id")
         if not pid:
             raise RuntimeError(f"提交失败: {res}")
@@ -1486,8 +1998,13 @@ class Handler(BaseHTTPRequestHandler):
                 snap = dict(STATE)
             if snap.get("busy") and snap.get("started_at"):
                 snap["elapsed"] = round(time.time() - snap["started_at"], 1)
-            snap["comfy_ok"] = comfy_alive(use_cache=True)
+            comfy_ok = comfy_alive(use_cache=True)
+            snap["comfy_ok"] = comfy_ok
+            snap["gpu"] = get_gpu_stats(use_cache=True) if comfy_ok else None
             self._send_json(snap)
+            return
+        if parsed.path == "/api/health":
+            self._send_json(get_health_report())
             return
         if parsed.path == "/api/gallery":
             self._send_json(list_gallery_items())
@@ -1690,6 +2207,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/api/refine":
             CANCEL_EVENT.clear()
+            _reset_progress()
             with STATE_LOCK:
                 if STATE["busy"]:
                     self._send_json({"ok": False, "error": "当前已有任务在进行中"})
@@ -1702,6 +2220,28 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["msg"] = "准备低噪二遍精修..."
             threading.Thread(target=run_refine_existing, args=(body.get("file", ""),), daemon=True).start()
             self._send_json({"ok": True})
+            return
+        if self.path == "/api/face_fix":
+            CANCEL_EVENT.clear()
+            _reset_progress()
+            with STATE_LOCK:
+                if STATE["busy"]:
+                    self._send_json({"ok": False, "error": "当前已有任务在进行中"})
+                    return
+                STATE["busy"] = True
+                STATE["stage"] = 1
+                STATE["error"] = ""
+                STATE["elapsed"] = 0.0
+                STATE["started_at"] = time.time()
+                STATE["msg"] = "准备局部人脸精修（FaceDetailer）..."
+            threading.Thread(target=run_face_fix_existing, args=(body.get("file", ""),), daemon=True).start()
+            self._send_json({"ok": True})
+            return
+        if self.path == "/api/free_vram":
+            self._send_json(free_comfy_vram())
+            return
+        if self.path == "/api/shutdown_engines":
+            self._send_json(shutdown_background_engines(body.get("target", "all")))
             return
         if self.path == "/api/upscale":
             CANCEL_EVENT.clear()
@@ -1759,7 +2299,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    print(f"[Aura Studio v5.5] 启动成功: http://{HOST}:{PORT}", flush=True)
+    _start_comfy_ws_watcher()
+    print(f"[Aura Studio v6.0] 启动成功: http://{HOST}:{PORT}", flush=True)
     print(f"[存储分层] 热模型: D盘固态  |  作品与透明抠图: {OUT_DIR}", flush=True)
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     srv.serve_forever()

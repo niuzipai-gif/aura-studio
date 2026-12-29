@@ -73,13 +73,68 @@
   .status-pill {
     display: inline-flex; align-items: center; gap: 7px;
     padding: 4px 11px; border-radius: 99px;
-    background: var(--fill);
+    background: var(--fill); border: 1px solid transparent;
     font-size: 12px; color: var(--ink-2); font-weight: 500;
+    cursor: pointer; transition: background 0.16s, border-color 0.16s, box-shadow 0.16s;
+    font-variant-numeric: tabular-nums;
   }
-  .led { width: 7px; height: 7px; border-radius: 50%; background: #c7c7cc; }
+  .status-pill:hover { background: var(--fill-hover); color: var(--ink); }
+  .status-pill.open { background: var(--white); color: var(--ink); border-color: var(--line); box-shadow: var(--shadow-sm); }
+  .led { width: 7px; height: 7px; border-radius: 50%; background: #c7c7cc; flex-shrink: 0; }
   .led.ok { background: var(--ok); }
   .led.busy { background: var(--blue); animation: pulse 1.2s ease-in-out infinite; }
+  .led.err { background: var(--err); }
   @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.25); } }
+
+  /* 顶部引擎体检与显存释放悬浮卡片 */
+  .health-pop {
+    display: none; position: fixed; top: 58px; left: 22px; z-index: 130;
+    width: 388px; max-height: calc(100vh - 84px); overflow-y: auto;
+    padding: 16px; border-radius: 18px;
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: saturate(180%) blur(24px);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    border: 1px solid var(--line); box-shadow: var(--shadow-lg);
+  }
+  .health-pop.open { display: block; animation: pop 0.16s ease; }
+  .health-pop::-webkit-scrollbar { width: 4px; }
+  .health-pop::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.14); border-radius: 99px; }
+  .health-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .health-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .vram-card {
+    background: #f5f5f7; border: 1px solid var(--line); border-radius: 13px;
+    padding: 11px 12px; margin-bottom: 10px;
+  }
+  .vram-top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; margin-bottom: 7px; }
+  .vram-gpu { font-weight: 600; color: var(--ink); }
+  .vram-num { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .vram-track { height: 7px; border-radius: 99px; background: rgba(0, 0, 0, 0.08); overflow: hidden; }
+  .vram-fill { height: 100%; width: 0%; border-radius: 99px; background: var(--blue); transition: width 0.35s ease, background 0.25s ease; }
+  .vram-fill.warn { background: #ff9f0a; }
+  .vram-fill.hot { background: var(--err); }
+  .vram-sub { margin-top: 6px; font-size: 11px; color: var(--ink-3); display: flex; justify-content: space-between; }
+  .health-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .h-btn {
+    height: 32px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--white); color: var(--ink); font-size: 12px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: background 0.14s, color 0.14s, border-color 0.14s;
+  }
+  .h-btn:hover { background: var(--fill); }
+  .h-btn.primary { background: rgba(0, 113, 227, 0.1); color: var(--blue); border-color: rgba(0, 113, 227, 0.22); }
+  .h-btn.primary:hover { background: rgba(0, 113, 227, 0.18); }
+  .h-btn.danger:hover { background: rgba(255, 59, 48, 0.1); color: var(--err); border-color: rgba(255, 59, 48, 0.25); }
+  .health-sec { font-size: 11.5px; font-weight: 600; color: var(--ink-3); margin: 10px 0 6px; display: flex; justify-content: space-between; }
+  .health-list { display: flex; flex-direction: column; gap: 5px; }
+  .health-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 9px; border-radius: 9px; background: #f8f8fa;
+    font-size: 12px; color: var(--ink);
+  }
+  .health-row-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .health-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .health-row-note { font-size: 11px; color: var(--ink-3); flex-shrink: 0; }
+  .health-row-note.miss { color: var(--err); }
 
   .bar-right { display: flex; align-items: center; gap: 6px; }
   .btn-soft {
@@ -145,7 +200,7 @@
     overflow: hidden;
   }
   .viewport.dragover::after {
-    content: "松开即可生成透明背景 PNG";
+    content: "松开设为参考图（按住 Shift 松开直接透明抠图）";
     position: absolute; inset: 18px;
     border: 2px dashed var(--blue); border-radius: 20px;
     background: rgba(245, 245, 247, 0.9);
@@ -173,7 +228,7 @@
   .stage-img {
     display: block;
     max-width: calc(100vw - 360px);
-    max-height: calc(100vh - 280px);
+    max-height: calc(100vh - 330px);
     object-fit: contain;
     cursor: zoom-in;
     transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
@@ -209,8 +264,44 @@
     cursor: pointer; white-space: nowrap; transition: background 0.14s, color 0.14s;
   }
   .act:hover { background: var(--fill); }
+  .act.on { background: rgba(0, 113, 227, 0.14); color: var(--blue); font-weight: 600; }
   .act.danger:hover { background: rgba(255, 59, 48, 0.1); color: var(--err); }
   .act-sep { width: 1px; height: 15px; background: var(--line-strong); margin: 0 3px; }
+
+  /* 交互式前后分屏对比滑块 */
+  .cmp-wrap {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    max-width: 100%; max-height: 100%; overflow: hidden; border-radius: 16px;
+    user-select: none; touch-action: none;
+    cursor: ew-resize; line-height: 0;
+  }
+  .cmp-wrap .stage-img { cursor: ew-resize; pointer-events: none; }
+  .cmp-before {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; pointer-events: none;
+  }
+  .cmp-divider {
+    position: absolute; top: 0; bottom: 0; width: 2px;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.35);
+    pointer-events: none; transform: translateX(-1px);
+  }
+  .cmp-knob {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 34px; height: 34px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.96); color: #1d1d1f;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    display: grid; place-items: center; font-size: 13px; font-weight: 700;
+    letter-spacing: -1px;
+  }
+  .cmp-tag {
+    position: absolute; top: 12px; padding: 3px 10px; border-radius: 99px;
+    background: rgba(29, 29, 31, 0.68); color: #fff;
+    backdrop-filter: blur(8px); font-size: 11.5px; font-weight: 600;
+    line-height: 1.4; pointer-events: none;
+  }
+  .cmp-tag.left { left: 12px; }
+  .cmp-tag.right { right: 12px; }
 
   /* 优雅浅色毛玻璃加载层 */
   .busy-veil {
@@ -218,7 +309,7 @@
     display: none; flex-direction: column; align-items: center; justify-content: center;
     background: rgba(245, 245, 247, 0.76);
     backdrop-filter: blur(16px);
-    gap: 12px;
+    gap: 10px;
   }
   .busy-veil.show { display: flex; }
   .spinner {
@@ -228,7 +319,18 @@
     animation: spin 0.85s linear infinite;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .busy-label { font-size: 14px; color: var(--ink); font-weight: 600; }
+  .busy-label { font-size: 14px; color: var(--ink); font-weight: 600; text-align: center; max-width: 420px; }
+  .busy-prog-wrap {
+    width: 248px; height: 6px; border-radius: 99px;
+    background: rgba(0, 0, 0, 0.08); overflow: hidden; display: none;
+  }
+  .busy-prog-wrap.show { display: block; }
+  .busy-prog-fill {
+    height: 100%; width: 0%; border-radius: 99px;
+    background: linear-gradient(90deg, #0071e3, #34aadc);
+    transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .busy-prog-text { font-size: 11.5px; color: var(--blue); font-weight: 600; font-variant-numeric: tabular-nums; min-height: 16px; }
   .busy-meta { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; display: flex; gap: 12px; }
   .busy-meta span.on { color: var(--blue); font-weight: 600; }
   .busy-meta span.done { color: var(--ok); font-weight: 500; }
@@ -552,7 +654,7 @@
 
   /* 右侧 macOS Photos 风格清爽图库侧栏 */
   .sidebar {
-    width: 256px; flex-shrink: 0;
+    width: 256px; flex-shrink: 0; min-height: 0; height: 100%; overflow: hidden;
     border-left: 1px solid var(--line);
     background: rgba(255, 255, 255, 0.68);
     backdrop-filter: blur(20px);
@@ -561,14 +663,14 @@
   }
   .sidebar.collapsed { width: 0; border-left: none; opacity: 0; overflow: hidden; }
   .side-head {
-    height: 44px; padding: 0 14px;
+    height: 44px; padding: 0 14px; flex-shrink: 0;
     display: flex; align-items: center; justify-content: space-between;
     border-bottom: 1px solid var(--line);
     font-size: 12.5px; font-weight: 600; color: var(--ink);
   }
   .gal-grid {
-    flex: 1; overflow-y: auto; padding: 12px;
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+    flex: 1; min-height: 0; overflow-y: auto; padding: 12px;
+    display: grid; grid-template-columns: repeat(2, 1fr); grid-auto-rows: 108px; gap: 10px;
     align-content: start;
   }
   .gal-grid::-webkit-scrollbar { width: 5px; }
@@ -599,7 +701,7 @@
   .gal-chip.on { background: var(--blue); border-color: var(--blue); color: #fff; }
   .thumb {
     position: relative;
-    aspect-ratio: 1 / 1; border-radius: 12px; overflow: hidden;
+    width: 100%; height: 100%; border-radius: 12px; overflow: hidden;
     border: 2px solid transparent; background: #e8e8ed;
     cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
     transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s;
@@ -731,14 +833,14 @@
     display: flex; align-items: center; justify-content: space-between;
   }
   .lb-thumbs {
-    flex: 1; overflow-y: auto; padding: 6px 12px 12px;
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px;
+    flex: 1; min-height: 0; overflow-y: auto; padding: 6px 12px 12px;
+    display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 92px; gap: 7px;
     align-content: start;
   }
   .lb-thumbs::-webkit-scrollbar { width: 5px; }
   .lb-thumbs::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 99px; }
   .lb-thumb {
-    position: relative; aspect-ratio: 1 / 1; border-radius: 8px; overflow: hidden;
+    position: relative; width: 100%; height: 100%; border-radius: 8px; overflow: hidden;
     border: 2px solid transparent; background: rgba(255, 255, 255, 0.06);
     cursor: pointer; transition: border-color 0.14s, transform 0.14s;
   }
@@ -770,10 +872,10 @@
     display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
   }
 
-  /* Apple 轻提示 Toast */
+  /* Apple 轻提示 Toast（顶部居中，不遮挡右侧图库栏） */
   .toasts {
-    position: fixed; top: 64px; right: 20px; z-index: 120;
-    display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 120;
+    display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
   }
   .toast {
     padding: 9px 15px; border-radius: 12px;
@@ -796,10 +898,11 @@
         </span>
         画廊工作室
       </div>
-      <div class="status-pill">
+      <button id="healthBtn" class="status-pill" onclick="toggleHealth(event)" title="查看显卡显存、一键释放显存与模型就绪体检">
         <span id="engineDot" class="led"></span>
         <span id="engineText">检测引擎中</span>
-      </div>
+        <svg viewBox="0 0 24 24" style="width:12px;height:12px;opacity:0.55;"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
     </div>
     <div class="bar-right">
       <button id="helpBtn" class="btn-soft" onclick="toggleHelp(event)" title="10 秒上手指南">
@@ -846,9 +949,17 @@
             <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
             再来一张
           </button>
-          <button class="act" onclick="refineImg()" title="低噪二遍精修（保留构图提升五官与肌理）">
+          <button class="act" onclick="faceFixImg()" title="YOLO FaceDetailer 局部人脸精修（自动裁切高清重绘五官）">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2"/></svg>
+            修脸
+          </button>
+          <button class="act" onclick="refineImg()" title="全图低噪二遍精修（保留构图提升肌理与光影）">
             <svg viewBox="0 0 24 24"><path d="M12 2l2.4 7.2H22l-6 4.4 2.3 7.2-6.3-4.6L5.7 20.8 8 13.6 2 9.2h7.6Z"/></svg>
             精修
+          </button>
+          <button id="actCompareBtn" class="act" style="display:none;" onclick="toggleCompare()" title="拖拽滑块左右对比原图与处理后效果">
+            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+            原图对比
           </button>
           <button class="act" onclick="upscale2x()" title="2× 锐利高清放大">
             <svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
@@ -882,6 +993,8 @@
         <div id="busyVeil" class="busy-veil">
           <div class="spinner"></div>
           <div id="busyLabel" class="busy-label">正在生成...</div>
+          <div id="busyProgWrap" class="busy-prog-wrap"><div id="busyProgFill" class="busy-prog-fill"></div></div>
+          <div id="busyProgText" class="busy-prog-text"></div>
           <div class="busy-meta">
             <span id="st1">理解与路由</span>
             <span id="st2">显卡渲染</span>
@@ -1054,13 +1167,21 @@
     </aside>
   </main>
 
+  <div id="healthPop" class="health-pop">
+    <div class="health-head">
+      <div class="health-title">引擎状态与模型体检</div>
+      <button class="btn-soft" style="height:26px;padding:0 9px;font-size:11.5px;" onclick="loadHealth(true)">刷新</button>
+    </div>
+    <div id="healthBody" style="font-size:12px;color:var(--ink-3);">正在体检中...</div>
+  </div>
+
   <div id="helpPop" class="help-pop">
-    <div class="help-title">10 秒上手指南</div>
+    <div class="help-title">10 秒上手指南（Aura Studio v6.0）</div>
     <div class="help-list">
-      <div class="help-item"><b>1. 一句话出图：</b>直接在底部打中文（如「海边日落人像」），按 <b>Enter</b> 自动选最佳模型生成。</div>
-      <div class="help-item"><b>2. 选角色 / 套画风：</b>点 <b>灵感</b> 挑选角色或画风，选完变成胶囊挂在输入框上方，可自由叠加中文场景或点 × 移除。</div>
-      <div class="help-item"><b>3. 姿势图换角色：</b>点 <b>灵感 → 我的素材包 → 姿势参考图</b> 选好动作，再点提示按钮去 <b>角色库</b> 选角色，直接点生成。</div>
-      <div class="help-item"><b>4. 抠图与放大：</b>把任意图片拖进画面中央可一键输出透明 PNG；成图下方可一键 <b>高清放大</b> 或 <b>再来一张</b>。</div>
+      <div class="help-item"><b>1. 一句话出图：</b>在底部输入中文（如「海边日落人像」），按 <b>Enter</b> 由本地破甲 Qwen3-8B 自动翻译并匹配无限制底模。</div>
+      <div class="help-item"><b>2. 局部修脸 &amp; 对比：</b>成图下方点 <b>修脸</b> 自动裁切五官高清重绘；修脸/精修/超分/抠图后点 <b>原图对比</b> 可拖拽滑块像素级对比。</div>
+      <div class="help-item"><b>3. 快捷参考图 &amp; 抠图：</b><b>Ctrl+V</b> 粘贴截图或拖入图片直接设为参考图（按住 <b>Shift</b> 拖入直接透明抠图）。</div>
+      <div class="help-item"><b>4. 显存管理 &amp; 体检：</b>点击左上角显卡胶囊可查看 9 大底模绿灯体检、<b>一键释放显存</b> 或 <b>关闭后台引擎</b>。</div>
     </div>
   </div>
 
@@ -1162,6 +1283,10 @@ let inspireFilter = "全部";
 let activeChar = null;   // { title, text, withOutfit }
 let activeStyle = null;  // { title, template, scene_pose_block }
 let refNextTarget = "";  // "characters" | "styles" | ""
+let compareMode = false;
+let comparePct = 50;
+let compareDragging = false;
+let healthData = null;
 
 const promptEl = document.getElementById("prompt");
 promptEl.addEventListener("input", () => {
@@ -1180,6 +1305,8 @@ document.addEventListener("keydown", (e) => {
     closeInspire();
     document.getElementById("advPopover").classList.remove("open");
     document.getElementById("helpPop").classList.remove("open");
+    document.getElementById("healthPop").classList.remove("open");
+    document.getElementById("healthBtn").classList.remove("open");
     return;
   }
   if (tag === "TEXTAREA" || tag === "INPUT") return;
@@ -1236,12 +1363,141 @@ document.addEventListener("click", (e) => {
   if (hp.classList.contains("open") && !hp.contains(e.target) && !hb.contains(e.target)) {
     hp.classList.remove("open");
   }
+  const ep = document.getElementById("healthPop");
+  const eb = document.getElementById("healthBtn");
+  if (ep.classList.contains("open") && !ep.contains(e.target) && !eb.contains(e.target)) {
+    ep.classList.remove("open");
+    eb.classList.remove("open");
+  }
 });
 
 function toggleHelp(e) {
   e.stopPropagation();
   document.getElementById("advPopover").classList.remove("open");
+  document.getElementById("healthPop").classList.remove("open");
+  document.getElementById("healthBtn").classList.remove("open");
   document.getElementById("helpPop").classList.toggle("open");
+}
+
+function toggleHealth(e) {
+  e.stopPropagation();
+  document.getElementById("advPopover").classList.remove("open");
+  document.getElementById("helpPop").classList.remove("open");
+  const pop = document.getElementById("healthPop");
+  const btn = document.getElementById("healthBtn");
+  const willOpen = !pop.classList.contains("open");
+  pop.classList.toggle("open", willOpen);
+  btn.classList.toggle("open", willOpen);
+  if (willOpen) loadHealth(false);
+}
+
+async function loadHealth(showToast = false) {
+  try {
+    const h = await fetch("/api/health").then(r => r.json());
+    if (!h.ok) return;
+    healthData = h;
+    renderHealthPanel(h);
+    // 在模型下拉菜单给缺失权重的项添加轻提示，已全装则保持干净
+    const sel = document.getElementById("ovModel");
+    if (sel && h.models) {
+      for (const m of h.models) {
+        const opt = sel.querySelector(`option[value="${m.id}"]`);
+        if (!opt) continue;
+        if (!opt.dataset.baseLabel) opt.dataset.baseLabel = opt.textContent;
+        opt.textContent = m.ready ? opt.dataset.baseLabel : `${opt.dataset.baseLabel} [未安装]`;
+      }
+    }
+    if (showToast) toast(`体检完成：${h.ready_count}/${h.total_count} 模型就绪`, "ok");
+  } catch (e) {}
+}
+
+function renderHealthPanel(h) {
+  const box = document.getElementById("healthBody");
+  if (!box || !h) return;
+  const g = h.gpu;
+  const vramHtml = g
+    ? `<div class="vram-card">
+        <div class="vram-top">
+          <span class="vram-gpu">${escHtml(g.name)}</span>
+          <span class="vram-num">${g.vram_used_gb.toFixed(1)} / ${g.vram_total_gb.toFixed(1)} GB (${g.vram_pct}%)</span>
+        </div>
+        <div class="vram-track"><div class="vram-fill ${g.vram_pct > 88 ? "hot" : g.vram_pct > 72 ? "warn" : ""}" style="width:${Math.min(100, g.vram_pct)}%"></div></div>
+        <div class="vram-sub">
+          <span>显存空闲 ${g.vram_free_gb.toFixed(1)} GB</span>
+          <span>内存空闲 ${g.ram_free_gb.toFixed(1)} / ${g.ram_total_gb.toFixed(0)} GB</span>
+        </div>
+      </div>`
+    : `<div class="vram-card">
+        <div class="vram-top">
+          <span class="vram-gpu">显卡引擎待机中</span>
+          <span class="vram-num">0.0 GB</span>
+        </div>
+        <div class="vram-sub"><span>生成时将自动静默拉起 ComfyUI</span><span>零常驻占用</span></div>
+      </div>`;
+
+  const actionsHtml = `<div class="health-actions">
+      <button class="h-btn primary" onclick="freeVramNow()">一键释放显存</button>
+      <button class="h-btn danger" onclick="shutdownEnginesNow()">关闭后台引擎</button>
+    </div>`;
+
+  const rawLlmName = (h.llm_models && h.llm_models[0]) ? String(h.llm_models[0]).split(/[\\/]/).pop() : "";
+  const llmName = rawLlmName || (h.llm_gguf_ready ? "待机（按需启动）" : "未检测到 GGUF");
+  const enginesHtml = `<div class="health-sec"><span>核心引擎与工具</span></div>
+    <div class="health-list">
+      <div class="health-row">
+        <div class="health-row-left"><span class="led ${h.comfy_ok ? "ok" : ""}"></span><span class="health-row-name">ComfyUI 绘图引擎</span></div>
+        <span class="health-row-note">${h.comfy_ok ? ("v" + escHtml(g?.comfy_version || "在线")) : "待机"}</span>
+      </div>
+      <div class="health-row">
+        <div class="health-row-left"><span class="led ${h.llm_ok ? "ok" : (h.llm_gguf_ready ? "" : "err")}"></span><span class="health-row-name">本地破甲 LLM (CPU)</span></div>
+        <span class="health-row-note" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(llmName)}">${escHtml(llmName)}</span>
+      </div>
+      ${(h.tools || []).map(t => `<div class="health-row">
+        <div class="health-row-left"><span class="led ${t.ready ? "ok" : "err"}"></span><span class="health-row-name">${escHtml(t.name)}</span></div>
+        <span class="health-row-note ${t.ready ? "" : "miss"}">${escHtml(t.note || "")}</span>
+      </div>`).join("")}
+    </div>`;
+
+  const modelsHtml = `<div class="health-sec"><span>本机底模就绪度</span><span>${h.ready_count} / ${h.total_count} 就绪</span></div>
+    <div class="health-list">
+      ${(h.models || []).map(m => {
+        const shortName = String(m.name || m.id).replace(/（.*?）/, "");
+        const note = m.ready ? (m.note || (m.uncensored ? "无限制就绪" : "就绪")) : `缺 ${m.missing.length} 个权重`;
+        const title = m.ready ? m.name : `缺失文件:\n${m.missing.join("\n")}`;
+        return `<div class="health-row" title="${escHtml(title)}">
+          <div class="health-row-left"><span class="led ${m.ready ? "ok" : "err"}"></span><span class="health-row-name">${escHtml(shortName)}</span></div>
+          <span class="health-row-note ${m.ready ? "" : "miss"}">${escHtml(note)}</span>
+        </div>`;
+      }).join("")}
+    </div>`;
+
+  box.innerHTML = vramHtml + actionsHtml + enginesHtml + modelsHtml;
+}
+
+async function freeVramNow() {
+  toast("正在卸载显存模型...", "");
+  try {
+    const res = await fetch("/api/free_vram", { method: "POST", headers: {"Content-Type": "application/json"}, body: "{}" }).then(r => r.json());
+    if (!res.ok) { toast(res.error || "释放失败", "err"); return; }
+    toast(res.msg || "显存已释放", "ok");
+    loadHealth(false);
+    poll();
+  } catch (e) { toast("释放显存失败", "err"); }
+}
+
+async function shutdownEnginesNow() {
+  if (!confirm("确定关闭后台 ComfyUI (8188) 和本地破甲 LLM (8080) 以释放全部显存与内存吗？\n\n下次点击生成时会自动重新拉起。")) return;
+  try {
+    const res = await fetch("/api/shutdown_engines", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ target: "all" })
+    }).then(r => r.json());
+    if (!res.ok) { toast(res.error || "关闭失败", "err"); return; }
+    toast(res.msg || "后台引擎已关闭", "ok");
+    loadHealth(false);
+    poll();
+  } catch (e) { toast("关闭后台失败", "err"); }
 }
 
 function toast(msg, type = "") {
@@ -1761,23 +2017,83 @@ function isVideoFile(rel) {
   return /\.(mp4|webm|mov)$/i.test(String(rel || ""));
 }
 
+function updateCompareButton() {
+  const btn = document.getElementById("actCompareBtn");
+  if (!btn) return;
+  const canCompare = Boolean(currentRel && currentMeta && currentMeta.ref_file && !isVideoFile(currentRel) && !isVideoFile(currentMeta.ref_file));
+  btn.style.display = canCompare ? "inline-flex" : "none";
+  if (!canCompare && compareMode) compareMode = false;
+  btn.classList.toggle("on", compareMode);
+}
+
+function toggleCompare() {
+  if (!currentMeta || !currentMeta.ref_file) { toast("该作品无关联原图可对比", "err"); return; }
+  compareMode = !compareMode;
+  comparePct = 50;
+  updateCompareButton();
+  renderStageMedia();
+  if (compareMode) toast("左右拖动滑块对比原图与处理效果", "ok");
+}
+
+function setComparePos(clientX) {
+  const wrap = document.getElementById("cmpWrap");
+  if (!wrap) return;
+  const rect = wrap.getBoundingClientRect();
+  if (!rect.width) return;
+  comparePct = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+  const beforeEl = document.getElementById("cmpBefore");
+  const divEl = document.getElementById("cmpDivider");
+  if (beforeEl) beforeEl.style.clipPath = `inset(0 ${100 - comparePct}% 0 0)`;
+  if (divEl) divEl.style.left = `${comparePct}%`;
+}
+
+function startCompareDrag(e) {
+  compareDragging = true;
+  const x = e.touches ? e.touches[0].clientX : e.clientX;
+  setComparePos(x);
+}
+
+document.addEventListener("mousemove", (e) => { if (compareDragging) setComparePos(e.clientX); });
+document.addEventListener("mouseup", () => { compareDragging = false; });
+document.addEventListener("touchmove", (e) => { if (compareDragging && e.touches?.[0]) setComparePos(e.touches[0].clientX); }, { passive: true });
+document.addEventListener("touchend", () => { compareDragging = false; });
+
+function renderStageMedia() {
+  if (!currentRel) return;
+  const src = `/img/${encodeURI(currentRel)}?t=${Date.now()}`;
+  const stage = document.getElementById("stageContent");
+  stage.className = "img-frame";
+  if (isVideoFile(currentRel)) {
+    stage.innerHTML = `<video class="stage-img" src="${src}" controls autoplay loop playsinline></video>`;
+    return;
+  }
+  if (compareMode && currentMeta && currentMeta.ref_file) {
+    const beforeSrc = `/img/${encodeURI(currentMeta.ref_file)}`;
+    stage.innerHTML = `<div id="cmpWrap" class="cmp-wrap" onmousedown="startCompareDrag(event)" ontouchstart="startCompareDrag(event)">
+      <img class="stage-img" src="${src}" draggable="false" />
+      <img id="cmpBefore" class="cmp-before" src="${beforeSrc}" style="clip-path:inset(0 ${100 - comparePct}% 0 0);" draggable="false" />
+      <div id="cmpDivider" class="cmp-divider" style="left:${comparePct}%;"><div class="cmp-knob">‹›</div></div>
+      <span class="cmp-tag left">原图</span>
+      <span class="cmp-tag right">处理后</span>
+    </div>`;
+    return;
+  }
+  stage.innerHTML = `<img class="stage-img" src="${src}" onclick="openFullscreenGallery('${escHtml(currentRel).replace(/'/g,"\\'")}')" title="点击进入全屏详情" />`;
+}
+
 function showImage(rel) {
   if (!rel) return;
   currentRel = rel;
-  const src = `/img/${encodeURI(rel)}?t=${Date.now()}`;
-  const stage = document.getElementById("stageContent");
-  stage.className = "img-frame";
-  if (isVideoFile(rel)) {
-    stage.innerHTML = `<video class="stage-img" src="${src}" controls autoplay loop playsinline></video>`;
-  } else {
-    stage.innerHTML = `<img class="stage-img" src="${src}" onclick="openFullscreenGallery('${escHtml(rel).replace(/'/g,"\\'")}')" title="点击进入全屏详情" />`;
-  }
+  compareMode = false;
+  updateCompareButton();
+  renderStageMedia();
   document.getElementById("actionBar").classList.add("show");
   document.querySelectorAll(".thumb").forEach(el => el.classList.toggle("active", el.dataset.rel === rel));
   fetch("/api/meta?file=" + encodeURIComponent(rel)).then(r => r.json()).then(res => {
     if (currentRel !== rel) return;
     currentMeta = res.meta || null;
     renderMeta(currentMeta);
+    updateCompareButton();
     if (lbOpen) renderLbInfo();
   }).catch(() => {});
   if (lbOpen) updateLightboxMedia();
@@ -2198,6 +2514,18 @@ async function reroll() {
   poll();
 }
 
+async function faceFixImg() {
+  if (!currentRel) { toast("请先选择一张图片", "err"); return; }
+  const res = await fetch("/api/face_fix", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({file: currentRel})
+  }).then(r => r.json());
+  if (!res.ok) { toast(res.error || "提交失败", "err"); return; }
+  toast("开始局部人脸精修（FaceDetailer）", "ok");
+  poll();
+}
+
 async function refineImg() {
   if (!currentRel) { toast("请先选择一张图片", "err"); return; }
   const res = await fetch("/api/refine", {
@@ -2239,7 +2567,31 @@ function onDropFile(e) {
   e.preventDefault();
   document.getElementById("viewport").classList.remove("dragover");
   const f = e.dataTransfer?.files?.[0];
-  if (f && f.type.startsWith("image/")) uploadForCutout(f);
+  if (!f || !f.type.startsWith("image/")) return;
+  if (e.shiftKey) uploadForCutout(f);
+  else uploadForRef(f);
+}
+
+async function uploadForRef(file) {
+  if (!file) return;
+  const buf = await file.arrayBuffer();
+  const res = await fetch("/api/upload_ref", {
+    method: "POST",
+    headers: {"Content-Type": "application/octet-stream"},
+    body: buf
+  }).then(r => r.json());
+  if (!res.ok || !res.file) { toast(res.error || "上传失败", "err"); return; }
+  refRel = res.file;
+  refNextTarget = "styles";
+  document.getElementById("refThumb").src = `/img/${encodeURI(refRel)}`;
+  document.getElementById("refLabel").textContent = "拖入参考图";
+  const nextBtn = document.getElementById("refNextBtn");
+  nextBtn.textContent = "去套画风 →";
+  nextBtn.style.display = "inline-flex";
+  document.getElementById("refStrip").style.display = "flex";
+  updatePromptPlaceholder();
+  toast("已设为参考图（按住 Shift 拖入可一键抠图）", "ok");
+  promptEl.focus();
 }
 
 async function uploadForCutout(file) {
@@ -2310,9 +2662,13 @@ async function poll() {
     const dot = document.getElementById("engineDot");
     const txt = document.getElementById("engineText");
     if (s.busy) {
-      dot.className = "led busy"; txt.textContent = "生成中";
+      dot.className = "led busy";
+      txt.textContent = (s.progress_max > 0) ? `采样 ${s.progress_val}/${s.progress_max} (${s.progress_pct}%)` : "生成中";
     } else if (s.comfy_ok) {
-      dot.className = "led ok"; txt.textContent = "RTX 5070 Ti 已就绪";
+      dot.className = "led ok";
+      txt.textContent = s.gpu
+        ? `${s.gpu.name} · ${s.gpu.vram_used_gb.toFixed(1)}/${s.gpu.vram_total_gb.toFixed(0)}G`
+        : "显卡引擎已就绪";
     } else {
       dot.className = "led"; txt.textContent = "待机（按需启动）";
     }
@@ -2322,6 +2678,18 @@ async function poll() {
     if (s.busy) {
       document.getElementById("busyLabel").textContent = s.msg || "正在生成...";
       document.getElementById("busyTime").textContent = `${Number(s.elapsed || 0).toFixed(1)}s`;
+      const pw = document.getElementById("busyProgWrap");
+      const pf = document.getElementById("busyProgFill");
+      const pt = document.getElementById("busyProgText");
+      if (s.progress_max > 0) {
+        pw.classList.add("show");
+        pf.style.width = `${s.progress_pct}%`;
+        pt.textContent = `采样进度 ${s.progress_val} / ${s.progress_max} 步 · ${s.progress_pct}%`;
+      } else {
+        pw.classList.remove("show");
+        pf.style.width = "0%";
+        pt.textContent = s.stage === 1 ? "提示词解析与模型路由中..." : "正在加载模型权重到显存...";
+      }
       setStageDots(s.stage || 1);
       if (s.route_info) renderMeta(s.route_info);
       // 批量连出期间每完成 1 张即刷新图库，不必等整批结束
@@ -2351,8 +2719,9 @@ async function poll() {
 loadPrefs();
 loadLoras();
 loadGallery();
+loadHealth(false);
 poll();
-setInterval(poll, 1200);
+setInterval(poll, 1000);
 </script>
 </body>
 </html>
