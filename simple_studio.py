@@ -2499,27 +2499,41 @@ def run_face_fix_existing(rel_path):
         src_meta = load_history().get(rel_path) or {}
         cat = _classify_gallery_item(rel_path, src_meta)
         is_anime = (cat == "anime")
+        src_eth = (src_meta.get("ethnicity") or "east_asian").strip().lower()
+        eth_cfg = prompt_harness.ETHNICITY_PROFILES.get(src_eth) or prompt_harness.ETHNICITY_PROFILES["east_asian"]
+        eth_face = (
+            prompt_harness._specific_east_asian_anchor(src_meta.get("raw_text", ""))
+            if src_eth == "east_asian"
+            else (eth_cfg.get("real_anchor") or "young woman")
+        )
+        # 关键修复：FaceDetailer 仅重绘裁切后的人脸框，绝对不能把原图的全身/服装/动作提示词喂进去，
+        # 否则 SDXL 会在脸部区域强行脑补衣服或肢体导致“糊脸马赛克”；必须用纯特写面部精修词！
         if is_anime:
             ckpt = "waiNSFWIllustrious_v140.safetensors"
             if not os.path.isfile(os.path.join(COMFY_DIR, "models", "checkpoints", ckpt)):
                 ckpt = "another_realistic_anime_25d_IL.safetensors"
             target = "wai_il"
+            clip_skip = -2
             sampler, sched = "euler_ancestral", "normal"
-            prompt = src_meta.get("prompt") or "masterpiece, best quality, detailed anime face, crisp expressive eyes, clean lineart"
-            neg = src_meta.get("negative") or prompt_harness.DEFAULT_NEGATIVES["wai_il"]
+            prompt = "masterpiece, best quality, amazing quality, 1girl, close-up face, detailed expressive anime eyes, crisp clean lineart, delicate facial features, soft natural shading"
+            neg = prompt_harness.DEFAULT_NEGATIVES["wai_il"]
         else:
             # 若原图源自 CyberRealisticPony，复用同一底模避免额外重载 6GB 显存且肤质光影 100% 统一
             cp_ckpt = "CyberRealisticPony_V9.0a_FP16.safetensors"
             if src_meta.get("target") == "cyberpony" and os.path.isfile(os.path.join(COMFY_DIR, "models", "checkpoints", cp_ckpt)):
                 ckpt = cp_ckpt
                 target = "cyberpony"
-                neg = src_meta.get("negative") or prompt_harness.DEFAULT_NEGATIVES["cyberpony"]
+                clip_skip = -2  # Pony V6 架构强制 clip_skip -2，-1 会导致 CLIP 失真糊脸
+                prompt = f"score_9, score_8_up, score_7_up, source_real, photorealistic, close-up face portrait of {eth_face}, sharp detailed eyes, natural iris reflection, realistic skin texture, fine pores, delicate lips, soft natural lighting"
+                neg = prompt_harness.DEFAULT_NEGATIVES["cyberpony"]
             else:
                 ckpt = "RealVisXL_V5.0_fp16.safetensors"
                 target = "realvisxl"
-                neg = src_meta.get("negative") or prompt_harness.DEFAULT_NEGATIVES["realvisxl"]
-            sampler, sched = "dpmpp_2m_sde", "karras"
-            prompt = src_meta.get("prompt") or "authentic candid close-up portrait, sharp detailed eyes, natural skin texture, fine pores, realistic lighting"
+                clip_skip = -1
+                prompt = f"authentic candid close-up face portrait of {eth_face}, sharp focused eyes, natural skin texture, fine pores, crisp eyelashes, natural lighting"
+                neg = prompt_harness.DEFAULT_NEGATIVES["realvisxl"]
+            # 使用确定性 dpmpp_2m + karras，避免 dpmpp_2m_sde 在低降噪步数下引入噪点/马赛克颗粒
+            sampler, sched = "dpmpp_2m", "karras"
 
         ref_input = _stage_ref_image(rel_path)
         if not ref_input:
@@ -2529,7 +2543,7 @@ def run_face_fix_existing(rel_path):
         wf = {
             "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ckpt}},
             "2": {"class_type": "LoadImage", "inputs": {"image": ref_input}},
-            "3": {"class_type": "CLIPSetLastLayer", "inputs": {"clip": ["1", 1], "stop_at_clip_layer": -2 if is_anime else -1}},
+            "3": {"class_type": "CLIPSetLastLayer", "inputs": {"clip": ["1", 1], "stop_at_clip_layer": clip_skip}},
             "4": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["3", 0], "text": prompt}},
             "5": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["3", 0], "text": neg}},
         }
@@ -2542,23 +2556,23 @@ def run_face_fix_existing(rel_path):
                     "model": ["1", 0],
                     "clip": ["3", 0],
                     "vae": ["1", 2],
-                    "guide_size": 512,
+                    "guide_size": 1024,       # SDXL/Pony 原生 1024 分辨率！512 会严重触发 SDXL 马赛克/糊脸
                     "guide_size_for": True,
                     "max_size": 1024,
                     "seed": seed,
-                    "steps": 20,
-                    "cfg": 5.0,
+                    "steps": 28,
+                    "cfg": 5.5,
                     "sampler_name": sampler,
                     "scheduler": sched,
                     "positive": ["4", 0],
                     "negative": ["5", 0],
-                    "denoise": 0.38,
-                    "feather": 12,
+                    "denoise": 0.34,
+                    "feather": 16,
                     "noise_mask": True,
                     "force_inpaint": True,
-                    "bbox_threshold": 0.38,
-                    "bbox_dilation": 12,
-                    "bbox_crop_factor": 2.6,
+                    "bbox_threshold": 0.45,
+                    "bbox_dilation": 16,
+                    "bbox_crop_factor": 3.0,
                     "sam_detection_hint": "center-1",
                     "sam_dilation": 0,
                     "sam_threshold": 0.93,
@@ -2572,13 +2586,13 @@ def run_face_fix_existing(rel_path):
                 },
             }
             wf["8"] = {"class_type": "SaveImage", "inputs": {"images": ["7", 0], "filename_prefix": f"Auto_FaceFix_{target}"}}
-            engine_label = "YOLO FaceDetailer"
+            engine_label = "YOLO FaceDetailer (1024 SDXL)"
         else:
             wf["6"] = {
                 "class_type": "MediaPipeFaceMeshToSEGS",
                 "inputs": {
-                    "image": ["2", 0], "crop_factor": 2.6, "bbox_fill": False,
-                    "crop_min_size": 48, "drop_size": 10, "dilation": 10,
+                    "image": ["2", 0], "crop_factor": 3.0, "bbox_fill": False,
+                    "crop_min_size": 48, "drop_size": 10, "dilation": 16,
                     "face": True, "mouth": False, "left_eyebrow": False,
                     "left_eye": False, "left_pupil": False, "right_eyebrow": False,
                     "right_eye": False, "right_pupil": False,
@@ -2588,14 +2602,14 @@ def run_face_fix_existing(rel_path):
                 "class_type": "DetailerForEach",
                 "inputs": {
                     "image": ["2", 0], "segs": ["6", 0], "model": ["1", 0], "clip": ["3", 0], "vae": ["1", 2],
-                    "guide_size": 512, "guide_size_for": True, "max_size": 1024, "seed": seed,
-                    "steps": 20, "cfg": 5.0, "sampler_name": sampler, "scheduler": sched,
-                    "positive": ["4", 0], "negative": ["5", 0], "denoise": 0.38, "feather": 12,
+                    "guide_size": 1024, "guide_size_for": True, "max_size": 1024, "seed": seed,
+                    "steps": 28, "cfg": 5.5, "sampler_name": sampler, "scheduler": sched,
+                    "positive": ["4", 0], "negative": ["5", 0], "denoise": 0.34, "feather": 16,
                     "noise_mask": True, "force_inpaint": True, "wildcard": "", "cycle": 1,
                 },
             }
             wf["8"] = {"class_type": "SaveImage", "inputs": {"images": ["7", 0], "filename_prefix": f"Auto_FaceFix_{target}"}}
-            engine_label = "MediaPipe FaceDetailer"
+            engine_label = "MediaPipe FaceDetailer (1024 SDXL)"
 
         label = MODEL_MAP.get(target, {}).get("name", target)
         _reset_progress()
