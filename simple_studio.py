@@ -75,10 +75,10 @@ os.makedirs(os.path.dirname(HISTORY_PATH), exist_ok=True)
 os.makedirs(ASSET_THUMB_DIR, exist_ok=True)
 
 MODEL_MAP = {
-    "cyberpony": {"name": "CyberRealisticPony V9（真人 无限制主力）", "steps": 28, "cfg": 5.5},
-    "wai_il": {"name": "WAI-Illustrious v14（二次元 无限制主力）", "steps": 26, "cfg": 5.0},
-    "realvisxl": {"name": "RealVisXL V5.0（真人 摄影无限制）", "steps": 28, "cfg": 5.0},
-    "anime25d": {"name": "二次元 2.5D IL（2.5D 无限制）", "steps": 26, "cfg": 5.0},
+    "cyberpony": {"name": "CyberRealisticPony V9（真人 无限制主力）", "steps": 28, "cfg": 6.0},
+    "wai_il": {"name": "WAI-Illustrious v14（二次元 无限制主力）", "steps": 26, "cfg": 5.5},
+    "realvisxl": {"name": "RealVisXL V5.0（真人 摄影无限制）", "steps": 28, "cfg": 5.5},
+    "anime25d": {"name": "二次元 2.5D IL（2.5D 无限制）", "steps": 26, "cfg": 5.5},
     "anima": {"name": "Anima Aesthetic 1.1（二次元 无限制）", "steps": 28, "cfg": 4.0},
     "krea2": {"name": "Krea 2 Turbo（真人 需LoRA解锁）", "steps": 8, "cfg": 1.0},
     "zit": {"name": "Z-Image Turbo（真人 极速写实）", "steps": 8, "cfg": 1.0},
@@ -1870,32 +1870,40 @@ def run_smart_job(params):
             STATE["stage"] = 1
             STATE["msg"] = f"{provider_label} 正在处理提示词..."
 
-        # local 模式、纯破甲擦边路由或 direct 中文送给英文底模时，自动按需拉起本地破甲 8B
-        need_local_llm = is_spicy_route or (llm_provider == "local") or (
-            llm_provider == "direct"
-            and prompt_harness._has_cjk(raw_text)
-            and (override_model == "auto" or override_model in prompt_harness.ENGLISH_ONLY_MODELS)
-        )
+        # 仅 local 模式或纯破甲路由才拉起本地破甲 8B；direct 模式 100% 零 LLM 真正直连透传！
+        need_local_llm = is_spicy_route or (llm_provider == "local")
         if need_local_llm:
             ensure_local_llm_started(local_url)
+
+        # 改图上下文画风继承：在自动路由下修改已有图片时，默认保留原图底模画风（防止把真人照误改绘成二次元）
+        effective_override = override_model
+        if ref_rel and override_model == "auto":
+            src_meta = load_history().get(ref_rel) or {}
+            src_target = (src_meta.get("target") or "").strip()
+            low_raw = raw_text.lower()
+            wants_style_flip = any(k in low_raw for k in ("转二次元", "变二次元", "转动漫", "转真人", "变真人", "写实化"))
+            if src_target in MODEL_MAP and not wants_style_flip:
+                effective_override = src_target
 
         if is_spicy_route:
             routed = prompt_harness.route_spicy_uncensored(
                 raw_text, model=local_model, base_url=local_url, ethnicity=ethnicity
             )
-        elif override_model == "auto":
+        elif effective_override == "auto":
             routed = prompt_harness.route_and_refine(
                 raw_text, provider=llm_provider, model=local_model, base_url=local_url
             )
-            routed = prompt_harness.apply_ethnicity_to_result(routed, raw_text, ethnicity=ethnicity)
+            if llm_provider != "direct":
+                routed = prompt_harness.apply_ethnicity_to_result(routed, raw_text, ethnicity=ethnicity)
         else:
             routed = prompt_harness.refine_prompt(
-                raw_text, target=override_model, provider=llm_provider, model=local_model, base_url=local_url
+                raw_text, target=effective_override, provider=llm_provider, model=local_model, base_url=local_url
             )
-            routed["media"] = "video" if override_model == "h3_video" else "image"
+            routed["media"] = "video" if effective_override == "h3_video" else "image"
             routed["size"] = override_size if override_size != "auto" else "sq"
-            routed["reason"] = "手动指定模型"
-            routed = prompt_harness.apply_ethnicity_to_result(routed, raw_text, ethnicity=ethnicity)
+            routed["reason"] = "改图沿用原图底模" if (override_model == "auto" and ref_rel) else "手动指定模型"
+            if llm_provider != "direct":
+                routed = prompt_harness.apply_ethnicity_to_result(routed, raw_text, ethnicity=ethnicity)
 
         target = routed["target"]
         # ControlNet Union ProMax 与 IP-Adapter Plus Face 专适 SDXL 架构：若路由选到了非 SDXL 底模则平滑切至无限制 SDXL 主力

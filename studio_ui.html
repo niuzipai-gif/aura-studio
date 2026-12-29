@@ -608,42 +608,72 @@
   .cmp-tag.left { left: 12px; }
   .cmp-tag.right { right: 12px; }
 
-  /* 毛玻璃加载与实时潜空间预览层 */
+  /* 非阻塞悬浮出图进度卡（固定舞台右上角，绝不遮挡主画布/选图/新建画布） */
   .busy-veil {
-    position: absolute; inset: 0; z-index: 12;
-    display: none; flex-direction: column; align-items: center; justify-content: center;
-    background: rgba(246, 248, 252, 0.82);
-    backdrop-filter: blur(18px); gap: 10px;
+    position: absolute; top: 14px; right: 16px; z-index: 14;
+    width: 288px; max-width: calc(100% - 32px);
+    display: none; flex-direction: column; gap: 8px;
+    padding: 11px 12px; border-radius: 16px;
+    background: var(--panel-strong);
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--rim), var(--shadow-lg);
+    backdrop-filter: saturate(160%) blur(18px);
+    -webkit-backdrop-filter: saturate(160%) blur(18px);
+    animation: fadeRise 0.22s var(--ease);
   }
-  body[data-theme="midnight"] .busy-veil { background: rgba(15, 18, 24, 0.84); }
   .busy-veil.show { display: flex; }
+  .busy-veil.mini { width: auto; min-width: 210px; padding: 7px 11px; gap: 0; }
+  .busy-veil.mini .busy-body, .busy-veil.mini .busy-meta { display: none; }
+  .busy-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .busy-head-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .busy-head-acts { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .busy-body { display: flex; align-items: center; gap: 10px; }
   .live-preview-img {
-    display: none; max-width: 280px; max-height: 280px; border-radius: 14px;
-    border: 1px solid var(--line); box-shadow: var(--shadow-lg); object-fit: contain;
-    animation: stageIn 0.24s ease;
+    display: none; width: 62px; height: 62px; flex-shrink: 0; border-radius: 10px;
+    border: 1px solid var(--line); box-shadow: var(--shadow-sm); object-fit: cover;
+    cursor: zoom-in; transition: width 0.2s var(--ease), height 0.2s var(--ease);
   }
   .live-preview-img.show { display: block; }
+  .busy-veil.expanded .busy-body { flex-direction: column; align-items: stretch; }
+  .busy-veil.expanded .live-preview-img.show { width: 100%; height: 220px; object-fit: contain; background: var(--surface); }
+  .busy-info-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
   .spinner {
-    width: 24px; height: 24px; border-radius: 50%;
-    border: 2px solid var(--fill-hover); border-top-color: var(--ink);
+    width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0;
+    border: 2px solid var(--fill-hover); border-top-color: var(--accent);
     animation: spin 0.8s linear infinite;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .busy-label { font-size: 13.5px; color: var(--ink); font-weight: 600; text-align: center; max-width: 420px; }
-  .busy-prog-wrap { width: 240px; height: 4px; border-radius: 99px; background: var(--fill); overflow: hidden; display: none; }
+  .busy-label { font-size: 12px; color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .busy-prog-wrap { width: 100%; height: 4px; border-radius: 99px; background: var(--fill); overflow: hidden; display: none; }
   .busy-prog-wrap.show { display: block; }
-  .busy-prog-fill { height: 100%; width: 0%; border-radius: 99px; background: var(--ink); transition: width 0.28s var(--ease); }
-  .busy-prog-text { font-size: 11.5px; color: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; min-height: 16px; }
-  .busy-meta { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; display: flex; gap: 12px; }
+  .busy-prog-fill { height: 100%; width: 0%; border-radius: 99px; background: var(--accent); transition: width 0.28s var(--ease); }
+  .busy-prog-text { font-size: 11px; color: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .busy-meta { font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 2px; border-top: 1px solid var(--line); }
   .busy-meta span.on { color: var(--ink); font-weight: 600; }
   .busy-meta span.done { color: var(--ok); font-weight: 500; }
-  .busy-cancel {
-    margin-top: 4px; height: 28px; padding: 0 14px; border-radius: 99px;
-    border: 1px solid var(--line-strong); background: var(--white);
-    color: var(--ink-2); font-family: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
-    transition: all 0.15s;
+  .busy-mini-btn {
+    height: 22px; padding: 0 7px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--surface);
+    color: var(--ink-2); font-family: inherit; font-size: 10.5px; font-weight: 500; cursor: pointer;
+    transition: all 0.14s ease;
   }
-  .busy-cancel:hover { border-color: rgba(209, 56, 79, 0.4); color: var(--err); }
+  .busy-mini-btn:hover { color: var(--ink); border-color: var(--line-strong); background: var(--white); }
+  .busy-mini-btn.danger:hover { border-color: rgba(209, 56, 79, 0.45); color: var(--err); }
+
+  /* 后台任务完成提示条（当用户正在浏览其他图或起草新提示词时，绝不粗暴抢屏） */
+  .done-banner {
+    position: absolute; top: 14px; right: 16px; z-index: 15;
+    display: none; align-items: center; gap: 9px;
+    padding: 7px 10px 7px 8px; border-radius: 14px;
+    background: var(--panel-strong); border: 1px solid var(--accent-line);
+    box-shadow: var(--rim), var(--shadow-lg);
+    backdrop-filter: blur(16px); animation: fadeRise 0.22s var(--ease);
+  }
+  .done-banner.show { display: flex; }
+  .done-banner img { width: 38px; height: 38px; border-radius: 8px; object-fit: cover; border: 1px solid var(--line); }
+  .done-banner-copy { display: flex; flex-direction: column; gap: 1px; font-size: 11.5px; }
+  .done-banner-copy b { color: var(--ink); font-weight: 600; }
+  .done-banner-copy span { color: var(--ink-3); font-size: 10.5px; }
 
   /* 底部极简 Spotlight 输入坞（绝对单行不换行） */
   .composer-wrap { padding: 0 24px 18px; flex-shrink: 0; position: relative; z-index: 11; }
@@ -1372,19 +1402,40 @@
         </button>
       </div>
 
-      <div id="busyVeil" class="busy-veil">
-        <img id="livePreviewImg" class="live-preview-img" src="" alt="实时采样预览" />
-        <div id="busySpinner" class="spinner"></div>
-        <div id="busyLabel" class="busy-label">正在生成...</div>
-        <div id="busyProgWrap" class="busy-prog-wrap"><div id="busyProgFill" class="busy-prog-fill"></div></div>
-        <div id="busyProgText" class="busy-prog-text"></div>
-        <div class="busy-meta">
-          <span id="st1">理解与路由</span>
-          <span id="st2">显卡渲染</span>
-          <span id="st3">完成保存</span>
-          <span id="busyTime">0.0s</span>
+      <div id="busyVeil" class="busy-veil" title="后台渲染中：你可自由切图、点「生成新图」准备下一张并排队">
+        <div class="busy-head">
+          <div class="busy-head-left">
+            <div id="busySpinner" class="spinner"></div>
+            <div id="busyLabel" class="busy-label">后台生成中...</div>
+          </div>
+          <div class="busy-head-acts">
+            <button id="busyMiniToggle" class="busy-mini-btn" onclick="toggleBusyMini()" title="收起/展开进度卡">收起</button>
+            <button class="busy-mini-btn danger" onclick="cancelJob()" title="停止当前渲染任务">停止</button>
+          </div>
         </div>
-        <button class="busy-cancel" onclick="cancelJob()">停止生成</button>
+        <div class="busy-body">
+          <img id="livePreviewImg" class="live-preview-img" src="" alt="实时采样预览" onclick="document.getElementById('busyVeil').classList.toggle('expanded')" title="点击放大/还原实时预览" />
+          <div class="busy-info-col">
+            <div id="busyProgWrap" class="busy-prog-wrap"><div id="busyProgFill" class="busy-prog-fill"></div></div>
+            <div id="busyProgText" class="busy-prog-text">准备中（不遮挡画布，可继续切图或新建）</div>
+          </div>
+        </div>
+        <div class="busy-meta">
+          <span id="st1">路由</span>
+          <span id="st2">渲染</span>
+          <span id="st3">保存</span>
+          <span id="busyTime" style="margin-left:auto;">0.0s</span>
+        </div>
+      </div>
+
+      <div id="doneBanner" class="done-banner">
+        <img id="doneBannerImg" src="" alt="" />
+        <div class="done-banner-copy">
+          <b>后台作品已画好</b>
+          <span id="doneBannerSub">已自动存入右侧图库首位</span>
+        </div>
+        <button class="busy-mini-btn" style="background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line);" onclick="openDoneBannerFile()">立即查看</button>
+        <button class="busy-mini-btn" onclick="hideDoneBanner()">×</button>
       </div>
     </div>
 
@@ -1745,6 +1796,9 @@ let compareView = "off"; // "off" | "side" | "slider"
 let compareBeforeRel = "";
 let pendingCompareBefore = "";
 let initialGalleryLoaded = false;
+let userNavigatedWhileBusy = false;
+let doneBannerFile = "";
+let doneBannerBefore = "";
 let comparePct = 50;
 let compareDragging = false;
 let healthData = null;
@@ -1986,13 +2040,13 @@ function syncComposerContext() {
 }
 
 function startNewCreation(silent = false) {
+  if (isServerBusy) userNavigatedWhileBusy = true;
   currentRel = "";
   currentMeta = null;
   refRel = "";
   refNextTarget = "";
   compareView = "off";
   compareBeforeRel = "";
-  pendingCompareBefore = "";
   activeChar = null;
   activeStyle = null;
   renderComboBar();
@@ -2000,10 +2054,41 @@ function startNewCreation(silent = false) {
   if (nextBtn) nextBtn.style.display = "none";
   showWelcomeHero();
   if (!silent) {
-    toast("已切换到空白新画布，直接输入提示词生成新图", "ok");
-    setMascotMood("idle", "新画布已清空，直接输入或语音口述新画面吧~", "新画布", 3500);
+    toast(isServerBusy ? "已切到空白新画布：当前任务在右上角后台继续跑，可先写下一张入队" : "已切换到空白新画布，直接输入提示词生成新图", "ok");
+    setMascotMood("idle", isServerBusy ? "右上角正在后台画图，你现在可以直接准备下一张入队~" : "新画布已清空，直接输入或语音口述新画面吧~", "新画布", 3500);
   }
   promptEl.focus();
+}
+
+function toggleBusyMini() {
+  const v = document.getElementById("busyVeil");
+  const b = document.getElementById("busyMiniToggle");
+  if (!v) return;
+  const mini = v.classList.toggle("mini");
+  if (b) b.textContent = mini ? "展开" : "收起";
+}
+
+function showDoneBanner(rel, beforeRel = "") {
+  doneBannerFile = rel;
+  doneBannerBefore = beforeRel || "";
+  const el = document.getElementById("doneBanner");
+  const img = document.getElementById("doneBannerImg");
+  if (img) img.src = `/img_thumb/${encodeURI(rel)}`;
+  if (el) el.classList.add("show");
+}
+
+function hideDoneBanner() {
+  document.getElementById("doneBanner")?.classList.remove("show");
+}
+
+function openDoneBannerFile() {
+  hideDoneBanner();
+  if (!doneBannerFile) return;
+  const f = doneBannerFile;
+  const b = doneBannerBefore;
+  doneBannerFile = "";
+  doneBannerBefore = "";
+  showImage(f, { fromGeneration: true, autoCompareBefore: b });
 }
 
 function onRefStripExit() {
@@ -3135,6 +3220,8 @@ function renderStageMedia() {
 
 function showImage(rel, opts = {}) {
   if (!rel) return;
+  if (isServerBusy && !opts.fromGeneration) userNavigatedWhileBusy = true;
+  if (rel === doneBannerFile) hideDoneBanner();
   currentRel = rel;
   if (!opts.keepManualRef) {
     refRel = "";
@@ -3960,6 +4047,8 @@ async function generate() {
   if (!res.ok) { toast(res.error || "提交失败", "err"); return; }
   if (!res.queued) {
     pendingCompareBefore = effectiveRef || "";
+    userNavigatedWhileBusy = false;
+    hideDoneBanner();
     promptEl.value = "";
     promptEl.style.height = "auto";
   }
@@ -4178,33 +4267,33 @@ async function poll() {
           liveImg.src = `/api/live_preview?seq=${s.preview_seq}`;
         }
         liveImg.classList.add("show");
-        if (spin) spin.style.display = "none";
       } else {
         liveImg.classList.remove("show");
-        if (spin) spin.style.display = "block";
       }
       if (s.progress_max > 0) {
         pw.classList.add("show");
         pf.style.width = `${s.progress_pct}%`;
-        pt.textContent = `采样进度 ${s.progress_val} / ${s.progress_max} 步 · ${s.progress_pct}%`;
-        setMascotMood("painting", `正在渲染细节 · ${s.progress_val}/${s.progress_max} 步（${s.progress_pct}%）`, "绘制中", 0);
+        pt.textContent = `采样 ${s.progress_val}/${s.progress_max} 步 · ${s.progress_pct}%`;
+        setMascotMood("painting", `后台渲染中 · ${s.progress_val}/${s.progress_max} 步（${s.progress_pct}%），可自由切图或新建入队`, "绘制中", 0);
       } else {
         pw.classList.remove("show");
         pf.style.width = "0%";
-        pt.textContent = s.stage === 1 ? "提示词解析与模型路由中..." : "正在加载模型权重到显存...";
-        if (s.stage === 1) setMascotMood("thinking", "正在用本地破甲大脑编译提示词与自动选模…", "思考中", 0);
+        pt.textContent = s.stage === 1 ? "提示词解析与选模中..." : "正在加载模型权重...";
+        if (s.stage === 1) setMascotMood("thinking", "后台正在处理提示词，你可继续浏览或准备下一张…", "思考中", 0);
       }
       setStageDots(s.stage || 1);
-      if (s.route_info) renderMeta(s.route_info);
-      // 批量连出期间每完成 1 张即刷新图库，不必等整批结束
+      if (s.route_info && !userNavigatedWhileBusy) renderMeta(s.route_info);
+      // 批量/队列连出期间每完成 1 张即刷新图库，并给出非阻塞提示
       if (s.last_file && s.last_file !== lastSeenFile) {
         lastSeenFile = s.last_file;
         loadGallery();
+        if (userNavigatedWhileBusy || promptEl.value.trim()) {
+          showDoneBanner(s.last_file, "");
+        }
       }
     } else {
       lastPreviewSeq = 0;
       if (liveImg) liveImg.classList.remove("show");
-      if (spin) spin.style.display = "block";
     }
     if (wasBusy && !s.busy) {
       if (s.error) {
@@ -4214,15 +4303,21 @@ async function poll() {
         toast(s.msg || "完成", "ok");
         playChime("done");
         burstSparkles();
-        setMascotMood("done", "绘制完成，可点击画面进入全屏检视或局部修脸。", "已完成", 5000);
-        if (s.route_info) renderMeta(s.route_info);
+        setMascotMood("done", "绘制完成，已收入右侧图库首位。", "已完成", 5000);
         if (s.last_file) {
           const autoBefore = pendingCompareBefore;
           pendingCompareBefore = "";
           lastSeenFile = s.last_file;
-          showImage(s.last_file, { fromGeneration: true, autoCompareBefore: autoBefore });
           loadGallery();
+          const userDrafting = Boolean(promptEl.value.trim());
+          if (userNavigatedWhileBusy || userDrafting) {
+            showDoneBanner(s.last_file, autoBefore);
+          } else {
+            if (s.route_info) renderMeta(s.route_info);
+            showImage(s.last_file, { fromGeneration: true, autoCompareBefore: autoBefore });
+          }
         }
+        userNavigatedWhileBusy = false;
       }
     } else if (!lastSeenFile && s.last_file) {
       lastSeenFile = s.last_file;
