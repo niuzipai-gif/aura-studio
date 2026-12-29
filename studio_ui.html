@@ -1408,6 +1408,7 @@ function updateOverrideBadge() {
     ? `${pTag}${mTag ? " · " + mTag : ""}${lCount ? " · " + lCount + " 增强包" : ""}${hasSeed ? " · 锁种" : ""}${batchCount > 1 ? " · " + batchCount + "张" : ""}`
     : "自动";
   savePrefs();
+  renderComboBar();
 }
 
 function renderComboBar() {
@@ -1419,6 +1420,10 @@ function renderComboBar() {
   if (activeStyle) {
     chips.push(`<span class="combo-chip"><span class="tag-k">画风</span>${escHtml(activeStyle.title)}<button onclick="clearActiveStyle()" title="移除画风">×</button></span>`);
   }
+  const seedVal = (document.getElementById("ovSeed")?.value || "").trim();
+  if (seedVal) {
+    chips.push(`<span class="combo-chip"><span class="tag-k">锁种</span>${escHtml(seedVal)}<button onclick="clearLockedSeed()" title="解锁种子恢复随机">×</button></span>`);
+  }
   bar.innerHTML = chips.join("");
   bar.classList.toggle("show", chips.length > 0);
   updatePromptPlaceholder();
@@ -1426,6 +1431,13 @@ function renderComboBar() {
 
 function clearActiveChar() { activeChar = null; renderComboBar(); }
 function clearActiveStyle() { activeStyle = null; renderComboBar(); }
+function clearLockedSeed() {
+  const el = document.getElementById("ovSeed");
+  if (el) el.value = "";
+  updateOverrideBadge();
+  renderComboBar();
+  toast("已解锁种子，恢复随机生成", "ok");
+}
 
 function updatePromptPlaceholder() {
   if (refNextTarget === "characters" && !activeChar) {
@@ -1507,7 +1519,7 @@ function onPickLora(sel) {
   if (selectedLoras.length >= 3) { toast("单次最多挂接 3 个 LoRA", "err"); return; }
   const info = localLoras.find(x => x.rel === rel);
   if (info && document.getElementById("ovModel").value === "auto") {
-    const autoMap = { krea2: "krea2", sdxl: "anime25d", anima: "anima", flux: "flux3", qwen: "qwen21" };
+    const autoMap = { krea2: "krea2", sdxl: "wai_il", anima: "anima", zit: "zit", flux: "flux3", qwen: "qwen21" };
     if (autoMap[info.arch]) {
       document.getElementById("ovModel").value = autoMap[info.arch];
       toast(`已自动切至 ${info.arch_label} 对应底模，防止跨底模报错`, "ok");

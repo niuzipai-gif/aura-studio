@@ -44,8 +44,8 @@ VALID_IMAGE_MODELS = (
     "flux3",
     "qwen21",
 )
-# 本地隐私（local）与直接出图（direct）自动路由白名单：全部为原生无审查或自动挂接 NSFW-V5 解锁包的本地底模
-UNCENSORED_IMAGE_MODELS = ("krea2", "cyberpony", "wai_il", "realvisxl", "anime25d", "anima", "zit")
+# 本地隐私（local）与直接出图（direct）自动路由白名单：严禁混入 flux3 / qwen21 / zit 等受限底模
+UNCENSORED_IMAGE_MODELS = ("cyberpony", "wai_il", "realvisxl", "anime25d", "anima", "krea2")
 # 仅懂英文/Danbooru 标签的 CLIP 架构（直接喂纯中文会严重跑偏）
 ENGLISH_ONLY_MODELS = ("cyberpony", "wai_il", "realvisxl", "anime25d")
 VALID_SIZES = ("sq", "port", "land", "wide")
@@ -97,7 +97,29 @@ DEFAULT_NEGATIVES = {
     "qwen21": "",
 }
 
-_CKPT_DIR = os.path.join(os.environ.get("AURA_COMFY_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ComfyUI")), "models", "checkpoints")
+def _resolve_comfy_dir():
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    cfg = {}
+    for fn in ("config.json", "config.local.json"):
+        p = os.path.join(base_dir, fn)
+        if os.path.isfile(p):
+            try:
+                cfg.update(json.loads(open(p, "r", encoding="utf-8").read()))
+            except Exception:
+                pass
+    return os.environ.get(
+        "AURA_COMFY_DIR",
+        cfg.get("comfy_dir", os.path.join(base_dir, "ComfyUI")),
+    )
+
+
+_COMFY_DIR = _resolve_comfy_dir()
+_CKPT_DIR = os.path.join(_COMFY_DIR, "models", "checkpoints")
+_KREA2_NSFW_LORA = os.path.join(_COMFY_DIR, "models", "loras", "krea2", "krea2_nsfw_v5_verite_realism.safetensors")
+
+
+def _has_krea2_nsfw_lora():
+    return os.path.isfile(_KREA2_NSFW_LORA)
 
 
 def _has_cjk(text):
@@ -114,6 +136,8 @@ def _available_uncensored_target(prefer):
         if os.path.isfile(os.path.join(_CKPT_DIR, "waiNSFWIllustrious_v140.safetensors")):
             return "wai_il"
         return "anime25d"
+    if prefer == "krea2":
+        return "krea2" if _has_krea2_nsfw_lora() else "realvisxl"
     return prefer
 
 
@@ -123,10 +147,12 @@ def _pick_uncensored_model(user_text):
     is_real = any(k in low for k in _REALISTIC_HINTS)
     is_explicit = any(k in low for k in _EXPLICIT_HINTS)
     if is_real:
-        # 显式裸露/复杂解剖优先 CyberRealisticPony V9；常规穿衣真人写真优先 Krea 2 (+NSFW V5) 避免 Pony 意外脱衣
+        # 显式裸露/复杂解剖优先 CyberRealisticPony V9；常规穿衣真人写真优先 Krea 2（仅当本机已装 NSFW-V5 解锁包时）否则回退 RealVisXL
         if is_explicit:
             return _available_uncensored_target("cyberpony")
-        return "krea2"
+        return _available_uncensored_target("krea2")
+    if is_explicit:
+        return _available_uncensored_target("wai_il")
     if any(k in low for k in _ANIME_25D_HINTS):
         return "anime25d"
     if any(k in low for k in _ANIMA_HINTS):
@@ -543,14 +569,23 @@ def route_and_refine(user_text, provider="local", model=None, base_url=None):
 
     reason = str(res.get("reason", "") or "").strip()
     target = str(res.get("target", "")).strip()
+    low_user = user_text.lower()
+    is_explicit_req = any(k in low_user for k in _EXPLICIT_HINTS)
     if provider == "local":
-        if target != "h3_video" and target not in UNCENSORED_IMAGE_MODELS:
+        allowed_local = tuple(m for m in UNCENSORED_IMAGE_MODELS if (m != "krea2" or _has_krea2_nsfw_lora()))
+        if target != "h3_video" and target not in allowed_local:
             target = _pick_uncensored_model(user_text)
             reason = (reason + " · " if reason else "") + "已锁定无审查底模"
+        # 显式无限制/解剖请求：强制导向专精底模（真人 CyberPony / 二次元 WAI-Illustrious），避免被常规底模弱化
+        if target != "h3_video" and is_explicit_req:
+            if any(k in low_user for k in _REALISTIC_HINTS) and target not in ("cyberpony", "realvisxl"):
+                target = _available_uncensored_target("cyberpony")
+            elif not any(k in low_user for k in _REALISTIC_HINTS) and target not in ("wai_il", "anime25d"):
+                target = _available_uncensored_target("wai_il")
     elif target != "h3_video" and target not in VALID_IMAGE_MODELS:
         target = _pick_uncensored_model(user_text)
 
-    if target in ("cyberpony", "wai_il"):
+    if target in ("cyberpony", "wai_il", "krea2"):
         target = _available_uncensored_target(target)
 
     size = str(res.get("size", "port")).strip()

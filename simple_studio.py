@@ -53,6 +53,10 @@ REFSTYLE_DIR = os.path.join(COMFY_DIR, "custom_nodes", "ComfyUI-RefStyleLoRA")
 LORAS_DIR = os.path.join(COMFY_DIR, "models", "loras")
 LLAMA_SERVER_EXE = os.environ.get("AURA_LLAMA_EXE", _CFG.get("llama_server_exe", ""))
 LOCAL_GGUF_PATH = os.environ.get("AURA_LLM_GGUF", _CFG.get("local_gguf_path", ""))
+if not os.path.isfile(LOCAL_GGUF_PATH):
+    fallback_gguf = ""
+    if os.path.isfile(fallback_gguf):
+        LOCAL_GGUF_PATH = fallback_gguf
 UI_HTML_PATH = os.path.join(BASE_DIR, "studio_ui.html")
 HISTORY_PATH = os.path.join(BASE_DIR, "Data", "studio_history.json")
 ASSET_THUMB_DIR = os.path.join(BASE_DIR, "Data", "asset_thumbs")
@@ -145,7 +149,8 @@ ARCH_TO_MODELS = {
     "sdxl": ["cyberpony", "wai_il", "realvisxl", "anime25d"],
     "anima": ["anima"],
     "flux": ["flux3"],
-    "qwen": ["qwen21", "zit"],
+    "zit": ["zit"],
+    "qwen": ["qwen21"],
     "unknown": ["cyberpony", "wai_il", "realvisxl", "anime25d", "anima", "krea2", "zit", "flux3", "qwen21"],
 }
 ARCH_LABELS = {
@@ -153,7 +158,8 @@ ARCH_LABELS = {
     "sdxl": "SDXL / IL",
     "anima": "Anima",
     "flux": "FLUX",
-    "qwen": "Qwen / ZIT",
+    "zit": "Z-Image Turbo",
+    "qwen": "Qwen 2.1",
     "video": "视频专用",
     "unknown": "通用",
 }
@@ -189,7 +195,9 @@ def _classify_lora_text(text):
         return "anima"
     if any(k in t for k in ("flux3", "flux.1", "flux1", "flux_", "flux-", "kontext")):
         return "flux"
-    if any(k in t for k in ("qwen", "zimage", "z-image", "zit")):
+    if any(k in t for k in ("zimage", "z-image", "zit")):
+        return "zit"
+    if "qwen" in t:
         return "qwen"
     if any(k in t for k in ("sdxl", "illustrious", "noobai", "pony", "xl_base", "sd_xl")):
         return "sdxl"
@@ -1148,6 +1156,7 @@ def run_reroll_job():
             cfg["target"], cfg["prompt"], cfg["neg"], cfg["size_id"], 1, t0,
             raw_text=cfg.get("raw_text", ""), ref_rel=cfg.get("ref_rel"),
             denoise=cfg.get("denoise", 0.65), route_meta=cfg.get("route_meta"), loras=cfg.get("loras"),
+            override_steps=cfg.get("override_steps"), override_cfg=cfg.get("override_cfg"),
         )
     except Exception as e:
         with STATE_LOCK:
@@ -1750,7 +1759,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    print(f"[Aura Studio v4] 启动成功: http://{HOST}:{PORT}", flush=True)
+    print(f"[Aura Studio v5.5] 启动成功: http://{HOST}:{PORT}", flush=True)
     print(f"[存储分层] 热模型: D盘固态  |  作品与透明抠图: {OUT_DIR}", flush=True)
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     srv.serve_forever()
