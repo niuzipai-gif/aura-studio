@@ -227,6 +227,39 @@
   }
   .rail-mini-btn:hover { color: var(--ink); border-color: var(--line-strong); }
 
+  /* 左栏「生成新图」主操作按钮（位于显卡状态卡下方） */
+  .rail-new-btn {
+    width: 100%; height: 40px; padding: 0 12px;
+    border-radius: 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--ink); color: var(--white);
+    font-family: inherit; font-size: 13px; font-weight: 600;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    cursor: pointer; flex-shrink: 0;
+    box-shadow: var(--shadow-sm);
+    transition: transform 0.16s var(--ease), background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .rail-new-btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); opacity: 0.94; }
+  .rail-new-btn:active { transform: translateY(0) scale(0.985); }
+  .rail-new-btn .rn-left { display: inline-flex; align-items: center; gap: 7px; }
+  .rail-new-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  .rail-new-btn .rn-kbd {
+    font-family: var(--font-mono); font-size: 10px; font-weight: 500;
+    padding: 2px 6px; border-radius: 6px;
+    background: rgba(255, 255, 255, 0.15); color: rgba(255, 255, 255, 0.88);
+    letter-spacing: 0.02em;
+  }
+  .rail-new-btn.active {
+    background: var(--accent-soft); color: var(--accent);
+    border-color: var(--accent-line); box-shadow: none;
+  }
+  .rail-new-btn.active:hover { transform: none; box-shadow: none; opacity: 1; }
+  .rail-new-btn.active .rn-kbd { background: rgba(184, 50, 84, 0.12); color: var(--accent); }
+  body[data-theme="midnight"] .rail-new-btn { background: #f3f1ec; color: #141311; border-color: rgba(255, 255, 255, 0.18); }
+  body[data-theme="midnight"] .rail-new-btn .rn-kbd { background: rgba(20, 19, 17, 0.12); color: #3a3733; }
+  body[data-theme="midnight"] .rail-new-btn.active { background: var(--accent-soft); color: #f28ba6; border-color: var(--accent-line); }
+  body[data-theme="midnight"] .rail-new-btn.active .rn-kbd { background: rgba(242, 139, 166, 0.15); color: #f28ba6; }
+
   /* Kuro 经典 .side-mascot-card：建筑级融入左栏底部的 Aura 看板娘卡 */
   .side-mascot-card {
     margin-top: auto;
@@ -410,8 +443,56 @@
     cursor: zoom-in;
     animation: stageIn 0.38s var(--ease);
   }
+  .stage-col.edit-ctx .stage-img { max-height: calc(100vh - 332px); }
   .sidebar.collapsed ~ .stage-col .stage-img,
   .app-shell.gal-closed .stage-img { max-width: calc(100vw - 320px); }
+
+  /* 并排前后对比双图舞台（左：修改前 ｜ 右：修改后） */
+  .sbs-stage {
+    position: relative; z-index: 2;
+    width: 100%; height: 100%; max-width: 1060px;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 16px; align-items: center; justify-items: center;
+    animation: stageIn 0.32s var(--ease);
+  }
+  .sbs-pane {
+    position: relative; max-width: 100%; max-height: 100%; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 16px; overflow: hidden;
+    background: var(--white); border: 1px solid var(--line);
+    box-shadow: var(--shadow-lg);
+    transition: border-color 0.2s ease, box-shadow 0.25s ease;
+  }
+  body[data-theme="midnight"] .sbs-pane { background: #141923; border-color: rgba(255, 255, 255, 0.08); }
+  .sbs-pane.after { border-color: var(--accent-line); }
+  .sbs-pane img {
+    display: block; max-width: 100%;
+    max-height: min(100%, calc(100vh - 336px));
+    width: auto; height: auto; object-fit: contain;
+    cursor: zoom-in;
+  }
+  .sbs-badge {
+    position: absolute; top: 10px; left: 10px; z-index: 3;
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 99px;
+    background: rgba(20, 22, 28, 0.72); color: #fff;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+    pointer-events: none;
+  }
+  .sbs-badge.after { background: rgba(184, 50, 84, 0.86); }
+  .sbs-revert {
+    position: absolute; bottom: 10px; right: 10px; z-index: 3;
+    height: 26px; padding: 0 10px; border-radius: 99px;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(20, 22, 28, 0.72); color: #fff;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    font-family: inherit; font-size: 11px; font-weight: 500;
+    cursor: pointer; opacity: 0; transition: opacity 0.16s ease, background 0.16s ease;
+  }
+  .sbs-pane:hover .sbs-revert { opacity: 1; }
+  .sbs-revert:hover { background: rgba(20, 22, 28, 0.92); }
   /* 暗房光学对焦显影（Optical Focus Reveal） */
   @keyframes stageIn {
     from { opacity: 0; filter: blur(4px); transform: scale(1.012); }
@@ -1078,7 +1159,7 @@
 <div class="app-shell">
   <!-- 左栏：Kuro Editorial Atelier 导览与 Aura 看板娘卡 -->
   <aside class="left-rail">
-    <div class="rail-brand" onclick="showWelcomeHero()" title="返回画室欢迎页">
+    <div class="rail-brand" onclick="startNewCreation()" title="新建空白画布（生成新图 · Alt+N）">
       <div class="brand-avatar">
         <img src="/assets/aura_chibi_avatar.png" alt="Aura" onerror="this.style.display='none'" />
       </div>
@@ -1139,6 +1220,14 @@
         <button class="rail-mini-btn" onclick="freeVramNow()">释放显存</button>
       </div>
     </div>
+
+    <button id="newImgBtn" class="rail-new-btn active" onclick="startNewCreation()" title="清空当前图片上下文，回到空白画布生成新图（快捷键 Alt+N）">
+      <span class="rn-left">
+        <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span>生成新图</span>
+      </span>
+      <span class="rn-kbd">新画布</span>
+    </button>
 
     <!-- Kuro 经典 side-mascot-card：建筑级融入左栏，彻底告别画布漂浮贴纸 -->
     <div id="mascotDock" class="side-mascot-card" data-mood="idle" onclick="onMascotClick()">
@@ -1235,9 +1324,9 @@
           <svg viewBox="0 0 24 24"><path d="M12 2l2.4 7.2H22l-6 4.4 2.3 7.2-6.3-4.6L5.7 20.8 8 13.6 2 9.2h7.6Z"/></svg>
           精修
         </button>
-        <button id="actCompareBtn" class="act" style="display:none;" onclick="toggleCompare()" title="左右滑块对比原图与处理效果">
+        <button id="actCompareBtn" class="act" style="display:none;" onclick="toggleCompare()" title="并排对比修改前后（点击切换并排 / 滑块 / 单图）">
           <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
-          对比
+          <span id="actCompareLabel">对比</span>
         </button>
         <button class="act" onclick="upscale2x()" title="2× 锐利高清放大">
           <svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
@@ -1394,21 +1483,21 @@
         <div id="refStrip" class="ref-strip">
           <div class="ref-left">
             <img id="refThumb" class="ref-thumb" src="" />
-            <span id="refLabel" style="font-size:12px;color:var(--ink);font-weight:600;">参考图模式</span>
-            <div class="seg" style="width:248px;">
-              <button class="seg-b on" data-rm="img2img" onclick="setRefMode('img2img')" title="以图生图重绘">以图生图</button>
+            <span id="refLabel" style="font-size:12px;color:var(--ink);font-weight:600;white-space:nowrap;">修改当前图</span>
+            <div class="seg" style="width:236px;">
+              <button class="seg-b on" data-rm="img2img" onclick="setRefMode('img2img')" title="以当前图为底稿进行指令修改">改图重绘</button>
               <button class="seg-b" data-rm="pose" onclick="setRefMode('pose')" title="ControlNet OpenPose 锁姿势">锁姿势</button>
               <button class="seg-b" data-rm="depth" onclick="setRefMode('depth')" title="ControlNet Depth 锁构图">锁构图</button>
               <button class="seg-b" data-rm="face" onclick="setRefMode('face')" title="IP-Adapter Plus Face 锁人脸">锁人脸</button>
             </div>
-            <div id="refDenoiseSeg" class="seg" style="width:196px;">
-              <button class="seg-b" data-d="0.45" onclick="setDenoise(0.45)">保留原图</button>
-              <button class="seg-b on" data-d="0.65" onclick="setDenoise(0.65)">换角推荐</button>
-              <button class="seg-b" data-d="0.80" onclick="setDenoise(0.80)">大改重绘</button>
+            <div id="refDenoiseSeg" class="seg" style="width:168px;">
+              <button class="seg-b" data-d="0.42" onclick="setDenoise(0.42)" title="轻度修改，最大程度保留原图构图">轻改</button>
+              <button class="seg-b on" data-d="0.58" onclick="setDenoise(0.58)" title="平衡原图结构与新指令改动">推荐</button>
+              <button class="seg-b" data-d="0.78" onclick="setDenoise(0.78)" title="较大幅度重绘画面与构图">大改</button>
             </div>
             <button id="refNextBtn" class="ref-next-btn" style="display:none;" onclick="onRefNextStep()"></button>
           </div>
-          <button class="btn-soft" style="height:26px;padding:0 10px;" onclick="clearRef()">取消</button>
+          <button id="refExitBtn" class="btn-soft" style="height:26px;padding:0 10px;white-space:nowrap;flex-shrink:0;" onclick="onRefStripExit()">＋ 生成新图</button>
         </div>
 
         <div class="dock-card">
@@ -1614,7 +1703,7 @@ let lbDragStartY = 0;
 let currentRel = "";
 let currentMeta = null;
 let refRel = "";
-let refDenoise = 0.65;
+let refDenoise = 0.58;
 let lastRoutePrompt = "";
 let batchCount = 1;
 let llmProvider = "local";
@@ -1629,7 +1718,10 @@ let inspireFilter = "全部";
 let activeChar = null;   // { title, text, withOutfit }
 let activeStyle = null;  // { title, template, scene_pose_block }
 let refNextTarget = "";  // "characters" | "styles" | ""
-let compareMode = false;
+let compareView = "off"; // "off" | "side" | "slider"
+let compareBeforeRel = "";
+let pendingCompareBefore = "";
+let initialGalleryLoaded = false;
 let comparePct = 50;
 let compareDragging = false;
 let healthData = null;
@@ -1788,7 +1880,8 @@ function burstSparkles() {
 function showWelcomeHero() {
   currentRel = "";
   currentMeta = null;
-  compareMode = false;
+  compareView = "off";
+  compareBeforeRel = "";
   document.getElementById("actionBar").classList.remove("show");
   document.getElementById("metaBar").style.display = "none";
   document.querySelectorAll(".thumb").forEach(el => el.classList.remove("active"));
@@ -1799,7 +1892,7 @@ function showWelcomeHero() {
   stage.className = "hero-welcome";
   stage.innerHTML = `<div class="hero-copy">
       <h2 class="hero-title"><em>Aura</em>安静专注的本地画室</h2>
-      <p class="hero-lead">离线破甲语义路由、9 套官方 Blueprint 工作流、YOLO 局部修脸与实时潜空间预览。在下方输入画面描述，按 <b>Enter</b> 即可起稿。</p>
+      <p class="hero-lead">离线破甲语义路由、9 套官方 Blueprint 工作流、YOLO 局部修脸与实时潜空间预览。直接输入画面描述生成新图，或点选右侧图库作品进入改图对比模式。</p>
       <div class="hero-chips">
         ${AURA_IDEAS.slice(0, 4).map((t) => `<button class="hero-chip" onclick="quick('${escHtml(t).replace(/'/g, "\\'")}')"><span>${escHtml(t.slice(0, 22))}…</span></button>`).join("")}
       </div>
@@ -1808,9 +1901,91 @@ function showWelcomeHero() {
       <img src="/assets/aura_mascot.png" alt="Aura" onclick="mascotGiveIdea(event)" title="点击填入随机灵感" />
       <div class="hero-mascot-bubble">
         <b>Aura · 画室助理</b>
-        <p>一切已就绪。从右侧图库点选旧作，或在下方直接输入新的构想。</p>
+        <p>空白新画布已就绪。直接输入描述起稿，或点右侧旧作进入「左改前 / 右改后」修图模式。</p>
       </div>
     </div>`;
+  syncComposerContext();
+}
+
+function getEffectiveRef() {
+  if (refRel) return refRel;
+  if (currentRel && !isVideoFile(currentRel)) return currentRel;
+  return "";
+}
+
+function syncComposerContext() {
+  const effRef = getEffectiveRef();
+  const isAutoEdit = Boolean(!refRel && currentRel && !isVideoFile(currentRel));
+  const isBlankNew = !currentRel && !refRel;
+  const newBtn = document.getElementById("newImgBtn");
+  if (newBtn) {
+    newBtn.classList.toggle("active", isBlankNew);
+    const kbd = newBtn.querySelector(".rn-kbd");
+    if (kbd) kbd.textContent = isBlankNew ? "新画布" : "Alt+N";
+  }
+  const stageCol = document.querySelector(".stage-col");
+  if (stageCol) stageCol.classList.toggle("edit-ctx", Boolean(effRef));
+
+  const strip = document.getElementById("refStrip");
+  const thumb = document.getElementById("refThumb");
+  const lbl = document.getElementById("refLabel");
+  const exitBtn = document.getElementById("refExitBtn");
+  if (strip) {
+    if (effRef) {
+      strip.style.display = "flex";
+      if (thumb) {
+        const tSrc = `/img_thumb/${encodeURI(effRef)}`;
+        if (!thumb.src.endsWith(tSrc)) thumb.src = tSrc;
+      }
+      if (lbl) {
+        lbl.textContent = {
+          img2img: isAutoEdit ? "修改当前图" : "参考图重绘",
+          pose: isAutoEdit ? "当前图·锁姿势" : "锁姿势 (OpenPose)",
+          depth: isAutoEdit ? "当前图·锁构图" : "锁构图 (Depth)",
+          face: isAutoEdit ? "当前图·锁人脸" : "锁人脸 (IP-Adapter)",
+        }[refMode] || "修改当前图";
+      }
+      if (exitBtn) {
+        exitBtn.textContent = isAutoEdit ? "＋ 生成新图" : "取消参考";
+        exitBtn.title = isAutoEdit ? "清空当前图片上下文，回到空白画布生成新图 (Alt+N)" : "取消外部参考图";
+      }
+    } else {
+      strip.style.display = "none";
+    }
+  }
+
+  const goBtn = document.getElementById("goBtn");
+  if (goBtn && !isServerBusy) {
+    goBtn.textContent = effRef ? "修改此图" : "生成";
+    goBtn.title = effRef ? "按 Enter 基于当前图修改（完成后自动展示左改前 / 右改后）" : "按 Enter 直接生成新图";
+  }
+  updatePromptPlaceholder();
+}
+
+function startNewCreation(silent = false) {
+  currentRel = "";
+  currentMeta = null;
+  refRel = "";
+  refNextTarget = "";
+  compareView = "off";
+  compareBeforeRel = "";
+  pendingCompareBefore = "";
+  activeChar = null;
+  activeStyle = null;
+  renderComboBar();
+  const nextBtn = document.getElementById("refNextBtn");
+  if (nextBtn) nextBtn.style.display = "none";
+  showWelcomeHero();
+  if (!silent) {
+    toast("已切换到空白新画布，直接输入提示词生成新图", "ok");
+    setMascotMood("idle", "新画布已清空，直接输入或语音口述新画面吧~", "新画布", 3500);
+  }
+  promptEl.focus();
+}
+
+function onRefStripExit() {
+  if (refRel) clearRef();
+  else startNewCreation();
 }
 
 // 看板娘跟随鼠标轻微 3D 视差倾斜
@@ -1833,6 +2008,7 @@ promptEl.addEventListener("keydown", (e) => {
 document.addEventListener("keydown", (e) => {
   const tag = document.activeElement?.tagName;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); promptEl.focus(); return; }
+  if (e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); startNewCreation(); return; }
   if (e.altKey && e.key.toLowerCase() === "v") { e.preventDefault(); toggleVoiceInput(); return; }
   if (voiceRecording && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); stopVoice(true); return; }
   if (e.key === "Escape") {
@@ -2341,15 +2517,7 @@ function setRefMode(m) {
   document.querySelectorAll(".seg-b[data-rm]").forEach(b => b.classList.toggle("on", b.dataset.rm === refMode));
   const dSeg = document.getElementById("refDenoiseSeg");
   if (dSeg) dSeg.style.display = refMode === "img2img" ? "flex" : "none";
-  const lbl = document.getElementById("refLabel");
-  if (lbl) {
-    lbl.textContent = {
-      img2img: "以图生图",
-      pose: "锁姿势 (OpenPose)",
-      depth: "锁构图 (Depth)",
-      face: "锁人脸 (IP-Adapter)",
-    }[refMode] || "参考图模式";
-  }
+  syncComposerContext();
 }
 
 function openCanvasPage(rel) {
@@ -2454,16 +2622,17 @@ function clearLockedSeed() {
 }
 
 function updatePromptPlaceholder() {
+  const effRef = getEffectiveRef();
   if (refNextTarget === "characters" && !activeChar) {
     promptEl.placeholder = "输入想换进去的角色和背景，或点上方「去选要换的角色 →」";
-  } else if (refRel) {
-    promptEl.placeholder = "补充想改的服装、场景或光影（留空也可直接点生成）";
+  } else if (effRef) {
+    promptEl.placeholder = "输入对当前图的修改指令（如：换黑色皮衣、背景改雨夜），按 Enter 修改，点左侧「生成新图」画新图";
   } else if (activeChar || activeStyle) {
     promptEl.placeholder = "可继续补充中文场景/动作/表情（也可留空直接按 Enter 生成）";
   } else if (document.getElementById("ovModel")?.value === "auto_spicy") {
     promptEl.placeholder = "纯破甲擦边路由已启用：描述真人私房或二次元造型、服饰材质与光影（按 Enter 生成）";
   } else {
-    promptEl.placeholder = "描述你想看到的画面，按 Enter 直接生成（Shift + Enter 换行）";
+    promptEl.placeholder = "描述你想看到的画面，按 Enter 直接生成，或点右侧麦克风 / Alt+V 语音输入";
   }
 }
 
@@ -2791,22 +2960,45 @@ function isVideoFile(rel) {
   return /\.(mp4|webm|mov)$/i.test(String(rel || ""));
 }
 
+function getCompareBeforeRel() {
+  return compareBeforeRel || (currentMeta && currentMeta.ref_file) || "";
+}
+
 function updateCompareButton() {
   const btn = document.getElementById("actCompareBtn");
   if (!btn) return;
-  const canCompare = Boolean(currentRel && currentMeta && currentMeta.ref_file && !isVideoFile(currentRel) && !isVideoFile(currentMeta.ref_file));
+  const before = getCompareBeforeRel();
+  const canCompare = Boolean(currentRel && before && !isVideoFile(currentRel) && !isVideoFile(before));
   btn.style.display = canCompare ? "inline-flex" : "none";
-  if (!canCompare && compareMode) compareMode = false;
-  btn.classList.toggle("on", compareMode);
+  if (!canCompare && compareView !== "off") compareView = "off";
+  btn.classList.toggle("on", compareView !== "off");
+  const labelEl = document.getElementById("actCompareLabel");
+  if (labelEl) {
+    labelEl.textContent = compareView === "side" ? "并排中" : compareView === "slider" ? "滑块中" : "对比";
+  }
+  btn.title = compareView === "side"
+    ? "当前：左修改前 / 右修改后（点击切换滑块叠合）"
+    : compareView === "slider"
+    ? "当前：滑块叠合对比（点击切回单图）"
+    : "开启左修改前 / 右修改后并排对比";
 }
 
 function toggleCompare() {
-  if (!currentMeta || !currentMeta.ref_file) { toast("该作品无关联原图可对比", "err"); return; }
-  compareMode = !compareMode;
-  comparePct = 50;
+  const before = getCompareBeforeRel();
+  if (!before) { toast("该作品无关联原图可对比", "err"); return; }
+  if (compareView === "off") {
+    compareView = "side";
+    toast("已开启并排对比（左：修改前 ｜ 右：修改后）", "ok");
+  } else if (compareView === "side") {
+    compareView = "slider";
+    comparePct = 50;
+    toast("已切换为滑块叠合对比，左右拖动查看细节", "ok");
+  } else {
+    compareView = "off";
+    toast("已切换为单图查看", "");
+  }
   updateCompareButton();
   renderStageMedia();
-  if (compareMode) toast("左右拖动滑块对比原图与处理效果", "ok");
 }
 
 function setComparePos(clientX) {
@@ -2846,14 +3038,31 @@ function renderStageMedia() {
     return;
   }
   if (ag) { ag.src = `/img_thumb/${encodeURI(relSnap)}`; ag.classList.add("visible"); }
-  if (compareMode && currentMeta && currentMeta.ref_file) {
-    const beforeSrc = `/img/${encodeURI(currentMeta.ref_file)}`;
+  const beforeRel = getCompareBeforeRel();
+  if (compareView === "side" && beforeRel) {
+    stage.className = "sbs-stage";
+    const beforeSrc = `/img/${encodeURI(beforeRel)}`;
+    const safeBefore = escHtml(beforeRel).replace(/'/g, "\\'");
+    const safeAfter = escHtml(relSnap).replace(/'/g, "\\'");
+    stage.innerHTML = `<div class="sbs-pane before">
+        <img src="${beforeSrc}" onclick="openFullscreenGallery('${safeBefore}')" title="修改前 · 点击全屏查看" draggable="false" />
+        <span class="sbs-badge">修改前</span>
+        <button class="sbs-revert" onclick="event.stopPropagation(); showImage('${safeBefore}')" title="切回修改前这张图继续修改">以此图继续改</button>
+      </div>
+      <div class="sbs-pane after">
+        <img src="${src}" onclick="openFullscreenGallery('${safeAfter}')" title="修改后 · 点击全屏查看" draggable="false" />
+        <span class="sbs-badge after">修改后</span>
+      </div>`;
+    return;
+  }
+  if (compareView === "slider" && beforeRel) {
+    const beforeSrc = `/img/${encodeURI(beforeRel)}`;
     stage.innerHTML = `<div id="cmpWrap" class="cmp-wrap" onmousedown="startCompareDrag(event)" ontouchstart="startCompareDrag(event)">
       <img class="stage-img" src="${src}" draggable="false" />
       <img id="cmpBefore" class="cmp-before" src="${beforeSrc}" style="clip-path:inset(0 ${100 - comparePct}% 0 0);" draggable="false" />
       <div id="cmpDivider" class="cmp-divider" style="left:${comparePct}%;"><div class="cmp-knob">‹›</div></div>
-      <span class="cmp-tag left">原图</span>
-      <span class="cmp-tag right">处理后</span>
+      <span class="cmp-tag left">修改前</span>
+      <span class="cmp-tag right">修改后</span>
     </div>`;
     return;
   }
@@ -2876,12 +3085,25 @@ function renderStageMedia() {
   stage.innerHTML = `<img class="stage-img" src="${src}" onclick="openFullscreenGallery('${escHtml(relSnap).replace(/'/g,"\\'")}')" title="点击进入全屏详情" />`;
 }
 
-function showImage(rel) {
+function showImage(rel, opts = {}) {
   if (!rel) return;
   currentRel = rel;
-  compareMode = false;
+  if (!opts.keepManualRef) {
+    refRel = "";
+    refNextTarget = "";
+    const nextBtn = document.getElementById("refNextBtn");
+    if (nextBtn) nextBtn.style.display = "none";
+  }
+  if (opts.autoCompareBefore && !isVideoFile(rel) && !isVideoFile(opts.autoCompareBefore)) {
+    compareBeforeRel = opts.autoCompareBefore;
+    compareView = "side";
+  } else {
+    compareBeforeRel = "";
+    compareView = "off";
+  }
   const dock = document.getElementById("mascotDock");
   if (dock) dock.classList.remove("hidden-hero");
+  syncComposerContext();
   updateCompareButton();
   updateFavButton();
   renderStageMedia();
@@ -2890,7 +3112,14 @@ function showImage(rel) {
   fetch("/api/meta?file=" + encodeURIComponent(rel)).then(r => r.json()).then(res => {
     if (currentRel !== rel) return;
     currentMeta = res.meta || null;
+    if (!compareBeforeRel && currentMeta && currentMeta.ref_file) {
+      compareBeforeRel = currentMeta.ref_file;
+    }
     renderMeta(currentMeta);
+    if (opts.fromGeneration && compareView === "off" && getCompareBeforeRel() && !isVideoFile(rel)) {
+      compareView = "side";
+      renderStageMedia();
+    }
     updateCompareButton();
     updateFavButton();
     if (lbOpen) renderLbInfo();
@@ -3121,22 +3350,19 @@ function useAsRef() {
   if (!currentRel) return;
   refRel = currentRel;
   refNextTarget = "styles";
-  document.getElementById("refThumb").src = `/img/${encodeURI(refRel)}`;
-  document.getElementById("refLabel").textContent = "参考图模式";
   const nextBtn = document.getElementById("refNextBtn");
   nextBtn.textContent = "去套画风 →";
   nextBtn.style.display = "inline-flex";
-  document.getElementById("refStrip").style.display = "flex";
-  updatePromptPlaceholder();
-  toast("已设为参考图，输入修改描述即可生成", "ok");
+  syncComposerContext();
+  toast("当前图已锁定为改图上下文，输入修改指令即可出图", "ok");
   promptEl.focus();
 }
 function clearRef() {
   refRel = "";
   refNextTarget = "";
-  document.getElementById("refStrip").style.display = "none";
-  document.getElementById("refNextBtn").style.display = "none";
-  updatePromptPlaceholder();
+  const nextBtn = document.getElementById("refNextBtn");
+  if (nextBtn) nextBtn.style.display = "none";
+  syncComposerContext();
 }
 
 function reuseMetaPrompt() {
@@ -3456,8 +3682,12 @@ async function loadGallery() {
   }
   if (galleryFilter !== "all" && !(galleryCounts[galleryFilter] > 0)) galleryFilter = "all";
   renderGallery();
-  if (!currentRel && galleryFiles.length) showImage(galleryFiles[0]);
-  else if (!currentRel && !galleryFiles.length) showWelcomeHero();
+  if (!initialGalleryLoaded) {
+    initialGalleryLoaded = true;
+    if (!currentRel) showWelcomeHero();
+  } else if (!currentRel) {
+    showWelcomeHero();
+  }
 }
 
 async function loadMoreGallery() {
@@ -3634,6 +3864,7 @@ async function generate() {
   if (!prompt) { toast("请先输入画面描述，或点「灵感」选角色 / 画风", "err"); promptEl.focus(); return; }
   document.getElementById("advPopover").classList.remove("open");
   document.getElementById("helpPop").classList.remove("open");
+  const effectiveRef = getEffectiveRef();
   const res = await fetch("/api/generate", {
     method: "POST",
     headers: {"Content-Type": "application/json"},
@@ -3646,7 +3877,7 @@ async function generate() {
       llm_provider: llmProvider,
       local_url: document.getElementById("localUrl").value.trim(),
       local_model: document.getElementById("localModel").value.trim(),
-      ref_file: refRel,
+      ref_file: effectiveRef,
       ref_mode: refMode,
       denoise: refDenoise,
       loras: selectedLoras,
@@ -3658,13 +3889,16 @@ async function generate() {
     })
   }).then(r => r.json());
   if (!res.ok) { toast(res.error || "提交失败", "err"); return; }
+  if (!res.queued) {
+    pendingCompareBefore = effectiveRef || "";
+  }
   if (res.queued) {
     toast(`已加入后台队列（当前排队 ${res.queue_len} 条）`, "ok");
     promptEl.value = "";
     promptEl.style.height = "auto";
     setMascotMood("painting", `收到！已帮你排进队列第 ${res.queue_len} 位，画完这张马上接着画~`, "队列 +1", 4000);
   } else {
-    setMascotMood("thinking", "正在用本地破甲大脑精准编译提示词与构图…", "思考中", 0);
+    setMascotMood("thinking", effectiveRef ? "正在基于当前作品编译修改指令，出图后自动展示左改前 / 右改后…" : "正在用本地破甲大脑精准编译提示词与构图…", effectiveRef ? "改图中" : "思考中", 0);
   }
   poll();
 }
@@ -3678,36 +3912,39 @@ async function reroll() {
 
 async function faceFixImg() {
   if (!currentRel) { toast("请先选择一张图片", "err"); return; }
+  pendingCompareBefore = currentRel;
   const res = await fetch("/api/face_fix", {
     method: "POST",
     headers: {"Content-Type": "application/json"},
     body: JSON.stringify({file: currentRel})
   }).then(r => r.json());
-  if (!res.ok) { toast(res.error || "提交失败", "err"); return; }
+  if (!res.ok) { pendingCompareBefore = ""; toast(res.error || "提交失败", "err"); return; }
   toast("开始局部人脸精修（FaceDetailer）", "ok");
   poll();
 }
 
 async function refineImg() {
   if (!currentRel) { toast("请先选择一张图片", "err"); return; }
+  pendingCompareBefore = currentRel;
   const res = await fetch("/api/refine", {
     method: "POST",
     headers: {"Content-Type": "application/json"},
     body: JSON.stringify({file: currentRel})
   }).then(r => r.json());
-  if (!res.ok) { toast(res.error || "提交失败", "err"); return; }
+  if (!res.ok) { pendingCompareBefore = ""; toast(res.error || "提交失败", "err"); return; }
   toast("开始低噪二遍精修（保留构图提升细节）", "ok");
   poll();
 }
 
 async function upscale2x() {
   if (!currentRel) { toast("请先选择一张图片", "err"); return; }
+  pendingCompareBefore = currentRel;
   const res = await fetch("/api/upscale", {
     method: "POST",
     headers: {"Content-Type": "application/json"},
     body: JSON.stringify({file: currentRel})
   }).then(r => r.json());
-  if (!res.ok) { toast(res.error || "提交失败", "err"); return; }
+  if (!res.ok) { pendingCompareBefore = ""; toast(res.error || "提交失败", "err"); return; }
   toast("开始 2× 锐利高清放大", "ok");
   poll();
 }
@@ -3746,13 +3983,10 @@ async function uploadForRef(file) {
   if (!res.ok || !res.file) { toast(res.error || "上传失败", "err"); return; }
   refRel = res.file;
   refNextTarget = "styles";
-  document.getElementById("refThumb").src = `/img/${encodeURI(refRel)}`;
-  document.getElementById("refLabel").textContent = "拖入参考图";
   const nextBtn = document.getElementById("refNextBtn");
   nextBtn.textContent = "去套画风 →";
   nextBtn.style.display = "inline-flex";
-  document.getElementById("refStrip").style.display = "flex";
-  updatePromptPlaceholder();
+  syncComposerContext();
   toast("已设为参考图（按住 Shift 拖入可一键抠图）", "ok");
   promptEl.focus();
 }
@@ -3803,8 +4037,8 @@ async function deleteCurrent() {
   if (!res.ok) { toast(res.error || "删除失败", "err"); return false; }
   toast("已删除", "ok");
   currentRel = "";
+  showWelcomeHero();
   await loadGallery();
-  if (!galleryFiles.length && !lbOpen) location.reload();
   return true;
 }
 
@@ -3842,8 +4076,11 @@ async function poll() {
     if (goBtn) {
       goBtn.disabled = false;
       goBtn.classList.toggle("queue-mode", isServerBusy);
-      goBtn.textContent = isServerBusy ? "+ 入队" : "生成";
-      goBtn.title = isServerBusy ? "当前正在出图，点击或按 Enter 可继续加入队列连发" : "按 Enter 直接生成";
+      const hasRef = Boolean(getEffectiveRef());
+      goBtn.textContent = isServerBusy ? "+ 入队" : (hasRef ? "修改此图" : "生成");
+      goBtn.title = isServerBusy
+        ? "当前正在出图，点击或按 Enter 可继续加入队列连发"
+        : (hasRef ? "按 Enter 基于当前图修改（完成后自动展示左改前 / 右改后）" : "按 Enter 直接生成新图");
     }
     const qStrip = document.getElementById("queueStrip");
     const qLen = Number(s.queue_len || 0);
@@ -3909,8 +4146,10 @@ async function poll() {
         setMascotMood("done", "绘制完成，可点击画面进入全屏检视或局部修脸。", "已完成", 5000);
         if (s.route_info) renderMeta(s.route_info);
         if (s.last_file) {
+          const autoBefore = pendingCompareBefore;
+          pendingCompareBefore = "";
           lastSeenFile = s.last_file;
-          showImage(s.last_file);
+          showImage(s.last_file, { fromGeneration: true, autoCompareBefore: autoBefore });
           loadGallery();
         }
       }
