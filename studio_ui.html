@@ -608,13 +608,58 @@
     border-color: var(--line-strong);
     box-shadow: var(--shadow-md), 0 0 0 3px rgba(23, 33, 63, 0.06);
   }
-  .input-row { display: flex; align-items: flex-end; gap: 10px; }
+  .input-row { display: flex; align-items: flex-end; gap: 8px; }
   #prompt {
     flex: 1; min-height: 36px; max-height: 120px;
     resize: none; border: none; outline: none; background: transparent;
     color: var(--ink); font-family: inherit; font-size: 14px; line-height: 1.55; padding: 6px 0;
   }
   #prompt::placeholder { color: var(--ink-3); }
+  /* Orca 风格极简麦克风按钮 + 实时音浪录音条 */
+  .mic-btn {
+    width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+    display: grid; place-items: center; cursor: pointer;
+    transition: all 0.16s var(--ease); position: relative;
+  }
+  .mic-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .mic-btn:hover { color: var(--ink); border-color: var(--line-strong); background: var(--white); }
+  .mic-btn.rec {
+    background: var(--accent); color: #fff; border-color: var(--accent);
+    box-shadow: 0 0 0 4px rgba(184, 50, 84, 0.18);
+    animation: micPulse 1.25s ease-in-out infinite;
+  }
+  .mic-btn.busy {
+    background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line);
+    cursor: wait;
+  }
+  @keyframes micPulse {
+    0%, 100% { box-shadow: 0 0 0 3px rgba(184, 50, 84, 0.18); }
+    50% { box-shadow: 0 0 0 7px rgba(184, 50, 84, 0.08); }
+  }
+  .voice-bar {
+    display: none; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 7px 10px; margin-bottom: 8px; border-radius: 12px;
+    background: var(--accent-soft); border: 1px solid var(--accent-line);
+    font-size: 12px; color: var(--ink);
+  }
+  .voice-bar.show { display: flex; animation: fadeRise 0.18s var(--ease); }
+  .voice-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .voice-wave { display: inline-flex; align-items: center; gap: 2.5px; height: 18px; }
+  .voice-wave i {
+    display: block; width: 2.5px; height: 4px; border-radius: 99px;
+    background: var(--accent); transition: height 0.07s linear;
+  }
+  .voice-timer { font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .voice-hint { font-size: 11.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .voice-acts { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .voice-act {
+    height: 25px; padding: 0 9px; border-radius: 99px; border: 1px solid var(--line);
+    background: var(--white); color: var(--ink-2); font-family: inherit; font-size: 11px; font-weight: 600;
+    cursor: pointer; transition: all 0.14s;
+  }
+  .voice-act:hover { color: var(--ink); border-color: var(--line-strong); }
+  .voice-act.go { background: var(--cta-bg); color: var(--cta-ink); border-color: transparent; }
   .btn-primary {
     height: 36px; padding: 0 20px; border-radius: 99px; border: none;
     background: var(--cta-bg); color: var(--cta-ink);
@@ -1367,8 +1412,23 @@
         </div>
 
         <div class="dock-card">
+          <div id="voiceBar" class="voice-bar">
+            <div class="voice-left">
+              <span id="voiceWave" class="voice-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <span id="voiceTimer" class="voice-timer">0:00</span>
+              <span id="voiceHint" class="voice-hint">正在聆听（Alt+V 停止 · Enter 说完直接生成）</span>
+            </div>
+            <div class="voice-acts">
+              <button class="voice-act" onclick="cancelVoice()">取消</button>
+              <button class="voice-act" onclick="stopVoice(false)">转文字</button>
+              <button class="voice-act go" onclick="stopVoice(true)">说完直出</button>
+            </div>
+          </div>
           <div class="input-row">
-            <textarea id="prompt" rows="1" placeholder="描述你想看到的画面，按 Enter 直接生成（Shift + Enter 换行）"></textarea>
+            <textarea id="prompt" rows="1" placeholder="描述你想看到的画面，按 Enter 直接生成，或点右侧麦克风 / Alt+V 语音输入"></textarea>
+            <button id="micBtn" class="mic-btn" onclick="toggleVoiceInput()" title="语音输入（点击开始/停止 · 快捷键 Alt+V · 100% 离线 Whisper）">
+              <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>
+            </button>
             <button id="goBtn" class="btn-primary" onclick="generate()">生成</button>
           </div>
           <div class="dock-foot">
@@ -1773,7 +1833,10 @@ promptEl.addEventListener("keydown", (e) => {
 document.addEventListener("keydown", (e) => {
   const tag = document.activeElement?.tagName;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); promptEl.focus(); return; }
+  if (e.altKey && e.key.toLowerCase() === "v") { e.preventDefault(); toggleVoiceInput(); return; }
+  if (voiceRecording && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); stopVoice(true); return; }
   if (e.key === "Escape") {
+    if (voiceRecording) { cancelVoice(); return; }
     closeLightbox();
     closeInspire();
     document.getElementById("advPopover").classList.remove("open");
@@ -3400,6 +3463,159 @@ async function loadGallery() {
 async function loadMoreGallery() {
   galleryLimit += 120;
   await loadGallery();
+}
+
+// ── Orca 风格离线语音输入（Web Audio 实时音浪 + 本地 faster-whisper large-v3-turbo，0 显存） ──
+let voiceRecording = false;
+let voiceTranscribing = false;
+let voiceMediaRec = null;
+let voiceStream = null;
+let voiceChunks = [];
+let voiceAudioCtx = null;
+let voiceAnalyser = null;
+let voiceWaveRaf = 0;
+let voiceTimerInt = 0;
+let voiceStartTs = 0;
+let voiceAutoSend = false;
+let voiceCancelled = false;
+
+function _cleanupVoiceHardware() {
+  cancelAnimationFrame(voiceWaveRaf);
+  clearInterval(voiceTimerInt);
+  if (voiceStream) { voiceStream.getTracks().forEach(t => t.stop()); voiceStream = null; }
+  if (voiceAudioCtx) { try { voiceAudioCtx.close(); } catch (e) {} voiceAudioCtx = null; }
+  voiceAnalyser = null;
+}
+
+function _updateVoiceUI(state, hintText) {
+  const btn = document.getElementById("micBtn");
+  const bar = document.getElementById("voiceBar");
+  const hint = document.getElementById("voiceHint");
+  if (btn) {
+    btn.classList.toggle("rec", state === "rec");
+    btn.classList.toggle("busy", state === "busy");
+  }
+  if (bar) bar.classList.toggle("show", state === "rec" || state === "busy");
+  if (hint && hintText) hint.textContent = hintText;
+}
+
+function _insertVoiceText(txt) {
+  if (!txt) return;
+  const cur = promptEl.value;
+  const sep = cur.trim() && !/[，,。；;\s]$/.test(cur) ? "，" : "";
+  promptEl.value = cur + sep + txt;
+  promptEl.dispatchEvent(new Event("input"));
+  promptEl.focus();
+  promptEl.selectionStart = promptEl.selectionEnd = promptEl.value.length;
+}
+
+async function toggleVoiceInput() {
+  if (voiceTranscribing) return;
+  if (voiceRecording) { stopVoice(false); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    toast("当前浏览器不支持麦克风采集，请使用 Chrome / Edge / ego lite 打开", "err");
+    return;
+  }
+  try {
+    voiceStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (err) {
+    toast("未能开启麦克风：请在浏览器地址栏允许 127.0.0.1 的麦克风权限", "err");
+    return;
+  }
+  voiceChunks = [];
+  voiceCancelled = false;
+  voiceAutoSend = false;
+  voiceRecording = true;
+  voiceStartTs = Date.now();
+
+  const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || "";
+  voiceMediaRec = mime ? new MediaRecorder(voiceStream, { mimeType: mime }) : new MediaRecorder(voiceStream);
+  voiceMediaRec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) voiceChunks.push(ev.data); };
+  voiceMediaRec.onstop = async () => {
+    const wasCancelled = voiceCancelled;
+    const shouldSend = voiceAutoSend;
+    _cleanupVoiceHardware();
+    voiceRecording = false;
+    if (wasCancelled || !voiceChunks.length) {
+      _updateVoiceUI("idle");
+      return;
+    }
+    voiceTranscribing = true;
+    _updateVoiceUI("busy", "本地 Whisper Large-v3-Turbo 离线转写中...");
+    try {
+      const blob = new Blob(voiceChunks, { type: voiceMediaRec.mimeType || "audio/webm" });
+      const buf = await blob.arrayBuffer();
+      const res = await fetch("/api/transcribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: buf,
+      }).then(r => r.json());
+      if (!res.ok) throw new Error(res.error || "转写失败");
+      if (res.text) {
+        _insertVoiceText(res.text);
+        toast(`语音识别完成（${res.elapsed}s · ${res.model}）`, "ok");
+        setMascotMood("idle", `已听清：${res.text.slice(0, 26)}`, "语音", 3600);
+        if (shouldSend) generate();
+      } else {
+        toast("未听清有效语音，请靠近麦克风再试一次");
+      }
+    } catch (e) {
+      toast("语音识别失败：" + e.message, "err");
+    } finally {
+      voiceTranscribing = false;
+      _updateVoiceUI("idle");
+    }
+  };
+
+  // Web Audio API 实时 7 柱声波可视化
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    voiceAudioCtx = new AC();
+    const src = voiceAudioCtx.createMediaStreamSource(voiceStream);
+    voiceAnalyser = voiceAudioCtx.createAnalyser();
+    voiceAnalyser.fftSize = 64;
+    src.connect(voiceAnalyser);
+    const bins = new Uint8Array(voiceAnalyser.frequencyBinCount);
+    const bars = [...document.querySelectorAll("#voiceWave i")];
+    const drawWave = () => {
+      if (!voiceRecording || !voiceAnalyser) return;
+      voiceAnalyser.getByteFrequencyData(bins);
+      bars.forEach((bar, i) => {
+        const v = bins[Math.min(bins.length - 1, i * 2 + 1)] || 0;
+        const h = Math.max(4, Math.min(18, Math.round(4 + (v / 255) * 16)));
+        bar.style.height = h + "px";
+      });
+      voiceWaveRaf = requestAnimationFrame(drawWave);
+    };
+    voiceWaveRaf = requestAnimationFrame(drawWave);
+  } catch (e) {}
+
+  const tEl = document.getElementById("voiceTimer");
+  if (tEl) tEl.textContent = "0:00";
+  voiceTimerInt = setInterval(() => {
+    const sec = Math.floor((Date.now() - voiceStartTs) / 1000);
+    if (tEl) tEl.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+    if (sec >= 60) stopVoice(false);
+  }, 250);
+
+  voiceMediaRec.start(200);
+  _updateVoiceUI("rec", "正在聆听（Alt+V 转文字 · Enter 说完直接生成 · Esc 取消）");
+  setMascotMood("thinking", "正在听你口述画面描述，说完点「转文字」或按 Enter 直接出图…", "聆听中", 0);
+}
+
+function stopVoice(autoSend = false) {
+  if (!voiceRecording || !voiceMediaRec) return;
+  voiceAutoSend = !!autoSend;
+  voiceCancelled = false;
+  try { voiceMediaRec.stop(); } catch (e) {}
+}
+
+function cancelVoice() {
+  if (!voiceRecording || !voiceMediaRec) return;
+  voiceCancelled = true;
+  voiceAutoSend = false;
+  try { voiceMediaRec.stop(); } catch (e) {}
+  toast("已取消语音录入");
 }
 
 function buildComposedPrompt() {

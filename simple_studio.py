@@ -102,6 +102,9 @@ _COMFY_ALIVE_CACHE = {"ts": 0.0, "ok": False}
 _GPU_STATS_CACHE = {"ts": 0.0, "data": None}
 _OBJ_INFO_CACHE = {"ts": 0.0, "keys": set()}
 _LIVE_PREVIEW = {"seq": 0, "ctype": "image/jpeg", "data": b""}
+_ASR_LOCK = threading.Lock()
+_ASR_MODEL = None
+_ASR_MODEL_NAME = ""
 JOB_QUEUE = []
 STATE = {
     "busy": False,
@@ -1375,6 +1378,92 @@ def list_prompt_history(limit=24):
         if len(rows) >= limit:
             break
     return {"ok": True, "items": rows}
+
+
+def _decode_audio_to_f32_16k(raw_bytes):
+    """将浏览器录制的 webm/opus/wav/mp4 音频统一解码为 16kHz 单声道 float32 数组（绕过 PyAV 版本兼容问题）。"""
+    import io
+    import wave
+    import numpy as np
+
+    if raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WAVE":
+        try:
+            with wave.open(io.BytesIO(raw_bytes), "rb") as wf:
+                sr = wf.getframerate()
+                ch = wf.getnchannels()
+                sw = wf.getsampwidth()
+                if sr == 16000 and ch == 1 and sw == 2:
+                    return np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
+        except Exception:
+            pass
+    proc = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-f", "f32le", "-ac", "1", "-ar", "16000", "pipe:1"],
+        input=raw_bytes,
+        capture_output=True,
+        timeout=25,
+    )
+    if proc.returncode != 0 or not proc.stdout:
+        err = (proc.stderr or b"").decode("utf-8", errors="ignore")[:180]
+        raise RuntimeError(f"音频解码失败：{err or '请确认本机已安装 ffmpeg'}")
+    return np.frombuffer(proc.stdout, dtype=np.float32)
+
+
+def _get_asr_model():
+    """按需懒加载本地离线 faster-whisper（纯 CPU int8，零显存占用），优先使用 large-v3-turbo。"""
+    global _ASR_MODEL, _ASR_MODEL_NAME
+    if _ASR_MODEL is not None:
+        return _ASR_MODEL, _ASR_MODEL_NAME
+    with _ASR_LOCK:
+        if _ASR_MODEL is not None:
+            return _ASR_MODEL, _ASR_MODEL_NAME
+        from faster_whisper import WhisperModel
+        candidates = (
+            "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+            "small",
+            "base",
+        )
+        last_err = None
+        for name in candidates:
+            try:
+                _ASR_MODEL = WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=8, local_files_only=True)
+                _ASR_MODEL_NAME = name.split("/")[-1]
+                return _ASR_MODEL, _ASR_MODEL_NAME
+            except Exception as e:
+                last_err = e
+        # 若本机未缓存则允许在线拉取轻量 small
+        try:
+            _ASR_MODEL = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=8)
+            _ASR_MODEL_NAME = "faster-whisper-small"
+            return _ASR_MODEL, _ASR_MODEL_NAME
+        except Exception as e:
+            raise RuntimeError(f"离线语音识别模型初始化失败：{last_err or e}")
+
+
+def transcribe_audio_bytes(raw_bytes):
+    """纯离线中文/中英混合语音转写（0 显存占用，专为 AI 绘图提示词优化）。"""
+    t0 = time.time()
+    if not raw_bytes or len(raw_bytes) < 256:
+        return {"ok": False, "error": "录音时间太短，请按住说话后再松开"}
+    try:
+        audio = _decode_audio_to_f32_16k(raw_bytes)
+        if len(audio) < 3200:
+            return {"ok": False, "error": "未采集到有效语音"}
+        model, mname = _get_asr_model()
+        with _ASR_LOCK:
+            segs, info = model.transcribe(
+                audio,
+                language="zh",
+                beam_size=1,
+                vad_filter=True,
+                vad_parameters={"min_silence_duration_ms": 320},
+                initial_prompt="以下是简体中文AI绘图提示词描述，可能包含二次元、写实写真、旗袍、黑丝、赛博朋克、电影光影、服装材质、Krea2、LoRA等词。",
+            )
+            text = "".join(s.text for s in segs).strip()
+        # 去掉末尾多余句号，方便继续叠加描述或直接发图
+        text = text.rstrip("。.")
+        return {"ok": True, "text": text, "elapsed": round(time.time() - t0, 2), "model": mname}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
 
 
 def extract_png_info(raw_bytes):
@@ -2893,6 +2982,11 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({"ok": False, "error": "空文件"})
                 return
             self._send_json(extract_png_info(raw))
+            return
+
+        if self.path == "/api/transcribe":
+            raw = self.rfile.read(length) if length else b""
+            self._send_json(transcribe_audio_bytes(raw))
             return
 
         try:

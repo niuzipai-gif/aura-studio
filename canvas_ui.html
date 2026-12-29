@@ -339,9 +339,9 @@
       <div class="fld" id="promptField">
         <div class="fld-head">
           <span id="promptTitle">局部修改描述（中英文皆可）</span>
-          <span style="font-size:10.5px;color:var(--ink-3);">离线破甲编译</span>
+          <button id="canvasMicBtn" class="top-btn" style="height:24px;padding:0 8px;font-size:11px;" onclick="toggleCanvasVoice()" title="离线语音输入修改描述">语音输入</button>
         </div>
-        <textarea id="inpaintPrompt" placeholder="涂抹要修改的部位，描述新内容。例如：精致自然的手指、换上黑色蕾丝choker、移除背景路人..."></textarea>
+        <textarea id="inpaintPrompt" placeholder="涂抹要修改的部位，描述新内容（支持点右上角语音输入）..."></textarea>
       </div>
 
       <div class="fld" id="outpaintField" style="display:none;">
@@ -891,6 +891,43 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => {
   if (e.code === "Space") { spaceHeld = false; stage.draggable(curTool === "pan"); document.getElementById("konvaHost").style.cursor = curTool === "pan" ? "grab" : "crosshair"; }
 });
+
+// 独立画布语音输入（复用后端 /api/transcribe）
+let cVoiceRec = null, cVoiceStream = null, cVoiceChunks = [], cVoiceBusy = false;
+async function toggleCanvasVoice() {
+  const btn = document.getElementById("canvasMicBtn");
+  if (cVoiceBusy) return;
+  if (cVoiceRec && cVoiceRec.state === "recording") { cVoiceRec.stop(); return; }
+  if (!navigator.mediaDevices?.getUserMedia) { toast("浏览器不支持麦克风", "err"); return; }
+  try {
+    cVoiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) { toast("请允许浏览器麦克风权限", "err"); return; }
+  cVoiceChunks = [];
+  const mime = ["audio/webm;codecs=opus", "audio/webm"].find(m => MediaRecorder.isTypeSupported(m)) || "";
+  cVoiceRec = mime ? new MediaRecorder(cVoiceStream, { mimeType: mime }) : new MediaRecorder(cVoiceStream);
+  cVoiceRec.ondataavailable = (ev) => { if (ev.data?.size) cVoiceChunks.push(ev.data); };
+  cVoiceRec.onstop = async () => {
+    if (cVoiceStream) { cVoiceStream.getTracks().forEach(t => t.stop()); cVoiceStream = null; }
+    btn.classList.remove("on");
+    btn.textContent = "转写中...";
+    cVoiceBusy = true;
+    try {
+      const buf = await new Blob(cVoiceChunks, { type: cVoiceRec.mimeType || "audio/webm" }).arrayBuffer();
+      const res = await fetch("/api/transcribe", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: buf }).then(r => r.json());
+      if (!res.ok) throw new Error(res.error || "转写失败");
+      if (res.text) {
+        const box = document.getElementById("inpaintPrompt");
+        box.value = (box.value.trim() ? box.value + "，" : "") + res.text;
+        box.focus();
+        toast(`语音转写完成（${res.elapsed}s）`, "ok");
+      }
+    } catch (e) { toast("语音失败：" + e.message, "err"); }
+    finally { cVoiceBusy = false; btn.textContent = "语音输入"; }
+  };
+  cVoiceRec.start(200);
+  btn.classList.add("on");
+  btn.textContent = "停止录音";
+}
 
 // 初始化
 try { applyTheme(localStorage.getItem("aura_theme_v7") || "kuro"); } catch (e) {}
