@@ -1,0 +1,11 @@
+{
+  "host": "127.0.0.1",
+  "port": 7888,
+  "comfy_api": "http://127.0.0.1:8188",
+  "out_dir": "./outputs",
+  "comfy_py": "C:/ComfyUI_windows_portable/python_embeded/python.exe",
+  "comfy_dir": "C:/ComfyUI_windows_portable/ComfyUI",
+  "llama_server_exe": "C:/llm/llama-server.exe",
+  "local_gguf_path": "C:/llm/Huihui-Qwen3-8B-abliterated-v2.Q4_K_M.gguf",
+  "my_asset_roots": []
+}

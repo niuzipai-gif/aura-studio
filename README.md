@@ -1,0 +1,157 @@
+<div align="center">
+
+# 🎨 Aura Studio（极简 AI 画布）
+
+**一套零框架依赖、Apple macOS 毛玻璃风格的 ComfyUI 本地创作工作台**  
+**内置纯离线破甲 LLM 智能路由 · 官方 Blueprint 多模型引擎 · 自动分类专业全屏图库**
+
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Backend ComfyUI](https://img.shields.io/badge/Backend-ComfyUI%20API-111111)](https://github.com/comfyanonymous/ComfyUI)
+[![Local LLM](https://img.shields.io/badge/Local%20LLM-llama.cpp%20%2F%20Ollama-0071E3)](https://github.com/ggml-org/llama.cpp)
+[![License MIT](https://img.shields.io/badge/License-MIT-28CD41)](LICENSE)
+
+</div>
+
+---
+
+## ✨ 界面一览（实机截图）
+
+### 1. Apple 毛玻璃主工作台 · 实时自动分类图库
+> 左侧聚焦成图与悬浮操作胶囊（再来一张 / 低噪精修 / 2× 高清放大 / 设为参考 / 透明抠图），底部 Spotlight 输入坞支持 `Enter` 直出与 `Ctrl+V` 剪贴板粘贴参考图；右侧图库支持**实时搜索、自动分类筛选（二次元 / 真人写实 / 视频 / 抠图 / 放大）、多选与全选批量删除**。
+
+![Aura Studio 主界面](docs/ui_main.png)
+
+### 2. 智能模型抽屉 · 限制透明标注 · 进阶参数微调
+> 每个底模直接用括号清晰标明适用领域与限制等级（`真人 无限制主力` / `二次元 无限制主力` / `真人 需LoRA解锁` / `有限制`），支持**本地破甲 LLM 自动路由**、LoRA 防跨底模串库自动过滤，以及可选的 **Seed 锁种 / Steps / CFG** 进阶微调。
+
+![模型选择与进阶设置](docs/ui_settings.png)
+
+### 3. 专业全屏详情浏览器 · 滚轮缩放 + 参数面板 + 3 列缩略图预览
+> 点击大图或图库「全屏」进入暗色毛玻璃检视模式：支持图片 **1×–6× 滚轮无级缩放与拖动平移**、原生视频循环播放、`←/→` 键盘切图、右侧展示完整模型/种子/LoRA/提示词参数（支持**一键锁种子复现**与**复制/复用提示词**），右下角内置 **3 列图库缩略图网格** 方便快速跳转。
+
+![全屏详情与图库预览](docs/ui_fullscreen.png)
+
+---
+
+## 🏆 多模型实测效果与视觉准确率（RTX 5070 Ti 16GB）
+
+> 以下 4 组实测均由中文自然语言经本地离线破甲模型 `Huihui-Qwen3-8B-abliterated-v2` 自动编译，直连 ComfyUI 官方 Blueprint 节点一次性出图，并经逐项清单（发色长度、服装材质、手部动作、场景光线、解剖结构）视觉核验打分：
+
+![多模型实测画廊拼图](docs/showcase_grid.jpg)
+
+| 引擎 / 底模 | 定位与限制标注 | 官方对齐核心节点 | 单张耗时（含翻译） | 实测视觉均分 |
+| :--- | :--- | :--- | :---: | :---: |
+| **`Z-Image Turbo (ZIT)`** | 真人 · 极速写实 | `ModelSamplingAuraFlow(shift=3.0)` + `ConditioningZeroOut` + `res_multistep` (8 步 / CFG 1.0) | **10–13s** | **96.0%** |
+| **`Anima Aesthetic 1.1`** | 二次元 · 原生无限制 | `EmptyLatentImage` + `er_sde / simple` + `score_1/2/3` 官方负面词 (28 步 / CFG 4.0) | 28–31s | **95.5%** |
+| **`Krea 2 Turbo` + 自适应 `NSFW-V5`** | 真人 · 写实抓拍（自动挂 LoRA 解锁） | `EmptyLatentImage` + `ConditioningZeroOut` + `qwen3vl_4b(krea2)` + 自适应 LoRA 权重 (`0.50` / `0.80`) | 15–35s | **94.6%** |
+| **`WAI-Illustrious v14`** | 二次元 · 原生无限制主力 | `CLIPSetLastLayer(-2)` + Danbooru 精准标签 + `camera→viewer` 防穿帮清洗 (26 步 / CFG 5.0) | 16–20s | **90.3%** |
+| **`CyberRealisticPony V9`** | 真人 · 专精无限制主力 | `CLIPSetLastLayer(-2)` + `score_9` 质量头 + `dpmpp_2m_sde / karras` (28 步 / CFG 5.5) | 20–25s | 复杂姿态专精 |
+
+---
+
+## 🧠 系统架构设计
+
+```mermaid
+flowchart LR
+    U["用户中文 / 英文输入<br/>或 Ctrl+V 粘贴参考图"] --> UI["studio_ui.html<br/>单文件 Apple 毛玻璃前端"]
+    UI --> API["simple_studio.py<br/>轻量 HTTP 服务 :7888"]
+    API --> H["prompt_harness.py<br/>三引擎智能路由与编译"]
+    H -->|"本地破甲 (默认)<br/>纯 CPU 零占显存"| LLM["llama-server :8080<br/>Huihui-Qwen3-8B-abliterated-v2"]
+    H -->|"负面词反投毒护盾<br/>+ 拒答检测 + camera清洗"| WF["ComfyUI 官方 Blueprint<br/>动态工作流构建器"]
+    WF --> Comfy["ComfyUI Engine :8188<br/>RTX 显卡推理"]
+    Comfy --> Sync["_sync_comfy_output()<br/>自动同步 + WebP 缩略图"]
+    Sync --> Out["本地输出目录 + studio_history.json<br/>自动分类 / 搜索 / 全屏检视"]
+```
+
+---
+
+## 🔥 核心特性
+
+- **三模式智能提示词引擎（`prompt_harness.py`）**
+  - **本地破甲（默认）**：基于 `llama-server` 纯 CPU（`-ngl 0`）运行 `Huihui-Qwen3-8B-abliterated-v2`（4.68 GB），零显存占用、1.7 秒冷启动、支持 `--reasoning-budget 0` 与 `repeat_penalty=1.15` 防超时复读；自动按目标底模输出 Danbooru 标签或摄影自然语言。
+  - **直接出图（`direct`）**：英文/标签 100% 原样透传；输入纯中文且目标为纯英文 CLIP 底模（Pony / Illustrious / RealVisXL）时，自动调用本地破甲模型做 **1:1 忠实直译**，彻底避免 SDXL CLIP 读不懂中文出废图。
+  - **云端精修（`minimax`）**：可选走云端 MiniMax API 处理常规场景及 **MiniMax H3 5 段式视频分镜提示词**。
+  - **负面词反投毒护盾 + 拒答检测器**：自动剔除任何误写入 `negative` 的审查词，防止画面被反向洗白；并硬锁定 `local` / `direct` 绝不自动路由到有限制模型。
+- **全能创作闭环（`simple_studio.py`）**
+  - 文生图、以图生图（3 档重绘幅度 + 自动尺寸保护与 16 倍数对齐）、`Ctrl+V` 剪贴板粘贴参考图；
+  - 一键 **低噪二遍精修**（`denoise=0.28`）、**RealESRGAN 2× 锐利超分**、**BiRefNet-V2 发丝级真·透明通道 RGBA PNG 抠图**；
+  - 批量连出（1/2/4 张）实时逐张可见，支持一键 **停止生成（`/api/cancel`）**；
+  - 最多 3 个 LoRA 链式挂接，自动扫描 `.safetensors` 文件头张量指纹防止跨底模报错。
+- **极简部署 & 零黑框桌面启动**
+  - 纯 Python 标准库 + `Pillow`，前端单 HTML 文件零构建步骤；
+  - 内置 [start_silent.py](start_silent.py)，Windows 下配合 `pythonw.exe` 快捷方式可**完全隐藏命令行黑框静默启动**并自动拉起浏览器。
+
+---
+
+## 🚀 5 分钟快速上手
+
+### 1. 克隆项目与安装依赖
+```bash
+git clone https://github.com/niuzipai-gif/aura-studio.git
+cd aura-studio
+pip install -r requirements.txt
+```
+
+### 2. 配置本机路径
+复制配置模板并填写你的 ComfyUI、输出目录及本地 `llama-server` 路径：
+```bash
+cp config.example.json config.local.json
+```
+编辑 `config.local.json`（已加入 `.gitignore`，不会误提交个人路径）：
+```json
+{
+  "host": "127.0.0.1",
+  "port": 7888,
+  "comfy_api": "http://127.0.0.1:8188",
+  "out_dir": "./outputs",
+  "comfy_py": "C:/ComfyUI_windows_portable/python_embeded/python.exe",
+  "comfy_dir": "C:/ComfyUI_windows_portable/ComfyUI",
+  "llama_server_exe": "C:/llm/llama-server.exe",
+  "local_gguf_path": "C:/llm/Huihui-Qwen3-8B-abliterated-v2.Q4_K_M.gguf"
+}
+```
+> 也支持直接通过环境变量覆盖：`AURA_PORT`、`AURA_COMFY_DIR`、`AURA_OUT_DIR`、`AURA_LLM_GGUF`、`AURA_LLAMA_EXE`。
+
+### 3. 推荐模型清单（全部免费开放权重）
+
+| 用途 | 推荐仓库（Hugging Face） | 放置目录（相对 `ComfyUI/models/`） |
+| :--- | :--- | :--- |
+| **本地破甲翻译 LLM** | `mradermacher/Huihui-Qwen3-8B-abliterated-v2-GGUF` (`Q4_K_M`) | 自定义 `llm/` 目录 |
+| **极速写实主力** | `Comfy-Org/z_image_turbo` (`int8_convrot` + `qwen_3_4b_fp8` + `ae.safetensors`) | `diffusion_models/`、`text_encoders/`、`vae/` |
+| **写实抓拍主力** | `krea/Krea-2-Turbo` + `f23gg/Krea-2-NSFW-V5` LoRA | `diffusion_models/`、`loras/krea2/` |
+| **二次元美学主力** | `circlestone-labs/Anima` (`anima-aesthetic-v1.1` + `qwen_3_06b_base`) | `diffusion_models/`、`text_encoders/` |
+| **二次元无限制主力** | `Ine007/waiNSFWIllustrious_v140` | `checkpoints/` |
+| **真人无限制主力** | `cyberdelia/CyberRealisticPony` (`V9.0a_FP16`) | `checkpoints/` |
+| **透明抠图 / 2× 超分** | `Comfy-Org/BiRefNet-v2` + `RealESRGAN_x4plus.pth` | `background_removal/`、`upscale_models/` |
+
+### 4. 启动画布
+```bash
+# 命令行启动
+python simple_studio.py
+
+# 或 Windows 无黑框静默启动（推荐绑到桌面快捷方式）
+pythonw start_silent.py
+```
+浏览器自动打开 `http://127.0.0.1:7888` 即可开始创作！
+
+---
+
+## 📁 目录结构
+
+```text
+aura-studio/
+├── simple_studio.py        # 后端 HTTP 服务、ComfyUI 官方 Blueprint 工作流与图库缩略图缓存
+├── prompt_harness.py       # 三引擎提示词路由、破甲翻译、反投毒护盾与 H3 视频分镜编译
+├── studio_ui.html          # 单文件 Apple 毛玻璃前端（含搜索、多选删除、全屏详情浏览器）
+├── start_silent.py         # Windows 无黑框静默启动器
+├── config.example.json     # 路径配置模板（复制为 config.local.json 使用）
+├── requirements.txt        # 仅依赖 Pillow
+├── swarmui_anime_girl.ico  # 桌面快捷方式图标
+└── docs/                   # README 实机截图与多模型对比图
+```
+
+---
+
+## 📄 开源协议
+
+本项目基于 [MIT License](LICENSE) 开源，仅供个人本地创作与技术研究使用。
