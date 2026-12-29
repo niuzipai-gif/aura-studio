@@ -104,15 +104,17 @@
     width: 248px;
     flex-shrink: 0;
     height: 100%;
-    padding: 18px 14px 14px;
+    padding: 14px 14px 12px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 10px;
     background: var(--rail);
     border-right: 1px solid var(--line);
     z-index: 15;
-    overflow: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
   }
+  .left-rail::-webkit-scrollbar { display: none; }
   .rail-brand {
     display: flex;
     align-items: center;
@@ -142,7 +144,7 @@
   .rail-nav { display: flex; flex-direction: column; gap: 2px; }
   .rail-nav-btn {
     width: 100%; border: 1px solid transparent; background: transparent;
-    border-radius: 11px; padding: 8px 10px;
+    border-radius: 10px; padding: 6.5px 10px;
     display: flex; align-items: center; justify-content: space-between;
     font-family: inherit; font-size: 12.5px; font-weight: 500; color: var(--ink-2);
     cursor: pointer; text-align: left;
@@ -161,15 +163,14 @@
   }
   .rail-nav-btn.active .rail-nav-tag { color: var(--accent); opacity: 0.78; }
 
-  /* 纯破甲擦边路由专属子控件：人种分档 + 自动修脸 */
+  /* 常驻人种选择与出图自动修脸卡片（全模型生效） */
   .spicy-subpanel {
-    display: none; flex-direction: column; gap: 7px;
-    margin: 4px 2px 6px; padding: 9px 9px 8px;
+    display: flex; flex-direction: column; gap: 6px;
+    margin: 0; padding: 8px 9px;
     border-radius: 12px; border: 1px solid var(--line);
     background: var(--white); box-shadow: var(--shadow-sm);
-    animation: fadeRise 0.2s var(--ease);
+    flex-shrink: 0;
   }
-  .spicy-subpanel.show { display: flex; }
   .spicy-sub-title {
     display: flex; align-items: center; justify-content: space-between;
     font-size: 10.5px; font-weight: 600; color: var(--ink-3);
@@ -266,7 +267,7 @@
   .side-mascot-card {
     margin-top: auto;
     position: relative;
-    min-height: 222px;
+    min-height: 174px;
     border-radius: 18px;
     border: 1px solid var(--line);
     background: linear-gradient(155deg, var(--white) 0%, var(--surface) 100%);
@@ -1193,19 +1194,6 @@
         <button class="rail-nav-btn" data-preset="auto_spicy" onclick="applyPresetSpicy()">
           <span>破甲擦边路由</span><span class="rail-nav-tag">纯破甲</span>
         </button>
-        <div id="spicyOptions" class="spicy-subpanel">
-          <div class="spicy-sub-title"><span>默认人种</span><span id="ethActiveHint">东亚(中日韩)</span></div>
-          <div class="eth-grid">
-            <button class="eth-pill on" data-eth="east_asian" onclick="setEthnicity('east_asian')" title="默认东亚：中国/日本/韩国面孔与肤质">东亚</button>
-            <button class="eth-pill" data-eth="southeast_asian" onclick="setEthnicity('southeast_asian')" title="东南亚：泰/越/菲暖小麦肤色">东南亚</button>
-            <button class="eth-pill" data-eth="caucasian" onclick="setEthnicity('caucasian')" title="白人 / 欧美立体骨相">欧美</button>
-            <button class="eth-pill" data-eth="black" onclick="setEthnicity('black')" title="黑人 / 非裔深肤高光">非裔</button>
-            <button class="eth-pill" data-eth="auto" onclick="setEthnicity('auto')" title="不锁定人种，完全随提示词">自由</button>
-          </div>
-          <button id="autoFaceFixBtn" class="facefix-toggle" onclick="toggleAutoFaceFix()">
-            <span>出图自动修脸 (YOLO)</span><span id="autoFaceFixState">关</span>
-          </button>
-        </div>
         <button class="rail-nav-btn" data-preset="cyberpony" onclick="applyPresetCyberPony()">
           <span>CyberPony 真人</span><span class="rail-nav-tag">无限制</span>
         </button>
@@ -1219,6 +1207,20 @@
           <span>Anima 美学</span><span class="rail-nav-tag">二次元</span>
         </button>
       </nav>
+    </div>
+
+    <div id="spicyOptions" class="spicy-subpanel">
+      <div class="spicy-sub-title"><span>人物人种</span><span id="ethActiveHint">东亚(中日韩)</span></div>
+      <div class="eth-grid">
+        <button class="eth-pill on" data-eth="east_asian" onclick="setEthnicity('east_asian')" title="默认东亚：中国/日本/韩国面孔与肤质">东亚</button>
+        <button class="eth-pill" data-eth="southeast_asian" onclick="setEthnicity('southeast_asian')" title="东南亚：泰/越/菲暖小麦肤色">东南亚</button>
+        <button class="eth-pill" data-eth="caucasian" onclick="setEthnicity('caucasian')" title="白人 / 欧美立体骨相">欧美</button>
+        <button class="eth-pill" data-eth="black" onclick="setEthnicity('black')" title="黑人 / 非裔深肤高光">非裔</button>
+        <button class="eth-pill" data-eth="auto" onclick="setEthnicity('auto')" title="不锁定人种，完全随提示词">自由</button>
+      </div>
+      <button id="autoFaceFixBtn" class="facefix-toggle" onclick="toggleAutoFaceFix()">
+        <span>出图自动修脸 (YOLO)</span><span id="autoFaceFixState">关</span>
+      </button>
     </div>
 
     <div class="rail-gpu-card">
@@ -2392,9 +2394,6 @@ function quick(txt) {
 }
 
 function syncSpicyControls() {
-  const cur = document.getElementById("ovModel")?.value || "auto";
-  const panel = document.getElementById("spicyOptions");
-  if (panel) panel.classList.toggle("show", cur === "auto_spicy");
   document.querySelectorAll(".eth-pill").forEach(b => b.classList.toggle("on", b.dataset.eth === spicyEthnicity));
   const hint = document.getElementById("ethActiveHint");
   if (hint) hint.textContent = ETH_LABELS[spicyEthnicity] || "东亚(中日韩)";
@@ -2407,7 +2406,7 @@ function setEthnicity(eth) {
   spicyEthnicity = ETH_LABELS[eth] ? eth : "east_asian";
   syncSpicyControls();
   updateOverrideBadge();
-  toast(`破甲路由默认人种：${ETH_LABELS[spicyEthnicity]}`, "ok");
+  toast(`全局人物人种已设为：${ETH_LABELS[spicyEthnicity]}`, "ok");
 }
 function toggleAutoFaceFix() {
   autoFaceFix = !autoFaceFix;
@@ -2632,12 +2631,12 @@ function updateOverrideBadge() {
   }[m] || m;
   const lCount = selectedLoras.length;
   const hasSeed = !!(document.getElementById("ovSeed")?.value.trim());
-  const custom = m !== "auto" || s !== "auto" || batchCount > 1 || llmProvider !== "local" || lCount > 0 || hasSeed;
-  const ethShort = m === "auto_spicy" ? ({ east_asian: "东亚", southeast_asian: "东南亚", caucasian: "欧美", black: "非裔", auto: "自由" }[spicyEthnicity] || "东亚") : "";
+  const custom = m !== "auto" || s !== "auto" || batchCount > 1 || llmProvider !== "local" || lCount > 0 || hasSeed || autoFaceFix || spicyEthnicity !== "east_asian";
+  const ethShort = spicyEthnicity !== "auto" ? ({ east_asian: "东亚", southeast_asian: "东南亚", caucasian: "欧美", black: "非裔" }[spicyEthnicity] || "") : "";
   btn.classList.toggle("on", custom);
   txt.textContent = custom
-    ? `${pTag}${mTag ? " · " + mTag : ""}${ethShort ? " · " + ethShort : ""}${autoFaceFix && m === "auto_spicy" ? " · 修脸" : ""}${lCount ? " · " + lCount + " 增强包" : ""}${hasSeed ? " · 锁种" : ""}${batchCount > 1 ? " · " + batchCount + "张" : ""}`
-    : "自动";
+    ? `${pTag}${mTag ? " · " + mTag : ""}${ethShort ? " · " + ethShort : ""}${autoFaceFix ? " · 修脸" : ""}${lCount ? " · " + lCount + " 增强包" : ""}${hasSeed ? " · 锁种" : ""}${batchCount > 1 ? " · " + batchCount + "张" : ""}`
+    : "自动 · 东亚";
   savePrefs();
   renderComboBar();
 }
@@ -3955,7 +3954,7 @@ async function generate() {
       steps: (document.getElementById("ovSteps")?.value || "").trim(),
       cfg: (document.getElementById("ovCfg")?.value || "").trim(),
       ethnicity: spicyEthnicity,
-      auto_face_fix: document.getElementById("ovModel").value === "auto_spicy" ? autoFaceFix : false
+      auto_face_fix: autoFaceFix
     })
   }).then(r => r.json());
   if (!res.ok) { toast(res.error || "提交失败", "err"); return; }

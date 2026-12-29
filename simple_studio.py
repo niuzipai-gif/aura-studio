@@ -1887,6 +1887,7 @@ def run_smart_job(params):
             routed = prompt_harness.route_and_refine(
                 raw_text, provider=llm_provider, model=local_model, base_url=local_url
             )
+            routed = prompt_harness.apply_ethnicity_to_result(routed, raw_text, ethnicity=ethnicity)
         else:
             routed = prompt_harness.refine_prompt(
                 raw_text, target=override_model, provider=llm_provider, model=local_model, base_url=local_url
@@ -1894,6 +1895,7 @@ def run_smart_job(params):
             routed["media"] = "video" if override_model == "h3_video" else "image"
             routed["size"] = override_size if override_size != "auto" else "sq"
             routed["reason"] = "手动指定模型"
+            routed = prompt_harness.apply_ethnicity_to_result(routed, raw_text, ethnicity=ethnicity)
 
         target = routed["target"]
         # ControlNet Union ProMax 与 IP-Adapter Plus Face 专适 SDXL 架构：若路由选到了非 SDXL 底模则平滑切至无限制 SDXL 主力

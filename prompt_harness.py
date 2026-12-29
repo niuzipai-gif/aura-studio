@@ -886,6 +886,70 @@ def route_spicy_uncensored(user_text, model=None, base_url=None, ethnicity="east
     }
 
 
+_HUMAN_SUBJECT_HINTS = (
+    "女", "少女", "美女", "人像", "写真", "小姐姐", "御姐", "模特", "辣妹", "姑娘", "妹子",
+    "男", "帅哥", "人物", "人妻", "熟女", "萝莉", "女仆", "护士", "兔女郎", "私房", "蕾丝",
+    "丝袜", "黑丝", "白丝", "睡衣", "泳装", "比基尼", "旗袍", "校服", "汉服", "性感", "写真",
+    "woman", "girl", "1girl", "female", "lady", "portrait", "model", "man", "boy", "1boy",
+    "human", "cosplay", "maid", "nurse", "bunny", "lingerie", "bikini", "stockings", "sexy",
+    "bride", "idol", "actress", "dancer", "singer", "beauty",
+)
+
+
+def _looks_like_human_subject(user_text, prompt_txt=""):
+    combined = f"{user_text or ''} {prompt_txt or ''}".lower()
+    return any(k in combined for k in _HUMAN_SUBJECT_HINTS)
+
+
+def apply_ethnicity_to_result(routed, user_text, ethnicity="east_asian"):
+    """为所有路由（智能自动 / 手动指定底模）统一注入人种防漂移锚点，仅在涉及人物画面时生效，绝不污染静物/风景/纯非人IP。"""
+    if not isinstance(routed, dict) or routed.get("media") == "video":
+        return routed
+    eff_eth = _resolve_spicy_ethnicity(user_text, ethnicity)
+    eth_cfg = ETHNICITY_PROFILES.get(eff_eth)
+    if not eth_cfg or eff_eth == "auto":
+        return routed
+    prompt_txt = str(routed.get("prompt") or "").strip()
+    if not prompt_txt or not _looks_like_human_subject(user_text, prompt_txt):
+        return routed
+
+    target = str(routed.get("target") or "").strip()
+    low_p = prompt_txt.lower()
+    is_real_target = target in ("cyberpony", "krea2", "realvisxl", "flux3", "zit", "qwen21")
+    if is_real_target and not any(kw in low_p for kw in eth_cfg["check_kw"]):
+        if target == "cyberpony" and "photorealistic," in low_p:
+            prompt_txt = re.sub(
+                r"(photorealistic,\s*)",
+                r"\1" + eth_cfg["real_anchor"] + ", ",
+                prompt_txt,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+        elif target == "krea2" and low_p.startswith("candid amateur photo,"):
+            prompt_txt = re.sub(
+                r"^(candid amateur photo,\s*)",
+                r"\1" + eth_cfg["real_anchor"] + ", ",
+                prompt_txt,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+        else:
+            prompt_txt = f"{eth_cfg['real_anchor']}, {prompt_txt}"
+    elif not is_real_target and eff_eth in ("southeast_asian", "caucasian", "black") and not any(kw in low_p for kw in eth_cfg["check_kw"]):
+        prompt_txt = f"{prompt_txt}, {eth_cfg['anime_anchor']}"
+
+    neg_txt = str(routed.get("negative") or "")
+    if target in ("cyberpony", "realvisxl") and eth_cfg["real_neg_extra"]:
+        if eth_cfg["real_neg_extra"].lower() not in neg_txt.lower():
+            neg_txt = f"{neg_txt}, {eth_cfg['real_neg_extra']}" if neg_txt else eth_cfg["real_neg_extra"]
+
+    routed["prompt"] = prompt_txt
+    routed["negative"] = neg_txt
+    routed["ethnicity"] = eff_eth
+    routed["ethnicity_label"] = eth_cfg["label"]
+    return routed
+
+
 def main():
     ap = argparse.ArgumentParser(description="Prompt Harness v5 多后端精炼与智能路由工具")
     ap.add_argument("--text", default="", help="用户原始中文/英文想法")
