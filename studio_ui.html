@@ -796,19 +796,27 @@
   }
   .sidebar.collapsed { width: 0; border-left: none; opacity: 0; overflow: hidden; }
   .side-head {
-    height: 48px; padding: 0 12px 0 14px; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: space-between;
+    height: 48px; padding: 0 10px 0 12px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
     border-bottom: 1px solid var(--line);
-    font-size: 12.5px; font-weight: 600; color: var(--ink);
+    font-size: 12px; font-weight: 600; color: var(--ink);
   }
-  .gal-search-wrap { padding: 9px 10px 4px; }
+  #galTitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gal-search-wrap { padding: 9px 10px 4px; display: flex; align-items: center; gap: 6px; }
   .gal-search {
-    width: 100%; height: 29px; padding: 0 10px; border-radius: 8px;
+    flex: 1; min-width: 0; height: 29px; padding: 0 10px; border-radius: 8px;
     border: 1px solid var(--line); background: var(--white);
     font-family: inherit; font-size: 11.5px; color: var(--ink); outline: none;
     transition: border-color 0.15s;
   }
   .gal-search:focus { border-color: var(--ink); }
+  .gal-trash-btn {
+    height: 29px; padding: 0 8px; border-radius: 8px; flex-shrink: 0; white-space: nowrap;
+    border: 1px solid var(--line); background: var(--white); color: var(--ink-2);
+    font-family: inherit; font-size: 11px; font-weight: 500; cursor: pointer;
+    transition: border-color 0.14s, color 0.14s;
+  }
+  .gal-trash-btn:hover { color: var(--ink); border-color: var(--line-strong); }
   .gal-filters {
     padding: 6px 10px 8px; display: flex; flex-wrap: wrap; gap: 5px;
     border-bottom: 1px solid var(--line);
@@ -822,7 +830,7 @@
   .gal-chip:hover { color: var(--ink); border-color: var(--line-strong); }
   .gal-chip.on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); font-weight: 600; }
   .gal-mini {
-    height: 24px; padding: 0 7px; border-radius: 7px;
+    height: 24px; padding: 0 6px; border-radius: 7px; white-space: nowrap; flex-shrink: 0;
     border: 1px solid transparent; background: transparent;
     color: var(--ink-2); font-family: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer;
     transition: background 0.14s, color 0.14s;
@@ -848,8 +856,7 @@
     position: relative; width: 100%; height: 100%; border-radius: 11px; overflow: hidden;
     border: 2px solid transparent; background: var(--surface);
     cursor: pointer;
-    animation: thumbFade 0.28s var(--ease) backwards;
-    transition: transform 0.2s var(--ease), border-color 0.16s, box-shadow 0.2s;
+    transition: border-color 0.14s, box-shadow 0.18s;
   }
   @keyframes thumbFade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
   .thumb:hover { box-shadow: var(--shadow-md); }
@@ -1347,15 +1354,15 @@
   <aside id="sidebar" class="sidebar">
     <div class="side-head">
       <span id="galTitle">图库</span>
-      <div style="display:flex;align-items:center;gap:2px;">
+      <div style="display:flex;align-items:center;gap:2px;flex-shrink:0;">
         <button id="galSelectBtn" class="gal-mini" onclick="toggleSelectMode()">选择</button>
-        <button id="trashBtn" class="gal-mini" onclick="toggleTrashPop(event)" title="查看软删除回收站，支持一键恢复">回收站</button>
         <button class="gal-mini" onclick="openFullscreenGallery()">全屏</button>
         <button class="gal-mini" onclick="loadGallery()">刷新</button>
       </div>
     </div>
     <div class="gal-search-wrap">
-      <input id="galSearch" class="gal-search" placeholder="搜索提示词、模型或文件名..." oninput="renderGallery()" />
+      <input id="galSearch" class="gal-search" placeholder="搜索提示词、模型..." oninput="renderGallery()" />
+      <button id="trashBtn" class="gal-trash-btn" onclick="toggleTrashPop(event)" title="查看软删除回收站，支持一键恢复">回收站</button>
     </div>
     <div id="galFilters" class="gal-filters"></div>
     <div id="galBatch" class="gal-batch">
@@ -2700,16 +2707,18 @@ document.addEventListener("touchend", () => { compareDragging = false; });
 
 function renderStageMedia() {
   if (!currentRel) return;
-  const src = `/img/${encodeURI(currentRel)}?t=${Date.now()}`;
+  const relSnap = currentRel;
+  // 去掉 ?t=Date.now() 缓存破坏参数，避免每次点击重新拉取整张原图导致白屏闪烁
+  const src = `/img/${encodeURI(relSnap)}`;
   const stage = document.getElementById("stageContent");
   stage.className = "img-frame";
   const ag = document.getElementById("ambientGlow");
-  if (isVideoFile(currentRel)) {
+  if (isVideoFile(relSnap)) {
     if (ag) ag.classList.remove("visible");
     stage.innerHTML = `<video class="stage-img" src="${src}" controls autoplay loop playsinline></video>`;
     return;
   }
-  if (ag) { ag.src = `/img_thumb/${encodeURI(currentRel)}`; ag.classList.add("visible"); }
+  if (ag) { ag.src = `/img_thumb/${encodeURI(relSnap)}`; ag.classList.add("visible"); }
   if (compareMode && currentMeta && currentMeta.ref_file) {
     const beforeSrc = `/img/${encodeURI(currentMeta.ref_file)}`;
     stage.innerHTML = `<div id="cmpWrap" class="cmp-wrap" onmousedown="startCompareDrag(event)" ontouchstart="startCompareDrag(event)">
@@ -2721,7 +2730,23 @@ function renderStageMedia() {
     </div>`;
     return;
   }
-  stage.innerHTML = `<img class="stage-img" src="${src}" onclick="openFullscreenGallery('${escHtml(currentRel).replace(/'/g,"\\'")}')" title="点击进入全屏详情" />`;
+  // 复用现有 <img> 并在离屏预解码完成后无闪烁切换，避免先清空画布闪白
+  const existing = stage.querySelector(":scope > img.stage-img");
+  if (existing) {
+    const pre = new Image();
+    pre.src = src;
+    const swap = () => {
+      if (currentRel !== relSnap) return;
+      existing.style.animation = "none";
+      existing.src = src;
+      existing.onclick = () => openFullscreenGallery(relSnap);
+    };
+    if (pre.complete) swap();
+    else if (pre.decode) pre.decode().then(swap).catch(swap);
+    else { pre.onload = swap; pre.onerror = swap; }
+    return;
+  }
+  stage.innerHTML = `<img class="stage-img" src="${src}" onclick="openFullscreenGallery('${escHtml(relSnap).replace(/'/g,"\\'")}')" title="点击进入全屏详情" />`;
 }
 
 function showImage(rel) {
@@ -3012,23 +3037,50 @@ function setGalleryFilter(cat) {
   renderGallery();
 }
 
+function syncGallerySelectionUI() {
+  const selBtn = document.getElementById("galSelectBtn");
+  if (selBtn) {
+    selBtn.classList.toggle("on", galSelectMode);
+    selBtn.textContent = galSelectMode ? "取消" : "选择";
+  }
+  const batchBar = document.getElementById("galBatch");
+  if (batchBar) batchBar.classList.toggle("show", galSelectMode);
+  const cntEl = document.getElementById("galSelCount");
+  if (cntEl) cntEl.textContent = `已选 ${galSelected.size}`;
+  const allBtn = document.getElementById("galAllBtn");
+  if (allBtn) {
+    const allSel = galleryFiles.length > 0 && galleryFiles.every(r => galSelected.has(r));
+    allBtn.textContent = allSel ? "全不选" : "全选";
+  }
+  const grid = document.getElementById("gallery");
+  if (grid) {
+    grid.classList.toggle("selecting", galSelectMode);
+    grid.querySelectorAll(".thumb").forEach(el => {
+      const isSel = galSelected.has(el.dataset.rel);
+      el.classList.toggle("selected", isSel);
+      const chk = el.querySelector(".thumb-check");
+      if (chk) chk.textContent = isSel ? "✓" : "";
+    });
+  }
+}
+
 function toggleSelectMode() {
   galSelectMode = !galSelectMode;
   if (!galSelectMode) galSelected.clear();
-  renderGallery();
+  syncGallerySelectionUI();
 }
 
 function toggleSelectItem(rel) {
   if (galSelected.has(rel)) galSelected.delete(rel);
   else galSelected.add(rel);
-  renderGallery();
+  syncGallerySelectionUI();
 }
 
 function toggleSelectAll() {
   const allSelected = galleryFiles.length > 0 && galleryFiles.every(r => galSelected.has(r));
   if (allSelected) galSelected.clear();
   else galleryFiles.forEach(r => galSelected.add(r));
-  renderGallery();
+  syncGallerySelectionUI();
 }
 
 function onThumbClick(rel) {
@@ -3039,7 +3091,7 @@ function onThumbClick(rel) {
 async function deleteSelected() {
   const list = Array.from(galSelected);
   if (!list.length) { toast("请先勾选要删除的作品", "err"); return; }
-  if (!confirm(`确定批量删除选中的 ${list.length} 项作品吗？此操作无法撤销。`)) return;
+  if (!confirm(`确定将选中的 ${list.length} 项作品移入回收站吗？（可在回收站随时恢复）`)) return;
   const res = await fetch("/api/delete_batch", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -3092,7 +3144,7 @@ function renderGallery() {
     allBtn.textContent = allSel ? "全不选" : "全选";
   }
 
-  document.getElementById("galTitle").textContent = `图库（${shown.length}/${galleryItems.length}）`;
+  document.getElementById("galTitle").textContent = shown.length === galleryItems.length ? `图库 ${shown.length}` : `图库 ${shown.length}/${galleryItems.length}`;
   const grid = document.getElementById("gallery");
   grid.classList.toggle("selecting", galSelectMode);
   grid.innerHTML = shown.map((it, idx) => {
