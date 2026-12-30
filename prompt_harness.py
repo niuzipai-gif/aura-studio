@@ -14,6 +14,8 @@ Prompt Harness v5 提示词精炼与智能路由引擎（破甲本地优先版�
   5. direct 模式中文防踩坑：英文原样透传；纯中文输给仅懂英文的 SDXL/Pony/IL 模型时，自动用本地破甲模型做 1:1 忠实直译
 """
 import argparse
+import base64
+import io
 import json
 import os
 import re
@@ -1071,6 +1073,105 @@ def enrich_qwen_chinese_prompt(raw_text, ethnicity="east_asian", provider="local
         return {"ok": True, "prompt": enriched, "size": sz, "model": used_model}
     except Exception:
         return {"ok": False, "prompt": text, "size": "sq"}
+
+
+_VLM_SWAP_PLANNER_SYSTEM = """你是顶级动漫与影视换角视觉总监。你会看到两张图：图1是姿势/场景底图，图2是目标角色参考图（可能是三视图或表情表）。
+请精准观察两张图并只输出合法 JSON：
+{
+  "pose_summary": "一句话精准概括图1的核心身体姿态（必须明确是仰躺/高机位俯拍/坐姿/蹲姿/站姿/被横抱/持物等）、主要手势与关键手持道具（如木衣架、白T恤、杯子等），不猜测看不清的小杂物",
+  "char_summary": "一句话精准概括图2角色的发色、确切发长与发型（严禁把短发/低丸子头误说成长发！）、瞳色瞳纹、面部特征（泪痣等）、核心标志配饰（颈环拉环/兽耳/龙角/戒指）以及自身服装鞋袜特征"
+}"""
+
+_VLM_CRITIC_SYSTEM = """你是极其严苛的 AI 绘画全分辨率质检修复师。请放大审视这张图，重点检查：
+1. 手指畸形/多指/爪化/手腕反折/多余手臂或四肢错位；
+2. 镜面出现多余假倒影或与实体衣着不符；
+3. 服装穿帮（如手持衣服缺衣架、衣领与颈饰穿模、残留原图长发/旧衣服）；
+4. 五官模糊或与目标不一致。
+只输出合法 JSON：
+{
+  "score": 1到10的整数,
+  "defects": ["具体缺陷1", "具体缺陷2"],
+  "repair_instruction": "一句精准的微创局部修复中文指令（明确只修复具体缺陷部位，其余完好人物与背景保持100%不变）"
+}"""
+
+
+def _encode_image_data_url(img_path, max_side=640):
+    from PIL import Image
+    with Image.open(img_path) as im:
+        im = im.convert("RGB")
+        im.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        im.save(buf, format="JPEG", quality=86)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def _call_local_vlm_json(img_paths, sys_prompt, user_text, base_url=None, max_side=640, max_tokens=420):
+    base = (base_url or DEFAULT_LOCAL_BASE_URL).rstrip("/")
+    url = f"{base}/chat/completions"
+    content = [{"type": "image_url", "image_url": {"url": _encode_image_data_url(p, max_side=max_side)}} for p in img_paths if p and os.path.isfile(p)]
+    if not content:
+        return {"ok": False, "error": "缺少有效图片"}
+    content.append({"type": "text", "text": user_text})
+    payload = {
+        "model": "vlm",
+        "max_tokens": max_tokens,
+        "temperature": 0.2,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": sys_prompt},
+            {"role": "user", "content": content},
+        ],
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": "Bearer local-llm"},
+    )
+    with _urlopen(req, url, timeout=120) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    raw = _strip_think((data["choices"][0]["message"].get("content") or "").strip())
+    parsed = _extract_json(raw) or {}
+    if not parsed:
+        return {"ok": False, "raw": raw}
+    parsed["ok"] = True
+    return parsed
+
+
+def plan_qwen_swap_with_vlm(img1_path, img2_path, raw_text="", swap_scope="full", swap_style="scene", base_url=None):
+    """出图前用纯 CPU 本地破甲视觉大脑（Huihui-Qwen3-VL-8B）真实读懂姿势底图与角色设定表，消除盲写模板导致的姿势跑偏与长发/服装残留。"""
+    try:
+        hint = f"用户补充要求：{raw_text}。" if raw_text else ""
+        mode_zh = {"full": "换整个人（穿图2新角色自身服装）", "outfit": "穿原图衣（保持图1服装道具，仅换成图2角色外貌与真实发长发型）", "face": "只换脸"}.get(swap_scope, "换整个人")
+        style_zh = {"real": "统一真人写实Cosplay", "anime": "统一日系二次元", "scene": "沿用底图画风"}.get(swap_style, "沿用底图画风")
+        q = f"本次任务：{mode_zh}，画风：{style_zh}。{hint}请精准提取图1的真实姿态/视角/关键道具与图2角色的准确发长发型、瞳色、标志配饰与服装，输出 JSON。"
+        res = _call_local_vlm_json([img1_path, img2_path], _VLM_SWAP_PLANNER_SYSTEM, q, base_url=base_url, max_side=640, max_tokens=360)
+        if not res.get("ok"):
+            return {"ok": False}
+        pose_s = str(res.get("pose_summary") or "").strip()
+        char_s = str(res.get("char_summary") or "").strip()
+        if not pose_s and not char_s:
+            return {"ok": False}
+        return {"ok": True, "pose_summary": pose_s, "char_summary": char_s}
+    except Exception:
+        return {"ok": False}
+
+
+def critique_image_with_vlm(img_path, user_goal="", base_url=None):
+    """出图后用纯 CPU 本地破甲视觉大脑严苛审片，定位手指/多臂/镜影/道具穿帮并生成精准微创修复指令。"""
+    try:
+        goal_txt = f"用户原始需求：{user_goal}。" if user_goal else ""
+        q = f"{goal_txt}请以商业成片标准严苛检查这张图的手指、手臂数量、肢体解剖、镜面反射、道具（如衣架/拉环/配饰）与发型穿帮，给出精准局部修复指令 JSON。"
+        res = _call_local_vlm_json([img_path], _VLM_CRITIC_SYSTEM, q, base_url=base_url, max_side=896, max_tokens=380)
+        if not res.get("ok"):
+            return {"ok": False, "error": "视觉大脑未返回有效质检报告"}
+        rep = str(res.get("repair_instruction") or "").strip()
+        defects = res.get("defects") if isinstance(res.get("defects"), list) else []
+        score = int(res.get("score") or 7)
+        if not rep:
+            rep = "精修画面中所有手部五指结构使其纤细自然、修正任何肢体或服饰边缘轻微穿帮，其余完好部分保持100%不变"
+        return {"ok": True, "score": score, "defects": [str(x) for x in defects[:5]], "repair_instruction": rep}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
 
 
 def main():

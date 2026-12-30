@@ -56,8 +56,12 @@ COMFY_DIR = os.environ.get("AURA_COMFY_DIR", _CFG.get("comfy_dir", os.path.join(
 REFSTYLE_DIR = os.path.join(COMFY_DIR, "custom_nodes", "ComfyUI-RefStyleLoRA")
 LORAS_DIR = os.path.join(COMFY_DIR, "models", "loras")
 LLAMA_SERVER_EXE = os.environ.get("AURA_LLAMA_EXE", _CFG.get("llama_server_exe", ""))
+LOCAL_VLM_GGUF = os.environ.get("AURA_VLM_GGUF", _CFG.get("local_vlm_gguf", r"D:\AI Model\llm\Huihui-Qwen3-VL-8B-Instruct-abliterated.Q4_K_M.gguf"))
+LOCAL_VLM_MMPROJ = os.environ.get("AURA_VLM_MMPROJ", _CFG.get("local_vlm_mmproj", r"D:\AI Model\llm\Huihui-Qwen3-VL-8B-Instruct-abliterated.mmproj-Q8_0.gguf"))
 LOCAL_GGUF_PATH = os.environ.get("AURA_LLM_GGUF", _CFG.get("local_gguf_path", ""))
-if not os.path.isfile(LOCAL_GGUF_PATH):
+if os.path.isfile(LOCAL_VLM_GGUF) and os.path.isfile(LOCAL_VLM_MMPROJ):
+    LOCAL_GGUF_PATH = LOCAL_VLM_GGUF
+elif not os.path.isfile(LOCAL_GGUF_PATH):
     fallback_gguf = ""
     if os.path.isfile(fallback_gguf):
         LOCAL_GGUF_PATH = fallback_gguf
@@ -745,19 +749,22 @@ def get_health_report():
     upscale_ok = os.path.isfile(os.path.join(COMFY_DIR, "models", "upscale_models", "RealESRGAN_x4plus.pth"))
     cutout_ok = ("LoadBackgroundRemovalModel" in node_keys) if comfy_ok else os.path.isdir(os.path.join(COMFY_DIR, "models"))
     yolo_ok = os.path.isfile(os.path.join(COMFY_DIR, "models", "ultralytics", "bbox", "face_yolov8n.pt"))
+    vlm_ready = os.path.isfile(LOCAL_VLM_GGUF) and os.path.isfile(LOCAL_VLM_MMPROJ)
     return {
         "ok": True,
-        "version": "11.0",
+        "version": "12.0",
         "comfy_ok": comfy_ok,
         "gpu": gpu,
         "llm_ok": bool(llm_probe.get("ok")),
         "llm_models": llm_probe.get("models") or [],
         "llm_gguf_ready": os.path.isfile(LOCAL_GGUF_PATH),
+        "vlm_ready": vlm_ready,
         "face_detailer_mode": face_mode,
         "ready_count": ready_count,
         "total_count": len(models_out),
         "models": models_out,
         "tools": [
+            {"id": "vlm_brain", "name": "破甲视觉大脑 Qwen3-VL-8B", "ready": vlm_ready, "note": "纯 CPU 0 显存 · 支持读图换角规划与 AI 自检修图" if vlm_ready else "未检测到 VLM 视觉权重，仅启用纯文本破甲"},
             {"id": "face_detailer", "name": "FaceDetailer 局部修脸", "ready": face_mode in ("ultralytics", "mediapipe"), "note": "YOLO 人脸检测 (真人+二次元)" if face_mode == "ultralytics" else ("MediaPipe 人脸检测" if face_mode == "mediapipe" else ("已装权重待加载节点" if yolo_ok else "将自动回退全图精修"))},
             {"id": "upscale", "name": "RealESRGAN 2× 超分", "ready": upscale_ok, "note": "RealESRGAN_x4plus.pth" if upscale_ok else "缺 RealESRGAN_x4plus.pth"},
             {"id": "cutout", "name": "BiRefNet-V2 透明抠图", "ready": cutout_ok, "note": "支持 RGBA 真透明通道"},
@@ -869,38 +876,55 @@ def ensure_comfy_started():
 
 
 def ensure_local_llm_started(base_url):
-    """若选择本机默认 llama-server (127.0.0.1:8080) 且未启动，自动以纯 CPU (-ngl 0 零显存) 拉起本地破甲模型 Huihui-Qwen3-8B-abliterated-v2。"""
+    """若选择本机默认 llama-server (127.0.0.1:8080) 且未启动，优先以纯 CPU (-ngl 0 --no-mmproj-offload 零显存) 拉起本地破甲视觉大脑 Huihui-Qwen3-VL-8B-abliterated。"""
     url = (base_url or "http://127.0.0.1:8080/v1").rstrip("/")
     probe = prompt_harness.list_local_models(url)
     if probe["ok"]:
         return True
     if not url.startswith("http://127.0.0.1:8080") and not url.startswith("http://localhost:8080"):
         return False
-    gguf_path = LOCAL_GGUF_PATH
+    use_vlm = os.path.isfile(LOCAL_VLM_GGUF) and os.path.isfile(LOCAL_VLM_MMPROJ)
+    gguf_path = LOCAL_VLM_GGUF if use_vlm else LOCAL_GGUF_PATH
+    if not os.path.isfile(gguf_path):
+        gguf_path = ""
     if not (os.path.isfile(LLAMA_SERVER_EXE) and os.path.isfile(gguf_path)):
         return False
     gguf_name = os.path.basename(gguf_path)
     with STATE_LOCK:
-        STATE["msg"] = f"正在按需拉起本地破甲模型 {gguf_name}（纯 CPU 零显存）..."
+        STATE["msg"] = f"正在按需拉起本地破甲{'视觉大脑' if use_vlm else '模型'} {gguf_name}（纯 CPU 零显存）..."
+    cmd = [
+        LLAMA_SERVER_EXE,
+        "-m", gguf_path,
+        "--host", "127.0.0.1",
+        "--port", "8080",
+        "-ngl", "0",
+        "-c", "8192" if use_vlm else "4096",
+        "-t", "8",
+        "--reasoning-budget", "0",
+    ]
+    if use_vlm:
+        cmd.extend(["--mmproj", LOCAL_VLM_MMPROJ, "--no-mmproj-offload"])
     subprocess.Popen(
-        [
-            LLAMA_SERVER_EXE,
-            "-m", gguf_path,
-            "--host", "127.0.0.1",
-            "--port", "8080",
-            "-ngl", "0",
-            "-c", "4096",
-            "-t", "8",
-            "--reasoning-budget", "0",
-        ],
+        cmd,
         cwd=os.path.dirname(LLAMA_SERVER_EXE),
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
-    for _ in range(40):
+    for _ in range(45):
         if prompt_harness.list_local_models(url)["ok"]:
             return True
         time.sleep(1.0)
     return False
+
+
+def _resolve_ref_abs_path(ref_rel):
+    """解析图库相对路径或 asset:root_idx:rel 为本机真实绝对路径。"""
+    if not ref_rel:
+        return None
+    if ref_rel.startswith("asset:"):
+        parts = ref_rel.split(":", 2)
+        return _resolve_my_asset(parts[1], parts[2]) if len(parts) == 3 else None
+    full = _safe_join(OUT_DIR, ref_rel)
+    return full if (full and os.path.isfile(full)) else None
 
 
 def _resolve_my_asset(root_idx, rel_posix):
@@ -2061,6 +2085,30 @@ def run_smart_job(params):
                 STATE["msg"] = f"Qwen-Image 2.1 多模态引擎准备中（{q_label}）..."
             if ref_rel and ref_mode == "swap_char" and char_ref_rel:
                 extra = f"额外要求：{raw_text}。" if raw_text else ""
+                # v12.0 视觉读图规划：高精模式下由纯 CPU 本地破甲 Qwen3-VL-8B 先真实看懂 <image1> 姿态/道具与 <image2> 角色确切发长/标志特征（0显存）
+                pose_cue = ""
+                char_cue = ""
+                vlm_planned = False
+                if is_hq_mode and llm_provider != "direct" and os.path.isfile(LOCAL_VLM_GGUF) and os.path.isfile(LOCAL_VLM_MMPROJ):
+                    p1_abs = _resolve_ref_abs_path(ref_rel)
+                    p2_abs = _resolve_ref_abs_path(char_ref_rel)
+                    if p1_abs and p2_abs:
+                        try:
+                            with STATE_LOCK:
+                                STATE["msg"] = "本地破甲视觉大脑正在双图读图规划（提取真实姿态、道具与确切发长 · 0显存）..."
+                            if ensure_local_llm_started(local_url):
+                                vp = prompt_harness.plan_qwen_swap_with_vlm(
+                                    p1_abs, p2_abs, raw_text=raw_text, swap_scope=swap_scope, swap_style=swap_style, base_url=local_url
+                                )
+                                if vp.get("ok"):
+                                    pose_cue = vp.get("pose_summary") or ""
+                                    char_cue = vp.get("char_summary") or ""
+                                    vlm_planned = bool(pose_cue or char_cue)
+                        except Exception:
+                            pass
+                pose_anchor = f"（图1真实姿态与道具：{pose_cue}）" if pose_cue else ""
+                char_anchor = f"（图2角色准确特征：{char_cue}）" if char_cue else ""
+                vlm_tag = " · 视觉规划" if vlm_planned else ""
                 sheet_guard = "仅绘制单人完整画面（若<image2>是多视角三视图或表情表，只提取其中单个角色形象，不复制多视角排版），严格保持正常人体两条手臂与两只手（绝不把设定图的垂袖画成多余手臂），双手五指清晰自然。"
                 if swap_style == "real":
                     style_clause = "整体统一为真实三次元电影级真人写实摄影与Cosplay面料质感，人脸清晰精致、全身受光与场景完全融合。"
@@ -2072,15 +2120,15 @@ def run_smart_job(params):
                     style_clause = "渲染质感与光影完全融入整体画面，自然统一无贴头感。"
                     style_tag = ""
                 if swap_scope == "face":
-                    final_prompt = f"保持<image1>中的身体姿势、服装、镜头景别与背景一致，仅将<image1>人物的脸部五官、神态与发色发型发长替换为<image2>中的角色。{style_clause}{sheet_guard}{extra}"
-                    reason_txt = f"Qwen 2.1 · 双图只换脸 ({q_label}{style_tag})"
+                    final_prompt = f"保持<image1>中的身体姿势{pose_anchor}、服装、镜头景别与背景一致，仅将<image1>人物的脸部五官、神态与发色发型发长替换为<image2>中的角色{char_anchor}。{style_clause}{sheet_guard}{extra}"
+                    reason_txt = f"Qwen 2.1 · 双图只换脸 ({q_label}{vlm_tag}{style_tag})"
                 elif swap_scope == "outfit":
-                    final_prompt = f"让<image2>中的角色穿上<image1>中人物的服装并摆出<image1>完全一致的身体姿态、手势与镜头景别构图：头部的五官、瞳色、神态以及发色发型和实际发长严格按<image2>还原（完全按<image2>的短发/丸子头或长发造型绘制），同时保持<image1>的服装穿着逻辑、环境逆光与前后遮挡关系自然合理。{style_clause}{sheet_guard}{extra}"
-                    reason_txt = f"Qwen 2.1 · 换角穿原图衣 ({q_label}{style_tag})"
+                    final_prompt = f"让<image2>中的角色穿上<image1>中人物的服装并100%保持<image1>的身体姿态、手势、道具与镜头景别构图{pose_anchor}：头部的五官、瞳色、神态以及发色发型和实际发长100%按<image2>还原{char_anchor}（绝不沿用<image1>的旧发长），同时保持<image1>的服装穿着逻辑、环境逆光与前后遮挡关系自然合理。{style_clause}{sheet_guard}{extra}"
+                    reason_txt = f"Qwen 2.1 · 换角穿原图衣 ({q_label}{vlm_tag}{style_tag})"
                 else:
-                    final_prompt = f"将<image1>中的人物完全替换为<image2>中的角色，并换穿<image2>角色自己的完整服装、配饰与鞋袜：严格保持<image1>的身体姿态（原图是躺姿、坐姿、俯身还是站姿均严格保持相同姿态与镜头景别构图）、肢体倾斜角度与手势动作，同时100%忠实还原<image2>角色原本的发色发型发长、独特瞳孔特征、神态以及<image2>自身原本的所有标志性造型细节。{style_clause}{sheet_guard}{extra}"
-                    reason_txt = f"Qwen 2.1 · 双图换角色 ({q_label}{style_tag})"
-                und_txt = f"双图换角色（底图 <image1> + 角色 <image2>{style_tag} · {q_label}）{(' · ' + raw_text[:28]) if raw_text else ''}"
+                    final_prompt = f"将<image1>中的人物完全替换为<image2>中的角色，并换穿<image2>角色自己的完整服装、配饰与鞋袜：100%严格保持<image1>的身体姿态与镜头景别构图{pose_anchor}（原图是仰躺、坐姿、俯身还是站姿均严格保持，绝不擅自改成站姿或坐姿），同时100%忠实还原<image2>角色原本的发色发型发长、独特瞳孔特征、神态以及所有标志性造型细节{char_anchor}。{style_clause}{sheet_guard}{extra}"
+                    reason_txt = f"Qwen 2.1 · 双图换角色 ({q_label}{vlm_tag}{style_tag})"
+                und_txt = f"双图换角色（底图 <image1> + 角色 <image2>{vlm_tag}{style_tag} · {q_label}）{(' · ' + raw_text[:28]) if raw_text else ''}"
             elif ref_rel and ref_mode == "omni_edit":
                 if "<image1>" in raw_text:
                     final_prompt = raw_text
@@ -2259,6 +2307,103 @@ def run_smart_job(params):
             STATE["busy"] = False
             STATE["error"] = str(e)
             STATE["msg"] = "执行出错"
+
+
+def run_vision_repair_existing(rel_file):
+    """v12.0 AI 视觉自检微创修图：由纯 CPU 本地破甲 Qwen3-VL-8B 放大审片挑刺，再直连 Qwen-Image 2.1 做定点局部精修。"""
+    t0 = time.time()
+    try:
+        full = _safe_join(OUT_DIR, rel_file)
+        if not full or not os.path.isfile(full):
+            raise RuntimeError("找不到需要自检修图的原图片")
+        hist = load_history()
+        meta = hist.get(rel_file) or {}
+        user_goal = str(meta.get("raw_text") or "").strip()
+        with STATE_LOCK:
+            STATE["stage"] = 1
+            STATE["msg"] = "本地破甲视觉大脑正在全分辨率挑刺审片（检查手指/肢体/镜影/道具 · 0显存）..."
+        if not ensure_local_llm_started(None):
+            raise RuntimeError("本地视觉大脑服务未就绪（请确认 8080 端口 llama-server 可用）")
+        crit = prompt_harness.critique_image_with_vlm(full, user_goal=user_goal)
+        if not crit.get("ok"):
+            raise RuntimeError(crit.get("error") or "视觉质检失败")
+        defects = crit.get("defects") or []
+        rep_inst = crit.get("repair_instruction") or ""
+        score = crit.get("score", 7)
+        defect_summary = "；".join(defects[:3]) if defects else "细节微调"
+        edit_prompt = f"基于<image1>做极精准的局部微创精修：{rep_inst}。严格保持<image1>其余所有完好人物身份、表情、构图、服饰与环境光影100%不变，双手五指自然准确。"
+        neg_anat = "多余手臂，四条手臂，多余肢体，多指，畸形手，肢体融合"
+        with STATE_LOCK:
+            STATE["stage"] = 2
+            STATE["msg"] = f"视觉质检 {score}/10（发现：{defect_summary[:26]}），Qwen 2.1 微创精修中..."
+        if not ensure_comfy_started():
+            raise RuntimeError("未能启动本机 ComfyUI 引擎")
+        inp = _stage_ref_image(rel_file)
+        if not inp:
+            raise RuntimeError("参考图暂存失败")
+        seed = random.randint(1, 2_000_000_000)
+        needs_uncensored = _needs_uncensored_omni_lora(user_goal)
+        wf = build_workflow(
+            "qwen_omni", edit_prompt, neg_anat, 1024, 1024, seed,
+            22, 4.0 if not needs_uncensored else 4.5,
+            ref_input_name=inp, ref_mode="omni_edit", use_omni_lora=needs_uncensored,
+        )
+        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID})
+        pid = res.get("prompt_id")
+        if not pid:
+            raise RuntimeError(f"微创精修提交失败: {res}")
+        last_out = ""
+        while True:
+            if CANCEL_EVENT.is_set():
+                CANCEL_EVENT.clear()
+                with STATE_LOCK:
+                    STATE["stage"] = 3
+                    STATE["busy"] = False
+                    STATE["msg"] = "已取消 AI 自检修图"
+                return
+            h = comfy_request(f"/api/history/{pid}")
+            if pid in h:
+                entry = h[pid]
+                st = entry.get("status", {})
+                if st.get("status_str") == "error":
+                    raise RuntimeError(json.dumps(st.get("messages", st), ensure_ascii=False)[:400])
+                for _nid, out in entry.get("outputs", {}).items():
+                    for img in out.get("images", []):
+                        sub = img.get("subfolder", "")
+                        fn = img.get("filename", "")
+                        last_out = f"{sub}/{fn}" if sub else fn
+                break
+            with STATE_LOCK:
+                STATE["elapsed"] = round(time.time() - t0, 1)
+            time.sleep(1.0)
+        _sync_comfy_output(last_out)
+        save_history_entry(last_out, {
+            "ts": int(time.time()),
+            "raw_text": user_goal,
+            "prompt": edit_prompt,
+            "negative": neg_anat,
+            "target": "qwen_omni",
+            "target_name": "Qwen 2.1 · AI视觉自检修图",
+            "size_label": meta.get("size_label", "原图比例"),
+            "seed": seed,
+            "ref_file": rel_file,
+            "understanding": f"VLM 审片({score}/10) 发现：{defect_summary}",
+            "reason": "Qwen3-VL 挑刺 + Qwen 2.1 微创精修",
+        })
+        _reset_progress()
+        with STATE_LOCK:
+            STATE["stage"] = 3
+            STATE["busy"] = False
+            STATE["last_file"] = last_out
+            STATE["elapsed"] = round(time.time() - t0, 1)
+            STATE["msg"] = f"AI 自检修图完成（{STATE['elapsed']}s · 已修复：{defect_summary[:24]}）"
+            STATE["error"] = ""
+    except Exception as e:
+        _reset_progress()
+        with STATE_LOCK:
+            STATE["busy"] = False
+            STATE["error"] = str(e)
+            STATE["msg"] = "AI 自检修图失败"
 
 
 def run_reroll_job():
@@ -3405,6 +3550,22 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["started_at"] = time.time()
                 STATE["msg"] = "准备低噪二遍精修..."
             threading.Thread(target=run_refine_existing, args=(body.get("file", ""),), daemon=True).start()
+            self._send_json({"ok": True})
+            return
+        if self.path == "/api/vision_repair":
+            CANCEL_EVENT.clear()
+            _reset_progress()
+            with STATE_LOCK:
+                if STATE["busy"]:
+                    self._send_json({"ok": False, "error": "当前已有任务在进行中"})
+                    return
+                STATE["busy"] = True
+                STATE["stage"] = 1
+                STATE["error"] = ""
+                STATE["elapsed"] = 0.0
+                STATE["started_at"] = time.time()
+                STATE["msg"] = "准备 AI 视觉自检修图..."
+            threading.Thread(target=run_vision_repair_existing, args=(body.get("file", ""),), daemon=True).start()
             self._send_json({"ok": True})
             return
         if self.path == "/api/face_fix":

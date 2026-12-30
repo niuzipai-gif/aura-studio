@@ -1404,6 +1404,10 @@
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2"/></svg>
           修脸
         </button>
+        <button class="act" onclick="visionRepairImg()" title="v12 本地破甲视觉大脑（Qwen3-VL-8B）全图挑刺并自动微创修复手指/镜影/服饰穿帮">
+          <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+          自检修图
+        </button>
         <button class="act" onclick="openCanvasPage(currentRel)" title="在独立画布涂抹局部重绘 / 消除 / 扩图">
           <svg viewBox="0 0 24 24"><path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/></svg>
           局绘
@@ -1760,7 +1764,8 @@
 <div id="helpPop" class="help-pop">
   <div class="help-title">操作指南</div>
   <div class="help-list">
-    <div class="help-item"><b>Qwen 2.1 全能旗舰：</b>原生 Qwen3-VL-8B 直译中英文（零二次翻译失真），左栏可一键切 <b>极速 8 步 (~6s)</b> 与 <b>精绘 24 步 (~22s)</b>；支持复杂动作绑定、中文字体海报与原生指令改图。</div>
+    <div class="help-item"><b>v12 本地视觉大脑与自检修图：</b>纯 CPU 零显存的破甲 <b>Qwen3-VL-8B</b> 会在换角色前先真实读懂姿势图与角色三视图（精准锁定躺姿/木衣架/短发丸子头/项圈拉环）；成图后也可点下方 <b>自检修图</b> 让视觉大脑自动挑刺并定点修复手指/镜影/穿帮。</div>
+    <div class="help-item"><b>Qwen 2.1 全能旗舰：</b>默认 <b>精绘 26 步真 CFG</b>（常规走原版 Qwen 2.1、擦边自动破甲 Omni v0.2），左栏可一键切 <b>极速 8 步 (~6s)</b> 草图模式；短口语词自动中文导演增强防克隆。</div>
     <div class="help-item"><b>双图一键换角色：</b>看任意作品时点下方 <b>换角色</b>，从右侧图库点选或拖入第二张角色图，支持 <b>换整个人 / 只换脸 / 穿原图衣</b> 与 <b>沿用底图 / 统一真人 / 统一二次元</b> 画风融合。</div>
     <div class="help-item"><b>非阻塞悬浮出图与队列：</b>出图期间进度卡轻悬右上角不遮挡画布，点左栏 <b>生成新图（Alt+N）</b> 可一边渲染一边写下一张自动排队。</div>
     <div class="help-item"><b>离线语音与独立局绘画布：</b>按 <b>Alt+V</b> 离线 Whisper 语音输入；点顶栏 <b>画布</b> 或作品下方 <b>局绘</b> 进入 Konva 画布涂抹重绘、智能消除与扩图。</div>
@@ -4331,6 +4336,22 @@ async function reroll() {
   const res = await fetch("/api/reroll", { method: "POST" }).then(r => r.json());
   if (!res.ok) { toast(res.error || "请先生成一次", "err"); return; }
   toast("已复用精炼词，换种子重绘中", "ok");
+  poll();
+}
+
+async function visionRepairImg() {
+  if (!currentRel || isVideoFile(currentRel)) { toast("请先选择一张图片", "err"); return; }
+  pendingCompareBefore = currentRel;
+  userNavigatedWhileBusy = false;
+  hideDoneBanner();
+  const res = await fetch("/api/vision_repair", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({file: currentRel})
+  }).then(r => r.json());
+  if (!res.ok) { pendingCompareBefore = ""; toast(res.error || "提交失败", "err"); return; }
+  setMascotMood("thinking", "视觉大脑正在放大检查手指、镜面与道具穿帮，马上帮你微创修好…", "AI自检中", 0);
+  toast("已启动本地破甲视觉大脑（Qwen3-VL-8B）全图挑刺 + 定点微创精修", "ok");
   poll();
 }
 
