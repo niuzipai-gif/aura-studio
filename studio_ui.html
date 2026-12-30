@@ -1624,6 +1624,7 @@
                    ondrop="onDropCharSlot(event)"
                    title="点击后在右侧图库选新角色，或直接把角色图片拖进这里">+</div>
               <button id="pickCharGalBtn" class="swap-pick-btn" onclick="startPickCharRef()">从图库点选</button>
+              <button class="swap-pick-btn" onclick="openAssetPickerForChar()" title="从本地「角色素材图」文件夹一键选角色设定表">素材包选角</button>
               <label class="swap-pick-btn" title="上传本地角色参考图">
                 上传角色图
                 <input type="file" accept="image/*" style="display:none;" onchange="uploadCharRef(this.files[0]);this.value=''" />
@@ -1893,6 +1894,7 @@ let swapScope = "full";
 let swapStyle = "scene";
 let omniQuality = "turbo8";
 let pickingCharRef = false;
+let pickingAssetForChar = false;
 let galleryLimit = 120;
 let galleryTotal = 0;
 let galleryHasMore = false;
@@ -2072,6 +2074,17 @@ function getEffectiveRef() {
   return "";
 }
 
+function refThumbUrl(ref) {
+  if (!ref) return "";
+  if (ref.startsWith("asset:")) {
+    const p = ref.split(":");
+    const rIdx = p[1];
+    const rel = p.slice(2).join(":");
+    return `/my_asset_thumb/${encodeURIComponent(rIdx)}/${rel.split("/").map(encodeURIComponent).join("/")}`;
+  }
+  return `/img_thumb/${encodeURI(ref)}`;
+}
+
 function syncComposerContext() {
   const effRef = getEffectiveRef();
   const isAutoEdit = Boolean(!refRel && currentRel && !isVideoFile(currentRel));
@@ -2093,7 +2106,7 @@ function syncComposerContext() {
     if (effRef) {
       strip.style.display = "flex";
       if (thumb) {
-        const tSrc = `/img_thumb/${encodeURI(effRef)}`;
+        const tSrc = refThumbUrl(effRef);
         if (!thumb.src.endsWith(tSrc)) thumb.src = tSrc;
       }
       if (lbl) {
@@ -2115,7 +2128,7 @@ function syncComposerContext() {
       if (slot) {
         if (charRefRel) {
           slot.classList.add("filled");
-          slot.innerHTML = `<img src="/img_thumb/${encodeURI(charRefRel)}" alt="新角色" />`;
+          slot.innerHTML = `<img src="${refThumbUrl(charRefRel)}" alt="新角色" />`;
         } else {
           slot.classList.remove("filled");
           slot.textContent = "+";
@@ -2177,6 +2190,14 @@ function quickSwapCurrent() {
   } else {
     toast("已切到双图换角色模式，直接点「开始换角色」即可", "ok");
   }
+}
+
+function openAssetPickerForChar() {
+  if (refMode !== "swap_char") setRefMode("swap_char");
+  pickingAssetForChar = true;
+  setPickingCharRef(false);
+  openInspire("my_assets");
+  toast("请在「我的素材包」中点击一张角色素材图填入替换槽", "ok");
 }
 
 function onDropCharSlot(e) {
@@ -3230,26 +3251,40 @@ function renderInspireGrid() {
 function applyMyAsset(id) {
   const it = (myAssetsData?.items || []).find(x => x.id === id);
   if (!it) return;
-  refRel = `asset:${it.root_idx}:${it.rel}`;
-  document.getElementById("refThumb").src = it.thumb_url;
+  const assetKey = `asset:${it.root_idx}:${it.rel}`;
   const nextBtn = document.getElementById("refNextBtn");
   if (it.kind === "pose") {
-    document.getElementById("refLabel").textContent = "姿势参考（换角）";
-    refNextTarget = "characters";
-    nextBtn.textContent = "去选要换的角色 →";
-    nextBtn.style.display = "inline-flex";
-    setDenoise(0.65);
-    toast("已选好姿势图！点「去选要换的角色」或直接打字即可", "ok");
+    pickingAssetForChar = false;
+    refRel = assetKey;
+    refMode = "swap_char";
+    document.querySelectorAll(".seg-b[data-rm]").forEach(b => b.classList.toggle("on", b.dataset.rm === refMode));
+    refNextTarget = "my_assets";
+    if (nextBtn) {
+      nextBtn.textContent = "去素材包选角色 →";
+      nextBtn.style.display = "inline-flex";
+    }
+    syncComposerContext();
+    toast("已载入姿势参考图！点「素材包选角」或右侧图库选新角色即可一键换角", "ok");
+  } else if (pickingAssetForChar || refMode === "swap_char" || Boolean(getEffectiveRef())) {
+    pickingAssetForChar = false;
+    charRefRel = assetKey;
+    refMode = "swap_char";
+    document.querySelectorAll(".seg-b[data-rm]").forEach(b => b.classList.toggle("on", b.dataset.rm === refMode));
+    if (nextBtn) nextBtn.style.display = "none";
+    syncComposerContext();
+    toast(`已载入替换角色「${it.category} / ${it.name}」，可直接点「开始换角色」`, "ok");
   } else {
-    document.getElementById("refLabel").textContent = `角色参考 · ${it.category}`;
+    refRel = assetKey;
+    refMode = "omni_edit";
+    document.querySelectorAll(".seg-b[data-rm]").forEach(b => b.classList.toggle("on", b.dataset.rm === refMode));
     refNextTarget = "styles";
-    nextBtn.textContent = "去套画风 →";
-    nextBtn.style.display = "inline-flex";
-    setDenoise(0.65);
-    toast(`已选好角色图「${it.name}」，可套画风或直接描述新场景`, "ok");
+    if (nextBtn) {
+      nextBtn.textContent = "去套画风 →";
+      nextBtn.style.display = "inline-flex";
+    }
+    syncComposerContext();
+    toast(`已载入角色图「${it.name}」，直接描述新场景或切「换角色」`, "ok");
   }
-  document.getElementById("refStrip").style.display = "flex";
-  updatePromptPlaceholder();
   closeInspire();
   promptEl.focus();
 }

@@ -993,7 +993,7 @@ def _stage_ref_image(ref_rel):
     ext = os.path.splitext(full)[1].lower()
     if ext not in _ALLOWED_IMAGE_EXTS:
         ext = ".png"
-    inp_name = f"studio_ref_{int(time.time() * 1000)}.png"
+    inp_name = f"studio_ref_{int(time.time() * 1000)}_{random.randint(1000, 9999)}.png"
     inp_path = os.path.join(COMFY_DIR, "input", inp_name)
     os.makedirs(os.path.dirname(inp_path), exist_ok=True)
     try:
@@ -1011,7 +1011,7 @@ def _stage_ref_image(ref_rel):
                 im = im.resize((nw, nh), Image.Resampling.LANCZOS)
             im.save(inp_path, format="PNG")
     except Exception:
-        inp_name = f"studio_ref_{int(time.time() * 1000)}{ext}"
+        inp_name = f"studio_ref_{int(time.time() * 1000)}_{random.randint(1000, 9999)}{ext}"
         inp_path = os.path.join(COMFY_DIR, "input", inp_name)
         shutil.copy2(full, inp_path)
     return inp_name
@@ -2023,7 +2023,8 @@ def run_smart_job(params):
                 STATE["stage"] = 1
                 STATE["msg"] = f"Qwen3-VL-8B 多模态引擎直连编译中（{q_label} · 零二次翻译失真）..."
             if ref_rel and ref_mode == "swap_char" and char_ref_rel:
-                extra = f"额外要求：{raw_text}" if raw_text else ""
+                extra = f"额外要求：{raw_text}。" if raw_text else ""
+                sheet_guard = "若<image2>是三视图、四视图、设定表或表情集，只提取其中单个角色的脸部五官、发色发型、瞳色与标志特征，绝不复制多视角分格排版或画出多个重复角色，整张图严格保持与<image1>一致的单幅构图与人数。"
                 if swap_style == "real":
                     style_clause = "整体成图必须统一为真实三次元真人写实摄影质感与自然皮肤发丝光影，若<image2>为二次元角色则自然转化为真实真人 Cosplay 质感（绝不出现平面贴纸头违和感）。"
                     style_tag = " · 统一真人"
@@ -2034,13 +2035,13 @@ def run_smart_job(params):
                     style_clause = "新角色的渲染质感、皮肤与发丝受光必须完全融入<image1>的原有画风与环境光影，做到自然无违和感。"
                     style_tag = ""
                 if swap_scope == "face":
-                    final_prompt = f"严格保持<image1>中的身体姿势、服装、镜头角度、场景环境与光影完全不变，仅将<image1>中人物的脸部五官、神态与发型自然替换为<image2>中的角色，{style_clause}{extra}"
+                    final_prompt = f"严格保持<image1>中的身体姿势、服装、镜头角度、场景环境与光影完全不变，仅将<image1>中人物的脸部五官、神态与发型自然替换为<image2>中的角色。{sheet_guard}{style_clause}{extra}"
                     reason_txt = f"Qwen 2.1 Omni · 双图只换脸 ({q_label}{style_tag})"
                 elif swap_scope == "outfit":
-                    final_prompt = f"让<image2>中的角色穿着<image1>中的完整服装、摆出<image1>中的准确人体姿势并置身于<image1>的场景与光影中，100% 保留<image2>的面容五官、发色发型与身份特征。{style_clause}{extra}"
+                    final_prompt = f"让<image2>中的角色穿着<image1>中的完整服装、摆出<image1>中的准确人体姿势并置身于<image1>的场景与光影中，100% 保留<image2>的面容五官、发色发型与身份特征。{sheet_guard}{style_clause}{extra}"
                     reason_txt = f"Qwen 2.1 Omni · 换角色穿原图衣 ({q_label}{style_tag})"
                 else:
-                    final_prompt = f"将<image1>中的人物完全替换为<image2>中的角色，精准保留<image2>的面容五官、瞳色、发型发色与角色身份特征，同时严格保持<image1>的人体姿势、动作、服装轮廓、手部道具、镜头角度、背景环境与光影完全不变。{style_clause}{extra}"
+                    final_prompt = f"将<image1>中的人物完全替换为<image2>中的角色，精准保留<image2>的面容五官、瞳色、发型发色与角色身份特征，同时严格保持<image1>的人体姿势、动作、肢体角度、镜头构图、背景环境与光影完全不变。{sheet_guard}{style_clause}{extra}"
                     reason_txt = f"Qwen 2.1 Omni · 双图一键换角色 ({q_label}{style_tag})"
                 und_txt = f"双图换角色（底图 <image1> + 角色 <image2>{style_tag}）{(' · ' + raw_text[:28]) if raw_text else ''}"
             elif ref_rel and ref_mode == "omni_edit":
@@ -3235,7 +3236,7 @@ class Handler(BaseHTTPRequestHandler):
             if not raw:
                 self._send_json({"ok": False, "error": "空文件"})
                 return
-            ref_name = f"Ref_Upload_{int(time.time())}.png"
+            ref_name = f"Ref_Upload_{int(time.time() * 1000)}_{random.randint(1000, 9999)}.png"
             ref_full = os.path.join(OUT_DIR, ref_name)
             with open(ref_full, "wb") as f:
                 f.write(raw)
