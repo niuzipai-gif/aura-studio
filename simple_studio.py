@@ -747,7 +747,7 @@ def get_health_report():
     yolo_ok = os.path.isfile(os.path.join(COMFY_DIR, "models", "ultralytics", "bbox", "face_yolov8n.pt"))
     return {
         "ok": True,
-        "version": "10.0",
+        "version": "11.0",
         "comfy_ok": comfy_ok,
         "gpu": gpu,
         "llm_ok": bool(llm_probe.get("ok")),
@@ -1061,18 +1061,43 @@ def _has_qwen_omni_stack():
     ))
 
 
-def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_input_name=None, denoise=1.0, loras=None, use_pag=False, ref_mode="img2img", char_input_name=None):
-    """严格对齐 ComfyUI 官方 Blueprint 节点配方：新增 Qwen 2.1 Omni v0.2 原生多图编辑/双图换角色，并兼容 CLIPSetLastLayer(-2)、PAG、ControlNet Union 与 IP-Adapter。"""
+_UNCENSORED_OMNI_HINTS = (
+    "全裸", "裸体", "赤裸", "私处", "阴道", "露点", "乳头", "情趣", "内衣", "蕾丝睡衣", "半透明",
+    "黑丝连裤袜", "白丝", "吊带袜", "撕开", "没穿内裤", "真空", "色情", "涩图", "诱惑", "擦边",
+    "私房", "性感", "走光", "捆绑", "足交", "假鸡巴", "nsfw", "nude", "naked", "explicit",
+    "lingerie", "pussy", "nipple", "erotic", "hentai", "r18", "uncensored",
+)
+
+
+def _needs_uncensored_omni_lora(raw_text, prompt_text=""):
+    """仅当存在无限制/擦边/成人意图时挂载社区 Omni v0.2 LoRA；常规与二次元换角直走原版 Qwen 2.1（更快且解剖/物理精度显著更高）。"""
+    low = f"{raw_text or ''} {prompt_text or ''}".lower()
+    if any(k in low for k in _UNCENSORED_OMNI_HINTS):
+        return True
+    if any(k in low for k in getattr(prompt_harness, "_EXPLICIT_HINTS", ())):
+        return True
+    return False
+
+
+def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_input_name=None, denoise=1.0, loras=None, use_pag=False, ref_mode="img2img", char_input_name=None, use_omni_lora=None):
+    """严格对齐 ComfyUI 官方 Blueprint 节点配方：Qwen-Image 2.1 智能分流（常规/换角走原版 26 步高精 CFG=4.0，无限制/极速按需挂 Omni v0.2 LoRA），并兼容 CLIPSetLastLayer(-2)、PAG、ControlNet Union 与 IP-Adapter。"""
     if model_id in ("qwen_omni", "qwen21"):
-        use_omni = (model_id == "qwen_omni") and _has_qwen_omni_stack()
-        use_turbo = use_omni and int(steps) <= 12
+        has_omni_stack = _has_qwen_omni_stack()
+        use_turbo = (model_id == "qwen_omni") and has_omni_stack and int(steps) <= 12
+        # 高精 24–28 步模式：仅在需要无限制破甲时挂 Omni v0.2 LoRA；常规/二次元/换角优先纯原版 Qwen 2.1（0 LoRA，速度翻倍且解剖与物理准确性大幅领先）
+        if use_turbo:
+            mount_omni = True
+        elif use_omni_lora is not None:
+            mount_omni = bool(use_omni_lora) and has_omni_stack
+        else:
+            mount_omni = False
         wf = {
             "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "qwen_image_2.1_int8_convrot.safetensors", "weight_dtype": "default"}},
             "6": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen3vl_8b_w4a8.safetensors", "type": "qwen_image", "device": "default"}},
             "7": {"class_type": "VAELoader", "inputs": {"vae_name": "qwen_image_2.1_vae_bf16.safetensors"}},
         }
         m_ref = ["1", 0]
-        if use_omni:
+        if mount_omni:
             wf["2"] = {
                 "class_type": "LoraLoaderBypassModelOnly",
                 "inputs": {"model": m_ref, "lora_name": r"qwen\chatrlabs-omni-lora-v0.2-bf16.safetensors", "strength_model": 1.0},
@@ -1110,10 +1135,12 @@ def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_inp
             "class_type": "ModelSamplingFlux",
             "inputs": {"model": ["4", 0], "max_shift": 0.6935483870967742, "base_shift": 0.5, "width": eff_w, "height": eff_h},
         }
+        # 官方 Qwen 2.1 / Omni 标准 CFG 模式要求负面词至少为单空格 " "，留空会削弱真实 CFG 引导！
+        eff_neg = (neg_prompt or "") if use_turbo else (neg_prompt if (neg_prompt and neg_prompt.strip()) else " ")
         enc_in = {
             "clip": ["6", 0],
             "prompt": prompt,
-            "negative_prompt": neg_prompt or "",
+            "negative_prompt": eff_neg,
             "vae": ["7", 0],
             "resolution": 1024,
             "targets": 1,
@@ -1130,8 +1157,8 @@ def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_inp
         else:
             wf["19"] = {"class_type": "EmptyLatentImage", "inputs": {"width": eff_w, "height": eff_h, "batch_size": 1}}
             latent_ref = ["19", 0]
-        # Standard 24 步模式（关闭 8 步 Turbo LoRA）默认自动提升 CFG 至 4.5，避免沿用 Turbo 的 CFG=1.0 导致发灰
-        eff_cfg = 1.0 if use_turbo else (4.5 if (use_omni and float(cfg) <= 1.5) else float(cfg))
+        default_hq_cfg = 4.5 if mount_omni else 4.0
+        eff_cfg = 1.0 if use_turbo else (default_hq_cfg if float(cfg) <= 1.5 else float(cfg))
         wf["9"] = {
             "class_type": "KSampler",
             "inputs": {
@@ -1148,7 +1175,7 @@ def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_inp
             },
         }
         wf["10"] = {"class_type": "VAEDecode", "inputs": {"samples": ["9", 0], "vae": ["7", 0]}}
-        prefix = "Auto_QwenSwap" if char_input_name else ("Auto_QwenEdit" if ref_input_name else ("Auto_QwenOmni" if use_omni else "Auto_Qwen21"))
+        prefix = "Auto_QwenSwap" if char_input_name else ("Auto_QwenEdit" if ref_input_name else ("Auto_QwenOmni" if mount_omni else "Auto_Qwen21"))
         wf["11"] = {"class_type": "SaveImage", "inputs": {"images": ["10", 0], "filename_prefix": prefix}}
         return wf
 
@@ -1847,7 +1874,7 @@ def list_gallery(limit=120):
     return list_gallery_items(limit)["files"]
 
 
-def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_rel=None, denoise=0.65, route_meta=None, loras=None, fixed_seed=None, override_steps=None, override_cfg=None, use_pag=False, auto_face_fix=False, ref_mode="img2img", char_ref_rel=None):
+def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_rel=None, denoise=0.65, route_meta=None, loras=None, fixed_seed=None, override_steps=None, override_cfg=None, use_pag=False, auto_face_fix=False, ref_mode="img2img", char_ref_rel=None, use_omni_lora=None):
     if not ensure_comfy_started():
         raise RuntimeError("未能启动本机 ComfyUI 引擎（8188 端口）")
 
@@ -1865,7 +1892,7 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
         seed = (int(fixed_seed) + i) if (fixed_seed is not None and int(fixed_seed) > 0) else random.randint(1, 2_000_000_000)
         wf = build_workflow(
             target, prompt, neg, size_cfg["w"], size_cfg["h"], seed,
-            use_steps, use_cfg, ref_input_name=ref_input, denoise=denoise, loras=loras, use_pag=use_pag, ref_mode=ref_mode, char_input_name=char_input,
+            use_steps, use_cfg, ref_input_name=ref_input, denoise=denoise, loras=loras, use_pag=use_pag, ref_mode=ref_mode, char_input_name=char_input, use_omni_lora=use_omni_lora,
         )
         mode_tag = {
             "swap_char": "双图换角色",
@@ -1964,7 +1991,7 @@ def run_smart_job(params):
         char_ref_rel = (params.get("char_ref_file") or "").strip() or None
         swap_scope = (params.get("swap_scope") or "full").strip().lower()
         swap_style = (params.get("swap_style") or "scene").strip().lower()
-        omni_quality = (params.get("omni_quality") or "turbo8").strip().lower()
+        omni_quality = (params.get("omni_quality") or "hq24").strip().lower()
         ref_mode = (params.get("ref_mode") or "omni_edit").strip().lower()
         if ref_mode not in ("omni_edit", "swap_char", "img2img", "pose", "depth", "face"):
             ref_mode = "omni_edit" if ref_rel else "img2img"
@@ -2011,62 +2038,89 @@ def run_smart_job(params):
             or (override_model == "auto" and not ref_rel and llm_provider != "minimax")
         )
 
+        use_omni_lora = None
         if use_native_omni:
-            # 精绘 24 步档位：用户未手动锁步数时，自动切到 Standard Omni v0.2（24步 + CFG=4.5）
-            is_hq24 = (omni_quality == "hq24") and (override_steps is None)
-            if is_hq24:
-                override_steps = 24
-                if override_cfg is None:
-                    override_cfg = 4.5
-            q_label = "24步精绘" if ((override_steps or 8) > 12) else "8步极速"
+            # v11.0 黄金配方：默认精绘 26 步真 CFG 模式（仅当检测到无限制/擦边意图时挂 Omni v0.2 LoRA，常规/二次元/换角直走纯原版 Qwen 2.1，解剖与物理准确率大幅领先且快一倍！）
+            wants_hq = (omni_quality != "turbo8")
+            needs_uncensored = _needs_uncensored_omni_lora(raw_text)
+            if override_steps is None:
+                if wants_hq:
+                    override_steps = 26
+                    if override_cfg is None:
+                        override_cfg = 4.5 if needs_uncensored else 4.0
+                else:
+                    override_steps = 8
+                    if override_cfg is None:
+                        override_cfg = 1.0
+            is_hq_mode = (override_steps or 26) > 12
+            use_omni_lora = True if (not is_hq_mode) else needs_uncensored
+            q_label = ("26步破甲精绘" if use_omni_lora else "26步原版精绘") if is_hq_mode else "8步极速"
+            inferred_size = ""
             with STATE_LOCK:
                 STATE["stage"] = 1
-                STATE["msg"] = f"Qwen3-VL-8B 多模态引擎直连编译中（{q_label} · 零二次翻译失真）..."
+                STATE["msg"] = f"Qwen-Image 2.1 多模态引擎准备中（{q_label}）..."
             if ref_rel and ref_mode == "swap_char" and char_ref_rel:
                 extra = f"额外要求：{raw_text}。" if raw_text else ""
-                sheet_guard = "若<image2>是三视图、四视图、设定表或表情集，只提取其中单个角色的脸部五官、发色发型、瞳色与标志特征，绝不复制多视角分格排版或画出多个重复角色，整张图严格保持与<image1>一致的单幅构图与人数。"
+                sheet_guard = "仅绘制单人完整画面（若<image2>是多视角三视图或表情表，只提取其中单个角色形象，不复制多视角排版），严格保持正常人体两条手臂与两只手（绝不把设定图的垂袖画成多余手臂），双手五指清晰自然。"
                 if swap_style == "real":
-                    style_clause = "整体成图必须统一为真实三次元真人写实摄影质感与自然皮肤发丝光影，若<image2>为二次元角色则自然转化为真实真人 Cosplay 质感（绝不出现平面贴纸头违和感）。"
+                    style_clause = "整体统一为真实三次元电影级真人写实摄影与Cosplay面料质感，人脸清晰精致、全身受光与场景完全融合。"
                     style_tag = " · 统一真人"
                 elif swap_style == "anime":
-                    style_clause = "整体成图统一为高品质剧场版日系二次元动画插画画风，人物、服装与场景线条和色彩风格完全一致。"
+                    style_clause = "整体统一为精致日系二次元插画画风，线条、肤色与环境光影和谐统一。"
                     style_tag = " · 统一二次元"
                 else:
-                    style_clause = "新角色的渲染质感、皮肤与发丝受光必须完全融入<image1>的原有画风与环境光影，做到自然无违和感。"
+                    style_clause = "渲染质感与光影完全融入整体画面，自然统一无贴头感。"
                     style_tag = ""
                 if swap_scope == "face":
-                    final_prompt = f"严格保持<image1>中的身体姿势、服装、镜头角度、场景环境与光影完全不变，仅将<image1>中人物的脸部五官、神态与发型自然替换为<image2>中的角色。{sheet_guard}{style_clause}{extra}"
-                    reason_txt = f"Qwen 2.1 Omni · 双图只换脸 ({q_label}{style_tag})"
+                    final_prompt = f"保持<image1>中的身体姿势、服装、镜头景别与背景一致，仅将<image1>人物的脸部五官、神态与发色发型发长替换为<image2>中的角色。{style_clause}{sheet_guard}{extra}"
+                    reason_txt = f"Qwen 2.1 · 双图只换脸 ({q_label}{style_tag})"
                 elif swap_scope == "outfit":
-                    final_prompt = f"让<image2>中的角色穿着<image1>中的完整服装、摆出<image1>中的准确人体姿势并置身于<image1>的场景与光影中，100% 保留<image2>的面容五官、发色发型与身份特征。{sheet_guard}{style_clause}{extra}"
-                    reason_txt = f"Qwen 2.1 Omni · 换角色穿原图衣 ({q_label}{style_tag})"
+                    final_prompt = f"让<image2>中的角色穿上<image1>中人物的服装并摆出<image1>完全一致的身体姿态、手势与镜头景别构图：头部的五官、瞳色、神态以及发色发型和实际发长严格按<image2>还原（完全按<image2>的短发/丸子头或长发造型绘制），同时保持<image1>的服装穿着逻辑、环境逆光与前后遮挡关系自然合理。{style_clause}{sheet_guard}{extra}"
+                    reason_txt = f"Qwen 2.1 · 换角穿原图衣 ({q_label}{style_tag})"
                 else:
-                    final_prompt = f"将<image1>中的人物完全替换为<image2>中的角色，精准保留<image2>的面容五官、瞳色、发型发色与角色身份特征，同时严格保持<image1>的人体姿势、动作、肢体角度、镜头构图、背景环境与光影完全不变。{sheet_guard}{style_clause}{extra}"
-                    reason_txt = f"Qwen 2.1 Omni · 双图一键换角色 ({q_label}{style_tag})"
-                und_txt = f"双图换角色（底图 <image1> + 角色 <image2>{style_tag}）{(' · ' + raw_text[:28]) if raw_text else ''}"
+                    final_prompt = f"将<image1>中的人物完全替换为<image2>中的角色，并换穿<image2>角色自己的完整服装、配饰与鞋袜：严格保持<image1>的身体姿态（原图是躺姿、坐姿、俯身还是站姿均严格保持相同姿态与镜头景别构图）、肢体倾斜角度与手势动作，同时100%忠实还原<image2>角色原本的发色发型发长、独特瞳孔特征、神态以及<image2>自身原本的所有标志性造型细节。{style_clause}{sheet_guard}{extra}"
+                    reason_txt = f"Qwen 2.1 · 双图换角色 ({q_label}{style_tag})"
+                und_txt = f"双图换角色（底图 <image1> + 角色 <image2>{style_tag} · {q_label}）{(' · ' + raw_text[:28]) if raw_text else ''}"
             elif ref_rel and ref_mode == "omni_edit":
                 if "<image1>" in raw_text:
                     final_prompt = raw_text
                 else:
-                    final_prompt = f"基于<image1>进行精准图像编辑：{raw_text}。除指令明确要求修改的部分外，严格保持<image1>原有的人物身份、构图、背景与自然光影一致。"
-                reason_txt = f"Qwen 2.1 Omni · 原生多模态改图 ({q_label})"
-                und_txt = f"多模态指令改图：{raw_text[:48]}"
+                    final_prompt = f"基于<image1>进行精准图像编辑：{raw_text}。除指令明确要求修改的部分外，严格保持<image1>原有的人物身份、构图、背景与自然光影一致，手部与解剖结构准确清晰。"
+                reason_txt = f"Qwen 2.1 · 原生多模态改图 ({q_label})"
+                und_txt = f"多模态指令改图（{q_label}）：{raw_text[:44]}"
             else:
                 final_prompt = raw_text
-                if llm_provider != "direct" and ethnicity != "auto" and prompt_harness._looks_like_human_subject(raw_text, raw_text):
+                # local 模式下对短口语词（<=80字）调用纯 CPU 本地破甲 Qwen3-8B 做中文导演级结构补全（防多人克隆/镜面与动作穿帮），direct 模式保持 100% 原始直出！
+                enriched_used = False
+                if llm_provider == "local" and len(raw_text) <= 80:
+                    try:
+                        with STATE_LOCK:
+                            STATE["msg"] = f"本地破甲大脑正在做中文结构化导演增强（防克隆/防手部物理穿帮）..."
+                        ensure_local_llm_started(local_url)
+                        en = prompt_harness.enrich_qwen_chinese_prompt(
+                            raw_text, ethnicity=ethnicity, provider="local", model=local_model, base_url=local_url
+                        )
+                        if en.get("ok") and en.get("prompt"):
+                            final_prompt = en["prompt"]
+                            inferred_size = en.get("size") or ""
+                            enriched_used = True
+                    except Exception:
+                        pass
+                if not enriched_used and llm_provider != "direct" and ethnicity != "auto" and prompt_harness._looks_like_human_subject(raw_text, raw_text):
                     eff_eth = prompt_harness._resolve_spicy_ethnicity(raw_text, ethnicity)
                     zh_eth_map = {"east_asian": "东亚面孔", "southeast_asian": "东南亚面孔", "caucasian": "欧美白人面孔", "black": "非裔黑人面孔"}
                     eth_kw_all = ("东亚", "中国", "日本", "韩国", "东南亚", "泰国", "越南", "白人", "欧美", "欧洲", "黑人", "非裔", "asian", "japanese", "korean", "chinese", "caucasian", "african")
                     if eff_eth in zh_eth_map and not any(k in low_raw for k in eth_kw_all):
                         final_prompt = f"{zh_eth_map[eff_eth]}，{final_prompt}"
-                reason_txt = f"Qwen 2.1 全能旗舰 · {q_label}直出"
-                und_txt = f"Qwen3-VL-8B 原生理解直出（{q_label}）：{raw_text[:44]}"
+                reason_txt = f"Qwen 2.1 全能旗舰 · {q_label}{' + 中文导演增强' if enriched_used else ''}"
+                und_txt = f"{'中文导演增强 + ' if enriched_used else ''}Qwen 2.1 {q_label}：{raw_text[:40]}"
 
-            inferred_size = "sq"
-            if any(k in low_raw for k in ("竖图", "竖屏", "全身", "半身", "人像", "写真", "少女", "美女", "女生", "御姐", "立绘")):
-                inferred_size = "port"
-            elif any(k in low_raw for k in ("横图", "横屏", "宽屏", "电影画面", "风景", "全景")):
-                inferred_size = "wide"
+            if not inferred_size:
+                inferred_size = "sq"
+                if any(k in low_raw for k in ("竖图", "竖屏", "全身", "半身", "人像", "写真", "少女", "美女", "女生", "御姐", "立绘", "倒立", "下腰", "地铁")):
+                    inferred_size = "port"
+                elif any(k in low_raw for k in ("横图", "横屏", "宽屏", "电影画面", "风景", "全景", "混战", "跑酷", "两个", "三个")):
+                    inferred_size = "wide"
             routed = {
                 "ok": True,
                 "provider": "qwen_omni_native",
@@ -2077,7 +2131,7 @@ def run_smart_job(params):
                 "reason": reason_txt,
                 "understanding": und_txt,
                 "prompt": final_prompt,
-                "negative": "",
+                "negative": ("多余手臂，四条手臂，多余肢体，多指，畸形手，肢体融合" if is_hq_mode else ""),
             }
         else:
             # 仅 local 模式或纯破甲路由才拉起本地破甲 8B；direct 模式 100% 零 LLM 真正直连透传！
@@ -2191,13 +2245,14 @@ def run_smart_job(params):
             "char_ref_rel": char_ref_rel,
             "denoise": denoise, "route_meta": route_info, "loras": safe_loras,
             "override_steps": override_steps, "override_cfg": override_cfg,
-            "use_pag": is_spicy_route, "auto_face_fix": auto_face_fix,
+            "use_pag": is_spicy_route, "auto_face_fix": auto_face_fix, "use_omni_lora": use_omni_lora,
         }
         _run_comfy_batch(
             target, routed["prompt"], final_neg, size_id, batch, t0,
             raw_text=raw_text, ref_rel=ref_rel, denoise=denoise, route_meta=route_info, loras=safe_loras,
             fixed_seed=fixed_seed, override_steps=override_steps, override_cfg=override_cfg,
             use_pag=is_spicy_route, auto_face_fix=auto_face_fix, ref_mode=ref_mode, char_ref_rel=char_ref_rel,
+            use_omni_lora=use_omni_lora,
         )
     except Exception as e:
         with STATE_LOCK:
@@ -2218,6 +2273,7 @@ def run_reroll_job():
             denoise=cfg.get("denoise", 0.58), route_meta=cfg.get("route_meta"), loras=cfg.get("loras"),
             override_steps=cfg.get("override_steps"), override_cfg=cfg.get("override_cfg"),
             ref_mode=cfg.get("ref_mode", "omni_edit"), char_ref_rel=cfg.get("char_ref_rel"),
+            use_omni_lora=cfg.get("use_omni_lora"),
         )
     except Exception as e:
         with STATE_LOCK:

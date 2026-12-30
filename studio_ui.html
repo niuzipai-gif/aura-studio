@@ -1284,10 +1284,10 @@
         <button class="eth-pill" data-eth="black" onclick="setEthnicity('black')" title="黑人 / 非裔深肤高光">非裔</button>
         <button class="eth-pill" data-eth="auto" onclick="setEthnicity('auto')" title="不锁定人种，完全随提示词">自由</button>
       </div>
-      <div class="spicy-sub-title" style="margin-top:4px;"><span>全能出图档位</span><span id="omniQualHint">8步极速</span></div>
+      <div class="spicy-sub-title" style="margin-top:4px;"><span>全能出图档位</span><span id="omniQualHint">26步精绘</span></div>
       <div class="q-seg">
-        <button class="q-pill on" data-oq="turbo8" onclick="setOmniQuality('turbo8')" title="8 步 Turbo LoRA（~6s），日常极速试错与改图">极速 8 步</button>
-        <button class="q-pill" data-oq="hq24" onclick="setOmniQuality('hq24')" title="24 步 Standard Omni v0.2（~22s，CFG=4.5），极致微距毛孔与电影质感">精绘 24 步</button>
+        <button class="q-pill on" data-oq="hq24" onclick="setOmniQuality('hq24')" title="默认推荐：26 步高精真 CFG 模式（常规走纯原版 Qwen 2.1，擦边自动破甲，~22s 出图 / ~45s 换角）">精绘 26 步</button>
+        <button class="q-pill" data-oq="turbo8" onclick="setOmniQuality('turbo8')" title="8 步 Turbo LoRA 极速草图（~6s），适合快速试构图">极速 8 步</button>
       </div>
       <button id="autoFaceFixBtn" class="facefix-toggle" onclick="toggleAutoFaceFix()">
         <span>出图自动修脸 (YOLO)</span><span id="autoFaceFixState">关</span>
@@ -1633,9 +1633,9 @@
             </div>
             <div class="char-swap-opts">
               <div class="seg" style="grid-template-columns:repeat(3,auto);width:auto;">
-                <button class="seg-b on" data-sw="full" onclick="setSwapScope('full')" title="整个人替换为新角色，保留原图动作与背景">换整个人</button>
+                <button class="seg-b on" data-sw="full" onclick="setSwapScope('full')" title="保留底图动作与构图，换上新角色外貌与新角色自身服装">换整个人</button>
                 <button class="seg-b" data-sw="face" onclick="setSwapScope('face')" title="仅替换五官与发型，保留原图身材与服装">只换脸</button>
-                <button class="seg-b" data-sw="outfit" onclick="setSwapScope('outfit')" title="让新角色穿上原图衣服摆原图姿势">穿原图衣</button>
+                <button class="seg-b" data-sw="outfit" onclick="setSwapScope('outfit')" title="让新角色穿上原图衣服摆原图姿势并统一光影">穿原图衣</button>
               </div>
               <div class="seg" style="grid-template-columns:repeat(3,auto);width:auto;" title="跨次元换角色时可强制统一成图画风">
                 <button class="seg-b on" data-ss="scene" onclick="setSwapStyle('scene')" title="跟随场景底图自然融合">沿用底图</button>
@@ -1892,7 +1892,7 @@ let refMode = "omni_edit";
 let charRefRel = "";
 let swapScope = "full";
 let swapStyle = "scene";
-let omniQuality = "turbo8";
+let omniQuality = "hq24";
 let pickingCharRef = false;
 let pickingAssetForChar = false;
 let galleryLimit = 120;
@@ -2658,7 +2658,7 @@ function savePrefs() {
       ovSize: document.getElementById("ovSize").value,
       spicyEthnicity,
       autoFaceFix,
-      omniQuality,
+      omniQualityV11: omniQuality,
     }));
   } catch (e) {}
 }
@@ -2673,7 +2673,7 @@ function loadPrefs() {
     if (p.ovSize) document.getElementById("ovSize").value = p.ovSize;
     if (p.spicyEthnicity && ETH_LABELS[p.spicyEthnicity]) spicyEthnicity = p.spicyEthnicity;
     if (typeof p.autoFaceFix === "boolean") autoFaceFix = p.autoFaceFix;
-    if (p.omniQuality === "hq24" || p.omniQuality === "turbo8") omniQuality = p.omniQuality;
+    if (p.omniQualityV11 === "hq24" || p.omniQualityV11 === "turbo8") omniQuality = p.omniQualityV11;
     if (p.batchCount) setBatch(p.batchCount, true);
     if (p.llmProvider) setProvider(p.llmProvider, true);
     syncSpicyControls();
@@ -2696,13 +2696,13 @@ function syncSpicyControls() {
   if (fSt) fSt.textContent = autoFaceFix ? "已开" : "关";
   document.querySelectorAll(".q-pill[data-oq]").forEach(b => b.classList.toggle("on", b.dataset.oq === omniQuality));
   const qHint = document.getElementById("omniQualHint");
-  if (qHint) qHint.textContent = omniQuality === "hq24" ? "24步精绘" : "8步极速";
+  if (qHint) qHint.textContent = omniQuality === "hq24" ? "26步精绘" : "8步极速";
 }
 function setOmniQuality(q) {
-  omniQuality = (q === "hq24") ? "hq24" : "turbo8";
+  omniQuality = (q === "turbo8") ? "turbo8" : "hq24";
   syncSpicyControls();
   updateOverrideBadge();
-  toast(omniQuality === "hq24" ? "已切至 24 步精绘档位（Standard Omni v0.2 · CFG=4.5 · ~22s）" : "已切至 8 步极速档位（Turbo Omni v0.2 · ~6s）", "ok");
+  toast(omniQuality === "hq24" ? "已切至 26 步高精模式（原版 Qwen 2.1 真 CFG=4.0 · 擦边自动破甲）" : "已切至 8 步极速草图模式（Turbo LoRA · ~6s）", "ok");
 }
 function setEthnicity(eth) {
   spicyEthnicity = ETH_LABELS[eth] ? eth : "east_asian";
@@ -2941,9 +2941,9 @@ function updateOverrideBadge() {
   const mTag = (m in mTagMap) ? mTagMap[m] : m;
   const lCount = selectedLoras.length;
   const hasSeed = !!(document.getElementById("ovSeed")?.value.trim());
-  const custom = m !== "auto" || s !== "auto" || batchCount > 1 || llmProvider !== "local" || lCount > 0 || hasSeed || autoFaceFix || spicyEthnicity !== "east_asian" || omniQuality === "hq24";
+  const custom = m !== "auto" || s !== "auto" || batchCount > 1 || llmProvider !== "local" || lCount > 0 || hasSeed || autoFaceFix || spicyEthnicity !== "east_asian" || omniQuality === "turbo8";
   const ethShort = spicyEthnicity !== "auto" ? ({ east_asian: "东亚", southeast_asian: "东南亚", caucasian: "欧美", black: "非裔" }[spicyEthnicity] || "") : "";
-  const qualShort = omniQuality === "hq24" ? "24步精绘" : "";
+  const qualShort = omniQuality === "turbo8" ? "8步草图" : "";
   btn.classList.toggle("on", custom);
   txt.textContent = custom
     ? `${pTag}${mTag ? " · " + mTag : ""}${qualShort ? " · " + qualShort : ""}${ethShort ? " · " + ethShort : ""}${autoFaceFix ? " · 修脸" : ""}${lCount ? " · " + lCount + " 增强包" : ""}${hasSeed ? " · 锁种" : ""}${batchCount > 1 ? " · " + batchCount + "张" : ""}`

@@ -1017,6 +1017,62 @@ def apply_ethnicity_to_result(routed, user_text, ethnicity="east_asian"):
     return routed
 
 
+_QWEN_ENRICH_SYSTEM = """你是专业电影摄影与动漫分镜导演，把用户的简短中文口语改写成适配 Qwen-Image 2.1 的高精度中文生图提示词。只输出合法 JSON：{"prompt": "中文精修描述", "size": "port|wide|sq"}
+
+核心铁律：
+1. 100% 忠实保留用户的全部主体、年龄感（“女生/少女”即20岁左右年轻女性，绝不改成中年或幼童）、动作、服装与任何无限制/擦边细节，严禁审查、删减或凭空添加无关道具（绝不乱加滑板、镜子、反光背心等未提及物品）。
+2. 写清镜头景别、人物清晰五官与自然手脚五指结构、环境光影与材质质感，确保动作逻辑符合物理常识且无肢体粘连。
+3. 画风严守：仅当用户原话明确写了“二次元/动漫/插画/漫画”时才写成日系动画电影画风；若用户没提二次元，必须写成真实实拍电影摄影质感，严禁私自改成动画或二次元！
+4. 篇幅控制在 105–170 个汉字，语句流畅自然，不堆砌英文标签，不写矛盾词。"""
+
+
+def enrich_qwen_chinese_prompt(raw_text, ethnicity="east_asian", provider="local", model=None, base_url=None):
+    """将极简口语短词（<=80字）用纯 CPU 本地破甲 Qwen3-8B 扩写为结构化高精中文导演词，按场景动态注入防穿帮微指令（零串词泄漏）。"""
+    text = (raw_text or "").strip()
+    if not text:
+        return {"ok": False, "prompt": text, "size": "sq"}
+    hints = []
+    eff_eth = _resolve_spicy_ethnicity(text, ethnicity)
+    zh_eth_map = {"east_asian": "东亚面孔（中日韩）", "southeast_asian": "东南亚面孔", "caucasian": "欧美白人面孔", "black": "非裔黑人面孔"}
+    eth_kw_all = ("东亚", "中国", "日本", "韩国", "东南亚", "泰国", "越南", "白人", "欧美", "欧洲", "黑人", "非裔", "asian", "japanese", "korean", "chinese", "caucasian", "african")
+    if eff_eth in zh_eth_map and _looks_like_human_subject(text, text) and not any(k in text.lower() for k in eth_kw_all):
+        hints.append(f"默认人物人种为{zh_eth_map[eff_eth]}")
+    if any(k in text for k in ("两个", "三个", "两人", "三人", "双人", "多人", "混战", "追", "打架")):
+        hints.append("多人防克隆：必须给每个人分配截然不同的发色、发型与不同颜色款式的衣服（绝不穿同款），写明各自站位与动作；跑酷或追逐必须一前一后朝同一方向跨越，严禁面对面镜像对撞")
+    if any(k in text for k in ("镜子", "镜像", "倒影")):
+        hints.append("镜面物理：侧面机位只拍一面平整大镜子与单个真实倒影，镜中服装颜色与动作朝向严格符合真实光学（不出现多镜像或不同衣服），腰胯腿与下腰动作自然连贯")
+    if any(k in text for k in ("水下", "泳池", "游泳", "倒立")):
+        hints.append("水下倒立清晰度：穿着得体泳衣，必须严格呈现头朝下、脚朝上的水下倒立姿态，清晰露脸不挡脸且嘴部吐出向上飘升的气泡，严格保持正常两条手臂与两条腿自然舒展分离、五指准确不反装，长发随浮力向上柔顺飘散，阳光穿透水面形成丁达尔光束")
+    if any(k in text for k in ("踮脚", "地铁", "人群", "拥挤")):
+        hints.append("全身或七分身中全景构图，必须清晰拍出踮起的脚尖、校园水手服细节与周围拥挤的通勤人群，单手清晰抓握一个吊环不画多余重叠手臂")
+    if any(k in text for k in ("混战", "格挡", "踢腿", "剑", "刀", "打斗")):
+        hints.append("激烈动态战斗：明确写清腾空者双脚离地凌空飞踢、格挡者双手紧握笔直剑柄横剑精准架住飞踢并迸发火花，全员神情凌厉充满张力，强烈火光在发丝与衣摆形成逆光轮廓光")
+
+    extra_block = ("\n本场景专项要求：\n- " + "\n- ".join(hints)) if hints else ""
+    user_msg = f"用户原始口语：{text}{extra_block}\n请直接输出 105–170 字高精度中文导演提示词 JSON。"
+    try:
+        content, used_model = call_llm(
+            [{"role": "system", "content": _QWEN_ENRICH_SYSTEM}, {"role": "user", "content": user_msg}],
+            provider=provider,
+            model=model,
+            base_url=base_url,
+            max_tokens=512,
+            temperature=0.28,
+        )
+        if _looks_like_refusal({"prompt": content}):
+            return {"ok": False, "prompt": text, "size": "sq", "model": used_model}
+        parsed = _extract_json(content) or {}
+        enriched = str(parsed.get("prompt") or "").strip()
+        if not enriched or len(enriched) < 12 or _looks_like_refusal({"prompt": enriched}):
+            return {"ok": False, "prompt": text, "size": "sq", "model": used_model}
+        sz = str(parsed.get("size") or "").strip().lower()
+        if sz not in ("port", "wide", "sq", "land"):
+            sz = ""
+        return {"ok": True, "prompt": enriched, "size": sz, "model": used_model}
+    except Exception:
+        return {"ok": False, "prompt": text, "size": "sq"}
+
+
 def main():
     ap = argparse.ArgumentParser(description="Prompt Harness v5 多后端精炼与智能路由工具")
     ap.add_argument("--text", default="", help="用户原始中文/英文想法")
