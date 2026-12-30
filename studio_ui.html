@@ -698,13 +698,36 @@
   .combo-chip .x { width: 16px; height: 16px; border-radius: 50%; border: none; background: transparent; color: var(--ink-3); cursor: pointer; display: grid; place-items: center; }
   .combo-chip .x:hover { background: var(--fill); color: var(--ink); }
   .ref-strip {
-    display: none; align-items: center; justify-content: space-between; gap: 8px;
-    margin-bottom: 8px; padding: 6px 10px; border-radius: 14px;
+    display: none; flex-direction: column; gap: 7px;
+    margin-bottom: 8px; padding: 7px 10px; border-radius: 14px;
     background: var(--white); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
   }
+  .ref-row-main { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
   .ref-left { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; overflow-x: auto; }
-  .ref-left .seg-b { padding: 0 8px; white-space: nowrap; font-size: 11.5px; }
-  .ref-thumb { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; border: 1px solid var(--line); }
+  .ref-strip .seg-b { padding: 0 9px; white-space: nowrap; font-size: 11.5px; }
+  .ref-thumb { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; border: 1px solid var(--line); flex-shrink: 0; }
+  .char-swap-row {
+    display: none; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding-top: 7px; border-top: 1px dashed var(--line-strong);
+  }
+  .char-swap-row.show { display: flex; animation: fadeRise 0.16s var(--ease); }
+  .char-swap-left { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .char-slot {
+    width: 34px; height: 34px; border-radius: 8px; border: 1.5px dashed var(--accent-line);
+    background: var(--surface); display: grid; place-items: center; overflow: hidden;
+    font-size: 14px; color: var(--accent); cursor: pointer; flex-shrink: 0;
+  }
+  .char-slot.filled { border-style: solid; border-color: var(--accent); }
+  .char-slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .swap-pick-btn {
+    height: 26px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink); font-family: inherit; font-size: 11.5px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: all 0.14s ease;
+  }
+  .swap-pick-btn:hover { background: var(--white); border-color: var(--line-strong); }
+  .swap-pick-btn.picking { background: var(--accent); color: #fff; border-color: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+  .sidebar.picking-char .thumb { cursor: crosshair; }
+  .sidebar.picking-char .thumb:hover { box-shadow: 0 0 0 2.5px var(--accent); }
   .ref-next-btn {
     height: 26px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--accent-line);
     background: var(--accent-soft); color: var(--accent); font-size: 11.5px; font-weight: 600;
@@ -1219,7 +1242,10 @@
       <div class="rail-sec-label">模型预设</div>
       <nav class="rail-nav">
         <button class="rail-nav-btn active" data-preset="auto" onclick="applyPresetAuto()">
-          <span>智能自动路由</span><span class="rail-nav-tag">Auto</span>
+          <span>智能自动路由</span><span class="rail-nav-tag">全能</span>
+        </button>
+        <button class="rail-nav-btn" data-preset="qwen_omni" onclick="applyPresetQwenOmni()">
+          <span>Qwen 2.1 全能旗舰</span><span class="rail-nav-tag">8步破甲</span>
         </button>
         <button class="rail-nav-btn" data-preset="auto_spicy" onclick="applyPresetSpicy()">
           <span>破甲擦边路由</span><span class="rail-nav-tag">纯破甲</span>
@@ -1473,7 +1499,8 @@
           <div class="field">
             <label class="field-label">底模选择</label>
             <select id="ovModel" class="field-input" onchange="onModelChange()">
-              <option value="auto">自动选择（省心推荐）</option>
+              <option value="auto">自动选择（默认 Qwen 2.1 全能旗舰）</option>
+              <option value="qwen_omni">Qwen 2.1 全能旗舰（无限制 · 8步 · 原生改图/换角色）</option>
               <option value="auto_spicy">破甲擦边路由（纯离线无限制 · 真人/二次元分流）</option>
               <option value="cyberpony">CyberRealisticPony V9（真人 无限制主力）</option>
               <option value="wai_il">WAI-Illustrious v14（二次元 无限制主力）</option>
@@ -1549,23 +1576,43 @@
         <div id="comboBar" class="combo-bar"></div>
 
         <div id="refStrip" class="ref-strip">
-          <div class="ref-left">
-            <img id="refThumb" class="ref-thumb" src="" />
-            <span id="refLabel" style="font-size:12px;color:var(--ink);font-weight:600;white-space:nowrap;">修改当前图</span>
-            <div class="seg" style="grid-template-columns:repeat(4,auto);width:auto;">
-              <button class="seg-b on" data-rm="img2img" onclick="setRefMode('img2img')" title="以当前图为底稿进行指令修改">改图重绘</button>
-              <button class="seg-b" data-rm="pose" onclick="setRefMode('pose')" title="ControlNet OpenPose 锁姿势">锁姿势</button>
-              <button class="seg-b" data-rm="depth" onclick="setRefMode('depth')" title="ControlNet Depth 锁构图">锁构图</button>
-              <button class="seg-b" data-rm="face" onclick="setRefMode('face')" title="IP-Adapter Plus Face 锁人脸">锁人脸</button>
+          <div class="ref-row-main">
+            <div class="ref-left">
+              <img id="refThumb" class="ref-thumb" src="" />
+              <span id="refLabel" style="font-size:12px;color:var(--ink);font-weight:600;white-space:nowrap;">智能改图</span>
+              <div class="seg" style="grid-template-columns:repeat(5,auto);width:auto;">
+                <button class="seg-b on" data-rm="omni_edit" onclick="setRefMode('omni_edit')" title="Qwen 2.1 Omni 原生多模态指令改图（Nano Banana 级精准遵循，无需调噪）">智能改图</button>
+                <button class="seg-b" data-rm="swap_char" onclick="setRefMode('swap_char')" title="双图一键换角色：保留当前图动作与环境，替换为第二张图的角色">换角色</button>
+                <button class="seg-b" data-rm="img2img" onclick="setRefMode('img2img')" title="经典重绘幅度控制（SDXL / Krea2）">传统重绘</button>
+                <button class="seg-b" data-rm="pose" onclick="setRefMode('pose')" title="ControlNet OpenPose 锁姿势">锁姿势</button>
+                <button class="seg-b" data-rm="face" onclick="setRefMode('face')" title="IP-Adapter Plus Face 锁人脸">锁人脸</button>
+              </div>
+              <div id="refDenoiseSeg" class="seg" style="display:none;grid-template-columns:repeat(3,auto);width:auto;">
+                <button class="seg-b" data-d="0.42" onclick="setDenoise(0.42)" title="轻度修改，最大程度保留原图构图">轻改</button>
+                <button class="seg-b on" data-d="0.58" onclick="setDenoise(0.58)" title="平衡原图结构与新指令改动">推荐</button>
+                <button class="seg-b" data-d="0.78" onclick="setDenoise(0.78)" title="较大幅度重绘画面与构图">大改</button>
+              </div>
+              <button id="refNextBtn" class="ref-next-btn" style="display:none;" onclick="onRefNextStep()"></button>
             </div>
-            <div id="refDenoiseSeg" class="seg" style="grid-template-columns:repeat(3,auto);width:auto;">
-              <button class="seg-b" data-d="0.42" onclick="setDenoise(0.42)" title="轻度修改，最大程度保留原图构图">轻改</button>
-              <button class="seg-b on" data-d="0.58" onclick="setDenoise(0.58)" title="平衡原图结构与新指令改动">推荐</button>
-              <button class="seg-b" data-d="0.78" onclick="setDenoise(0.78)" title="较大幅度重绘画面与构图">大改</button>
-            </div>
-            <button id="refNextBtn" class="ref-next-btn" style="display:none;" onclick="onRefNextStep()"></button>
+            <button id="refExitBtn" class="btn-soft" style="height:26px;padding:0 10px;white-space:nowrap;flex-shrink:0;" onclick="onRefStripExit()">＋ 生成新图</button>
           </div>
-          <button id="refExitBtn" class="btn-soft" style="height:26px;padding:0 10px;white-space:nowrap;flex-shrink:0;" onclick="onRefStripExit()">＋ 生成新图</button>
+          <div id="charSwapRow" class="char-swap-row">
+            <div class="char-swap-left">
+              <span style="font-size:11.5px;color:var(--ink-2);font-weight:600;">替换为角色：</span>
+              <div id="charSlot" class="char-slot" onclick="startPickCharRef()" title="点击后在右侧图库选一张目标角色图">+</div>
+              <button id="pickCharGalBtn" class="swap-pick-btn" onclick="startPickCharRef()">从图库点选</button>
+              <label class="swap-pick-btn" title="上传本地角色参考图">
+                上传角色图
+                <input type="file" accept="image/*" style="display:none;" onchange="uploadCharRef(this.files[0]);this.value=''" />
+              </label>
+              <button id="swapPairBtn" class="swap-pick-btn" style="display:none;" onclick="swapSceneAndChar()" title="互换场景底图与新角色图">⇄ 互换</button>
+            </div>
+            <div class="seg" style="grid-template-columns:repeat(3,auto);width:auto;">
+              <button class="seg-b on" data-sw="full" onclick="setSwapScope('full')" title="整个人替换为新角色，保留原图动作与背景">换整个人</button>
+              <button class="seg-b" data-sw="face" onclick="setSwapScope('face')" title="仅替换五官与发型，保留原图身材与服装">只换脸</button>
+              <button class="seg-b" data-sw="outfit" onclick="setSwapScope('outfit')" title="让新角色穿上原图衣服摆原图姿势">穿原图衣</button>
+            </div>
+          </div>
         </div>
 
         <div class="dock-card">
@@ -1810,7 +1857,10 @@ let lastPreviewSeq = 0;
 let isServerBusy = false;
 let spicyEthnicity = "east_asian";
 let autoFaceFix = false;
-let refMode = "img2img";
+let refMode = "omni_edit";
+let charRefRel = "";
+let swapScope = "full";
+let pickingCharRef = false;
 let galleryLimit = 120;
 let galleryTotal = 0;
 let galleryHasMore = false;
@@ -2016,27 +2066,102 @@ function syncComposerContext() {
       }
       if (lbl) {
         lbl.textContent = {
-          img2img: isAutoEdit ? "修改当前图" : "参考图重绘",
+          omni_edit: isAutoEdit ? "智能改图" : "多模态参考",
+          swap_char: "双图换角色",
+          img2img: isAutoEdit ? "传统重绘" : "参考图重绘",
           pose: isAutoEdit ? "当前图·锁姿势" : "锁姿势 (OpenPose)",
           depth: isAutoEdit ? "当前图·锁构图" : "锁构图 (Depth)",
           face: isAutoEdit ? "当前图·锁人脸" : "锁人脸 (IP-Adapter)",
-        }[refMode] || "修改当前图";
+        }[refMode] || "智能改图";
       }
+      const swapRow = document.getElementById("charSwapRow");
+      if (swapRow) swapRow.classList.toggle("show", refMode === "swap_char");
+      const dSeg = document.getElementById("refDenoiseSeg");
+      if (dSeg) dSeg.style.display = refMode === "img2img" ? "grid" : "none";
+      const slot = document.getElementById("charSlot");
+      const swapPair = document.getElementById("swapPairBtn");
+      if (slot) {
+        if (charRefRel) {
+          slot.classList.add("filled");
+          slot.innerHTML = `<img src="/img_thumb/${encodeURI(charRefRel)}" alt="新角色" />`;
+        } else {
+          slot.classList.remove("filled");
+          slot.textContent = "+";
+        }
+      }
+      if (swapPair) swapPair.style.display = (refMode === "swap_char" && charRefRel) ? "inline-flex" : "none";
       if (exitBtn) {
         exitBtn.textContent = isAutoEdit ? "＋ 生成新图" : "取消参考";
         exitBtn.title = isAutoEdit ? "清空当前图片上下文，回到空白画布生成新图 (Alt+N)" : "取消外部参考图";
       }
     } else {
       strip.style.display = "none";
+      setPickingCharRef(false);
     }
   }
 
   const goBtn = document.getElementById("goBtn");
   if (goBtn && !isServerBusy) {
-    goBtn.textContent = effRef ? "修改此图" : "生成";
-    goBtn.title = effRef ? "按 Enter 基于当前图修改（完成后自动展示左改前 / 右改后）" : "按 Enter 直接生成新图";
+    goBtn.textContent = !effRef ? "生成" : (refMode === "swap_char" ? "开始换角色" : (refMode === "omni_edit" ? "智能改图" : "修改此图"));
+    goBtn.title = !effRef
+      ? "按 Enter 直接生成新图"
+      : (refMode === "swap_char" ? "点击或按 Enter 一键将当前图人物替换为右侧新角色" : "按 Enter 基于当前图修改（完成后自动展示左改前 / 右改后）");
   }
   updatePromptPlaceholder();
+}
+
+function setPickingCharRef(on) {
+  pickingCharRef = Boolean(on);
+  document.getElementById("sidebar")?.classList.toggle("picking-char", pickingCharRef);
+  const pb = document.getElementById("pickCharGalBtn");
+  if (pb) {
+    pb.classList.toggle("picking", pickingCharRef);
+    pb.textContent = pickingCharRef ? "请点右侧图库..." : (charRefRel ? "更换角色图" : "从图库点选");
+  }
+}
+
+function startPickCharRef() {
+  if (refMode !== "swap_char") setRefMode("swap_char");
+  setPickingCharRef(!pickingCharRef);
+  if (pickingCharRef) toast("请在右侧图库中点击一张要替换进去的新角色图片", "ok");
+}
+
+function setSwapScope(sc) {
+  swapScope = sc || "full";
+  document.querySelectorAll(".seg-b[data-sw]").forEach(b => b.classList.toggle("on", b.dataset.sw === swapScope));
+}
+
+function swapSceneAndChar() {
+  const eff = getEffectiveRef();
+  if (!eff || !charRefRel) return;
+  const oldScene = eff;
+  const oldChar = charRefRel;
+  charRefRel = oldScene;
+  if (refRel) {
+    refRel = oldChar;
+    syncComposerContext();
+  } else {
+    showImage(oldChar);
+    charRefRel = oldScene;
+    syncComposerContext();
+  }
+  toast("已互换场景底图与目标角色图", "ok");
+}
+
+async function uploadCharRef(file) {
+  if (!file) return;
+  const buf = await file.arrayBuffer();
+  const res = await fetch("/api/upload_ref", {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: buf,
+  }).then(r => r.json());
+  if (!res.ok || !res.file) { toast(res.error || "上传失败", "err"); return; }
+  charRefRel = res.file;
+  setPickingCharRef(false);
+  if (refMode !== "swap_char") setRefMode("swap_char");
+  syncComposerContext();
+  toast("已载入目标角色图，可直接点「开始换角色」", "ok");
 }
 
 function startNewCreation(silent = false) {
@@ -2045,6 +2170,8 @@ function startNewCreation(silent = false) {
   currentMeta = null;
   refRel = "";
   refNextTarget = "";
+  charRefRel = "";
+  setPickingCharRef(false);
   compareView = "off";
   compareBeforeRel = "";
   activeChar = null;
@@ -2508,7 +2635,15 @@ function applyPresetAuto() {
   document.getElementById("ovModel").value = "auto";
   selectedLoras = [];
   renderLoraChips(); renderLoraPicker(); updateOverrideBadge(); syncPresetRail();
-  toast("已切换为智能自动路由", "ok");
+  toast("已切换为智能自动路由（默认 Qwen 2.1 全能旗舰 8 步直出）", "ok");
+}
+function applyPresetQwenOmni() {
+  document.getElementById("ovModel").value = "qwen_omni";
+  selectedLoras = [];
+  renderLoraChips(); renderLoraPicker(); updateOverrideBadge(); syncPresetRail();
+  setMascotMood("idle", "已启用 Qwen 2.1 全能旗舰：原生 8B 视觉语言理解中文，8 步极速且支持双图一键换角色！", "全能旗舰", 4200);
+  toast("已启用 Qwen 2.1 全能旗舰（无限制 Omni v0.2 · 8 步高遵循）", "ok");
+  promptEl.focus();
 }
 function applyPresetSpicy() {
   document.getElementById("ovModel").value = "auto_spicy";
@@ -2626,10 +2761,9 @@ function setDenoise(v) {
 }
 
 function setRefMode(m) {
-  refMode = m || "img2img";
+  refMode = m || "omni_edit";
   document.querySelectorAll(".seg-b[data-rm]").forEach(b => b.classList.toggle("on", b.dataset.rm === refMode));
-  const dSeg = document.getElementById("refDenoiseSeg");
-  if (dSeg) dSeg.style.display = refMode === "img2img" ? "flex" : "none";
+  if (refMode !== "swap_char") setPickingCharRef(false);
   syncComposerContext();
 }
 
@@ -2710,9 +2844,9 @@ function updateOverrideBadge() {
   const txt = document.getElementById("advText");
   const pTag = { minimax: "云端精修", local: "本地破甲", direct: "直接出图" }[llmProvider] || "本地破甲";
   const mTag = {
-    auto: "", auto_spicy: "破甲擦边路由", cyberpony: "CyberPony真人", wai_il: "WAI二次元", realvisxl: "RealVisXL真人",
+    auto: "", qwen_omni: "Qwen2.1全能", auto_spicy: "破甲擦边路由", cyberpony: "CyberPony真人", wai_il: "WAI二次元", realvisxl: "RealVisXL真人",
     flux3: "FLUX3有限制", anime25d: "2.5D无限制", anima: "Anima无限制",
-    zit: "ZIT极速", krea2: "Krea2真人", qwen21: "Qwen有限制", h3_video: "视频分镜"
+    zit: "ZIT极速", krea2: "Krea2真人", qwen21: "Qwen2.1原版", h3_video: "视频分镜"
   }[m] || m;
   const lCount = selectedLoras.length;
   const hasSeed = !!(document.getElementById("ovSeed")?.value.trim());
@@ -2758,8 +2892,14 @@ function updatePromptPlaceholder() {
   const effRef = getEffectiveRef();
   if (refNextTarget === "characters" && !activeChar) {
     promptEl.placeholder = "输入想换进去的角色和背景，或点上方「去选要换的角色 →」";
+  } else if (effRef && refMode === "swap_char") {
+    promptEl.placeholder = charRefRel
+      ? "可留空直接按 Enter 开始换角色，或补充微调要求（如：改为微笑、背景更暗）"
+      : "先点上方「从图库点选」或「上传角色图」选定新角色，再点「开始换角色」";
   } else if (effRef) {
-    promptEl.placeholder = "输入对当前图的修改指令（如：换黑色皮衣、背景改雨夜），Enter 立即改图";
+    promptEl.placeholder = refMode === "omni_edit"
+      ? "输入对当前图的精准修改指令（如：换黑色连裤袜、改为雨夜背景、左手拿咖啡），Enter 智能改图"
+      : "输入对当前图的修改指令（如：换黑色皮衣、背景改雨夜），Enter 立即改图";
   } else if (activeChar || activeStyle) {
     promptEl.placeholder = "可继续补充中文场景/动作/表情（也可留空直接按 Enter 生成）";
   } else if (document.getElementById("ovModel")?.value === "auto_spicy") {
@@ -3584,6 +3724,14 @@ function toggleSelectAll() {
 
 function onThumbClick(rel, ev) {
   if (suppressNextThumbClick) { suppressNextThumbClick = false; return; }
+  if (pickingCharRef) {
+    if (isVideoFile(rel)) { toast("角色参考图仅支持图片", "err"); return; }
+    charRefRel = rel;
+    setPickingCharRef(false);
+    syncComposerContext();
+    toast("已选定新角色图，直接点「开始换角色」即可生成！", "ok");
+    return;
+  }
   if (galSelectMode || (ev && ev.shiftKey)) {
     if (!galSelectMode) galSelectMode = true;
     toggleSelectItem(rel, !!(ev && ev.shiftKey));
@@ -4017,10 +4165,16 @@ function buildComposedPrompt() {
 
 async function generate() {
   const prompt = buildComposedPrompt().trim();
-  if (!prompt) { toast("请先输入画面描述，或点「灵感」选角色 / 画风", "err"); promptEl.focus(); return; }
+  const effectiveRef = getEffectiveRef();
+  const isSwap = Boolean(effectiveRef && refMode === "swap_char");
+  if (isSwap && !charRefRel) {
+    toast("请先点击上方「从图库点选」或「上传角色图」选定要替换的新角色", "err");
+    startPickCharRef();
+    return;
+  }
+  if (!prompt && !isSwap) { toast("请先输入画面描述，或点「灵感」选角色 / 画风", "err"); promptEl.focus(); return; }
   document.getElementById("advPopover").classList.remove("open");
   document.getElementById("helpPop").classList.remove("open");
-  const effectiveRef = getEffectiveRef();
   const res = await fetch("/api/generate", {
     method: "POST",
     headers: {"Content-Type": "application/json"},
@@ -4035,6 +4189,8 @@ async function generate() {
       local_model: document.getElementById("localModel").value.trim(),
       ref_file: effectiveRef,
       ref_mode: refMode,
+      char_ref_file: isSwap ? charRefRel : "",
+      swap_scope: swapScope,
       denoise: refDenoise,
       loras: selectedLoras,
       seed: (document.getElementById("ovSeed")?.value || "").trim(),
@@ -4237,7 +4393,7 @@ async function poll() {
       goBtn.disabled = false;
       goBtn.classList.toggle("queue-mode", isServerBusy);
       const hasRef = Boolean(getEffectiveRef());
-      goBtn.textContent = isServerBusy ? "+ 入队" : (hasRef ? "修改此图" : "生成");
+      goBtn.textContent = isServerBusy ? "+ 入队" : (!hasRef ? "生成" : (refMode === "swap_char" ? "开始换角色" : (refMode === "omni_edit" ? "智能改图" : "修改此图")));
       goBtn.title = isServerBusy
         ? "当前正在出图，点击或按 Enter 可继续加入队列连发"
         : (hasRef ? "按 Enter 基于当前图修改（完成后自动展示左改前 / 右改后）" : "按 Enter 直接生成新图");

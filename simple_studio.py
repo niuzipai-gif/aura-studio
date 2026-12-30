@@ -75,6 +75,7 @@ os.makedirs(os.path.dirname(HISTORY_PATH), exist_ok=True)
 os.makedirs(ASSET_THUMB_DIR, exist_ok=True)
 
 MODEL_MAP = {
+    "qwen_omni": {"name": "Qwen 2.1 全能旗舰（无限制 · 8步）", "steps": 8, "cfg": 1.0},
     "cyberpony": {"name": "CyberRealisticPony V9（真人 无限制主力）", "steps": 28, "cfg": 6.0},
     "wai_il": {"name": "WAI-Illustrious v14（二次元 无限制主力）", "steps": 26, "cfg": 5.5},
     "realvisxl": {"name": "RealVisXL V5.0（真人 摄影无限制）", "steps": 28, "cfg": 5.5},
@@ -83,7 +84,7 @@ MODEL_MAP = {
     "krea2": {"name": "Krea 2 Turbo（真人 需LoRA解锁）", "steps": 8, "cfg": 1.0},
     "zit": {"name": "Z-Image Turbo（真人 极速写实）", "steps": 8, "cfg": 1.0},
     "flux3": {"name": "FLUX 3 Klein（通用 有限制）", "steps": 4, "cfg": 1.0},
-    "qwen21": {"name": "Qwen-Image 2.1（排版 有限制）", "steps": 20, "cfg": 3.5},
+    "qwen21": {"name": "Qwen-Image 2.1（原生多模态）", "steps": 20, "cfg": 3.5},
 }
 
 SIZE_MAP = {
@@ -172,8 +173,8 @@ ARCH_TO_MODELS = {
     "anima": ["anima"],
     "flux": ["flux3"],
     "zit": ["zit"],
-    "qwen": ["qwen21"],
-    "unknown": ["cyberpony", "wai_il", "realvisxl", "anime25d", "anima", "krea2", "zit", "flux3", "qwen21"],
+    "qwen": ["qwen_omni", "qwen21"],
+    "unknown": ["qwen_omni", "cyberpony", "wai_il", "realvisxl", "anime25d", "anima", "krea2", "zit", "flux3", "qwen21"],
 }
 ARCH_LABELS = {
     "krea2": "Krea 2",
@@ -1040,8 +1041,95 @@ def _sync_comfy_output(rel_out):
     return rel_out
 
 
-def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_input_name=None, denoise=1.0, loras=None, use_pag=False, ref_mode="img2img"):
-    """严格对齐 ComfyUI 官方 Blueprint 节点配方：支持 CLIPSetLastLayer(-2)、ModelSamplingAuraFlow、PAG、ControlNet Union(OpenPose/Depth)、IP-Adapter Face 与最多 3 个 LoRA。"""
+def _has_qwen_omni_stack():
+    """检查 Qwen-Image 2.1 + Qwen3-VL 8B + 64-ch VAE + Uncensored Omni v0.2 8步 LoRA 是否齐备。"""
+    m = os.path.join(COMFY_DIR, "models")
+    return all(os.path.isfile(p) for p in (
+        os.path.join(m, "diffusion_models", "qwen_image_2.1_int8_convrot.safetensors"),
+        os.path.join(m, "text_encoders", "qwen3vl_8b_w4a8.safetensors"),
+        os.path.join(m, "vae", "qwen_image_2.1_vae_bf16.safetensors"),
+        os.path.join(m, "loras", "qwen", "chatrlabs-omni-lora-v0.2-bf16.safetensors"),
+        os.path.join(m, "loras", "qwen", "chatrlabs-omni-turbo-v0.2-8step-fp32.safetensors"),
+    ))
+
+
+def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_input_name=None, denoise=1.0, loras=None, use_pag=False, ref_mode="img2img", char_input_name=None):
+    """严格对齐 ComfyUI 官方 Blueprint 节点配方：新增 Qwen 2.1 Omni v0.2 原生多图编辑/双图换角色，并兼容 CLIPSetLastLayer(-2)、PAG、ControlNet Union 与 IP-Adapter。"""
+    if model_id in ("qwen_omni", "qwen21"):
+        use_omni = (model_id == "qwen_omni") and _has_qwen_omni_stack()
+        use_turbo = use_omni and int(steps) <= 12
+        wf = {
+            "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "qwen_image_2.1_int8_convrot.safetensors", "weight_dtype": "default"}},
+            "6": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen3vl_8b_w4a8.safetensors", "type": "qwen_image", "device": "default"}},
+            "7": {"class_type": "VAELoader", "inputs": {"vae_name": "qwen_image_2.1_vae_bf16.safetensors"}},
+        }
+        m_ref = ["1", 0]
+        if use_omni:
+            wf["2"] = {
+                "class_type": "LoraLoaderBypassModelOnly",
+                "inputs": {"model": m_ref, "lora_name": r"qwen\chatrlabs-omni-lora-v0.2-bf16.safetensors", "strength_model": 1.0},
+            }
+            m_ref = ["2", 0]
+            if use_turbo:
+                wf["3"] = {
+                    "class_type": "LoraLoaderBypassModelOnly",
+                    "inputs": {"model": m_ref, "lora_name": r"qwen\chatrlabs-omni-turbo-v0.2-8step-fp32.safetensors", "strength_model": 1.0},
+                }
+                m_ref = ["3", 0]
+        for idx, lr in enumerate([x for x in (loras or []) if x and x.get("name")][:2]):
+            if "chatrlabs-omni" in lr["name"].lower():
+                continue
+            nid = str(101 + idx)
+            wf[nid] = {
+                "class_type": "LoraLoaderBypassModelOnly",
+                "inputs": {"model": m_ref, "lora_name": lr["name"], "strength_model": max(0.05, min(1.5, float(lr.get("strength") or 0.75)))},
+            }
+            m_ref = [nid, 0]
+        wf["4"] = {"class_type": "QwenImage21Cache", "inputs": {"model": m_ref, "device": "auto", "dtype": "default"}}
+        wf["5"] = {
+            "class_type": "ModelSamplingFlux",
+            "inputs": {"model": ["4", 0], "max_shift": 0.6935483870967742, "base_shift": 0.5, "width": w, "height": h},
+        }
+        enc_in = {
+            "clip": ["6", 0],
+            "prompt": prompt,
+            "negative_prompt": neg_prompt or "",
+            "vae": ["7", 0],
+            "resolution": 1024,
+            "targets": 1,
+        }
+        if ref_input_name:
+            wf["20"] = {"class_type": "LoadImage", "inputs": {"image": ref_input_name}}
+            enc_in["images.image_1"] = ["20", 0]
+        if char_input_name:
+            wf["21"] = {"class_type": "LoadImage", "inputs": {"image": char_input_name}}
+            enc_in["images.image_2"] = ["21", 0]
+        wf["8"] = {"class_type": "TextEncodeQwenImage21", "inputs": enc_in}
+        if ref_input_name:
+            latent_ref = ["8", 2]
+        else:
+            wf["19"] = {"class_type": "EmptyLatentImage", "inputs": {"width": w, "height": h, "batch_size": 1}}
+            latent_ref = ["19", 0]
+        wf["9"] = {
+            "class_type": "KSampler",
+            "inputs": {
+                "model": ["5", 0],
+                "positive": ["8", 0],
+                "negative": ["8", 1],
+                "latent_image": latent_ref,
+                "seed": seed,
+                "steps": int(steps),
+                "cfg": 1.0 if use_turbo else float(cfg),
+                "sampler_name": "er_sde",
+                "scheduler": "simple",
+                "denoise": 1.0,
+            },
+        }
+        wf["10"] = {"class_type": "VAEDecode", "inputs": {"samples": ["9", 0], "vae": ["7", 0]}}
+        prefix = "Auto_QwenSwap" if char_input_name else ("Auto_QwenEdit" if ref_input_name else ("Auto_QwenOmni" if use_omni else "Auto_Qwen21"))
+        wf["11"] = {"class_type": "SaveImage", "inputs": {"images": ["10", 0], "filename_prefix": prefix}}
+        return wf
+
     is_img2img = bool(ref_input_name and ref_mode == "img2img")
     d = float(denoise) if is_img2img else 1.0
     is_ckpt = model_id in ("cyberpony", "wai_il", "realvisxl", "anime25d")
@@ -1731,7 +1819,7 @@ def list_gallery(limit=120):
     return list_gallery_items(limit)["files"]
 
 
-def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_rel=None, denoise=0.65, route_meta=None, loras=None, fixed_seed=None, override_steps=None, override_cfg=None, use_pag=False, auto_face_fix=False, ref_mode="img2img"):
+def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_rel=None, denoise=0.65, route_meta=None, loras=None, fixed_seed=None, override_steps=None, override_cfg=None, use_pag=False, auto_face_fix=False, ref_mode="img2img", char_ref_rel=None):
     if not ensure_comfy_started():
         raise RuntimeError("未能启动本机 ComfyUI 引擎（8188 端口）")
 
@@ -1740,6 +1828,7 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
     use_steps = int(override_steps) if override_steps else model_cfg["steps"]
     use_cfg = float(override_cfg) if (override_cfg is not None and override_cfg != "") else model_cfg["cfg"]
     ref_input = _stage_ref_image(ref_rel) if ref_rel else None
+    char_input = _stage_ref_image(char_ref_rel) if char_ref_rel else None
     last_out = ""
     completed = 0
     for i in range(batch):
@@ -1748,9 +1837,15 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
         seed = (int(fixed_seed) + i) if (fixed_seed is not None and int(fixed_seed) > 0) else random.randint(1, 2_000_000_000)
         wf = build_workflow(
             target, prompt, neg, size_cfg["w"], size_cfg["h"], seed,
-            use_steps, use_cfg, ref_input_name=ref_input, denoise=denoise, loras=loras, use_pag=use_pag, ref_mode=ref_mode,
+            use_steps, use_cfg, ref_input_name=ref_input, denoise=denoise, loras=loras, use_pag=use_pag, ref_mode=ref_mode, char_input_name=char_input,
         )
-        mode_tag = {"pose": "锁姿势出图", "depth": "锁构图出图", "face": "锁人脸出图"}.get(ref_mode, "以图生图") if ref_input else "出图"
+        mode_tag = {
+            "swap_char": "双图换角色",
+            "omni_edit": "多模态智能改图",
+            "pose": "锁姿势出图",
+            "depth": "锁构图出图",
+            "face": "锁人脸出图",
+        }.get(ref_mode, "以图生图") if ref_input else "出图"
         lora_tag = f" · {len(loras)} LoRA" if loras else ""
         tag = f"（第 {i+1}/{batch} 张）" if batch > 1 else ""
         _reset_progress()
@@ -1838,10 +1933,12 @@ def run_smart_job(params):
         local_url = (params.get("local_url") or "").strip() or None
         local_model = (params.get("local_model") or "").strip() or None
         ref_rel = (params.get("ref_file") or "").strip() or None
-        ref_mode = (params.get("ref_mode") or "img2img").strip().lower()
-        if ref_mode not in ("img2img", "pose", "depth", "face"):
-            ref_mode = "img2img"
-        denoise = float(params.get("denoise") or 0.65)
+        char_ref_rel = (params.get("char_ref_file") or "").strip() or None
+        swap_scope = (params.get("swap_scope") or "full").strip().lower()
+        ref_mode = (params.get("ref_mode") or "omni_edit").strip().lower()
+        if ref_mode not in ("omni_edit", "swap_char", "img2img", "pose", "depth", "face"):
+            ref_mode = "omni_edit" if ref_rel else "img2img"
+        denoise = float(params.get("denoise") or 0.58)
         raw_loras = params.get("loras") or []
         raw_seed = str(params.get("seed") or "").strip()
         fixed_seed = int(raw_seed) if raw_seed.isdigit() and int(raw_seed) > 0 else None
@@ -1870,40 +1967,104 @@ def run_smart_job(params):
             STATE["stage"] = 1
             STATE["msg"] = f"{provider_label} 正在处理提示词..."
 
-        # 仅 local 模式或纯破甲路由才拉起本地破甲 8B；direct 模式 100% 零 LLM 真正直连透传！
-        need_local_llm = is_spicy_route or (llm_provider == "local")
-        if need_local_llm:
-            ensure_local_llm_started(local_url)
+        has_omni = _has_qwen_omni_stack()
+        low_raw = raw_text.lower()
+        wants_video = override_model == "h3_video" or (
+            override_model == "auto" and any(k in low_raw for k in ("视频", "动起来", "运镜", "短片", "5秒"))
+        )
+        # 1) 原生多模态「双图换角色 / 智能指令改图 / Qwen 2.1 全能旗舰」零外部 LLM 直通：
+        #    直接把原生中文/英文指令交给 Qwen3-VL-8B 视觉语言大模型，消除 8B 二次翻译失真，精准度直逼 Nano Banana！
+        use_native_omni = has_omni and not wants_video and (
+            (ref_rel and ref_mode == "swap_char" and char_ref_rel)
+            or (ref_rel and ref_mode == "omni_edit")
+            or (override_model == "qwen_omni")
+            or (override_model == "auto" and not ref_rel and llm_provider != "minimax")
+        )
 
-        # 改图上下文画风继承：在自动路由下修改已有图片时，默认保留原图底模画风（防止把真人照误改绘成二次元）
-        effective_override = override_model
-        if ref_rel and override_model == "auto":
-            src_meta = load_history().get(ref_rel) or {}
-            src_target = (src_meta.get("target") or "").strip()
-            low_raw = raw_text.lower()
-            wants_style_flip = any(k in low_raw for k in ("转二次元", "变二次元", "转动漫", "转真人", "变真人", "写实化"))
-            if src_target in MODEL_MAP and not wants_style_flip:
-                effective_override = src_target
+        if use_native_omni:
+            with STATE_LOCK:
+                STATE["stage"] = 1
+                STATE["msg"] = "Qwen3-VL-8B 多模态引擎直连编译中（零二次翻译失真）..."
+            if ref_rel and ref_mode == "swap_char" and char_ref_rel:
+                extra = f"额外要求：{raw_text}" if raw_text else ""
+                if swap_scope == "face":
+                    final_prompt = f"严格保持<image1>中的身体姿势、服装、镜头角度、场景环境与光影完全不变，仅将<image1>中人物的脸部五官、神态与发型自然替换为<image2>中的角色，肤色与受光完美融合。{extra}"
+                    reason_txt = "Qwen 2.1 Omni · 双图只换脸"
+                elif swap_scope == "outfit":
+                    final_prompt = f"让<image2>中的角色穿着<image1>中的完整服装、摆出<image1>中的准确人体姿势并置身于<image1>的场景与光影中，100% 保留<image2>的面容五官、发色发型与身份特征。{extra}"
+                    reason_txt = "Qwen 2.1 Omni · 换角色穿原图衣"
+                else:
+                    final_prompt = f"将<image1>中的人物完全替换为<image2>中的角色，精准保留<image2>的面容五官、瞳色、发型发色与角色身份特征，同时严格保持<image1>的人体姿势、动作、服装轮廓、手部道具、镜头角度、背景环境与光影完全不变。{extra}"
+                    reason_txt = "Qwen 2.1 Omni · 双图一键换角色"
+                und_txt = f"双图换角色（底图 <image1> + 角色 <image2>）{(' · ' + raw_text[:28]) if raw_text else ''}"
+            elif ref_rel and ref_mode == "omni_edit":
+                if "<image1>" in raw_text:
+                    final_prompt = raw_text
+                else:
+                    final_prompt = f"基于<image1>进行精准图像编辑：{raw_text}。除指令明确要求修改的部分外，严格保持<image1>原有的人物身份、构图、背景与自然光影一致。"
+                reason_txt = "Qwen 2.1 Omni · 原生多模态改图"
+                und_txt = f"多模态指令改图：{raw_text[:48]}"
+            else:
+                final_prompt = raw_text
+                if llm_provider != "direct" and ethnicity != "auto" and prompt_harness._looks_like_human_subject(raw_text, raw_text):
+                    eff_eth = prompt_harness._resolve_spicy_ethnicity(raw_text, ethnicity)
+                    zh_eth_map = {"east_asian": "东亚面孔", "southeast_asian": "东南亚面孔", "caucasian": "欧美白人面孔", "black": "非裔黑人面孔"}
+                    eth_kw_all = ("东亚", "中国", "日本", "韩国", "东南亚", "泰国", "越南", "白人", "欧美", "欧洲", "黑人", "非裔", "asian", "japanese", "korean", "chinese", "caucasian", "african")
+                    if eff_eth in zh_eth_map and not any(k in low_raw for k in eth_kw_all):
+                        final_prompt = f"{zh_eth_map[eff_eth]}，{final_prompt}"
+                reason_txt = "Qwen 2.1 全能旗舰 · 8步高遵循直出"
+                und_txt = f"Qwen3-VL-8B 原生理解直出：{raw_text[:48]}"
 
-        if is_spicy_route:
-            routed = prompt_harness.route_spicy_uncensored(
-                raw_text, model=local_model, base_url=local_url, ethnicity=ethnicity
-            )
-        elif effective_override == "auto":
-            routed = prompt_harness.route_and_refine(
-                raw_text, provider=llm_provider, model=local_model, base_url=local_url
-            )
-            if llm_provider != "direct":
-                routed = prompt_harness.apply_ethnicity_to_result(routed, raw_text, ethnicity=ethnicity)
+            inferred_size = "sq"
+            if any(k in low_raw for k in ("竖图", "竖屏", "全身", "半身", "人像", "写真", "少女", "美女", "女生", "御姐", "立绘")):
+                inferred_size = "port"
+            elif any(k in low_raw for k in ("横图", "横屏", "宽屏", "电影画面", "风景", "全景")):
+                inferred_size = "wide"
+            routed = {
+                "ok": True,
+                "provider": "qwen_omni_native",
+                "media": "image",
+                "target": "qwen_omni",
+                "model": "qwen3vl_8b_w4a8",
+                "size": override_size if override_size != "auto" else inferred_size,
+                "reason": reason_txt,
+                "understanding": und_txt,
+                "prompt": final_prompt,
+                "negative": "",
+            }
         else:
-            routed = prompt_harness.refine_prompt(
-                raw_text, target=effective_override, provider=llm_provider, model=local_model, base_url=local_url
-            )
-            routed["media"] = "video" if effective_override == "h3_video" else "image"
-            routed["size"] = override_size if override_size != "auto" else "sq"
-            routed["reason"] = "改图沿用原图底模" if (override_model == "auto" and ref_rel) else "手动指定模型"
-            if llm_provider != "direct":
-                routed = prompt_harness.apply_ethnicity_to_result(routed, raw_text, ethnicity=ethnicity)
+            # 仅 local 模式或纯破甲路由才拉起本地破甲 8B；direct 模式 100% 零 LLM 真正直连透传！
+            need_local_llm = is_spicy_route or (llm_provider == "local")
+            if need_local_llm:
+                ensure_local_llm_started(local_url)
+
+            effective_override = override_model
+            if ref_rel and override_model == "auto":
+                src_meta = load_history().get(ref_rel) or {}
+                src_target = (src_meta.get("target") or "").strip()
+                wants_style_flip = any(k in low_raw for k in ("转二次元", "变二次元", "转动漫", "转真人", "变真人", "写实化"))
+                if src_target in MODEL_MAP and not wants_style_flip:
+                    effective_override = src_target
+
+            if is_spicy_route:
+                routed = prompt_harness.route_spicy_uncensored(
+                    raw_text, model=local_model, base_url=local_url, ethnicity=ethnicity
+                )
+            elif effective_override == "auto":
+                routed = prompt_harness.route_and_refine(
+                    raw_text, provider=llm_provider, model=local_model, base_url=local_url
+                )
+                if llm_provider != "direct":
+                    routed = prompt_harness.apply_ethnicity_to_result(routed, raw_text, ethnicity=ethnicity)
+            else:
+                routed = prompt_harness.refine_prompt(
+                    raw_text, target=effective_override, provider=llm_provider, model=local_model, base_url=local_url
+                )
+                routed["media"] = "video" if effective_override == "h3_video" else "image"
+                routed["size"] = override_size if override_size != "auto" else "sq"
+                routed["reason"] = "改图沿用原图底模" if (override_model == "auto" and ref_rel) else "手动指定模型"
+                if llm_provider != "direct":
+                    routed = prompt_harness.apply_ethnicity_to_result(routed, raw_text, ethnicity=ethnicity)
 
         target = routed["target"]
         # ControlNet Union ProMax 与 IP-Adapter Plus Face 专适 SDXL 架构：若路由选到了非 SDXL 底模则平滑切至无限制 SDXL 主力
@@ -1980,6 +2141,7 @@ def run_smart_job(params):
         LAST_RUN = {
             "target": target, "prompt": routed["prompt"], "neg": final_neg,
             "size_id": size_id, "raw_text": raw_text, "ref_rel": ref_rel, "ref_mode": ref_mode,
+            "char_ref_rel": char_ref_rel,
             "denoise": denoise, "route_meta": route_info, "loras": safe_loras,
             "override_steps": override_steps, "override_cfg": override_cfg,
             "use_pag": is_spicy_route, "auto_face_fix": auto_face_fix,
@@ -1988,7 +2150,7 @@ def run_smart_job(params):
             target, routed["prompt"], final_neg, size_id, batch, t0,
             raw_text=raw_text, ref_rel=ref_rel, denoise=denoise, route_meta=route_info, loras=safe_loras,
             fixed_seed=fixed_seed, override_steps=override_steps, override_cfg=override_cfg,
-            use_pag=is_spicy_route, auto_face_fix=auto_face_fix, ref_mode=ref_mode,
+            use_pag=is_spicy_route, auto_face_fix=auto_face_fix, ref_mode=ref_mode, char_ref_rel=char_ref_rel,
         )
     except Exception as e:
         with STATE_LOCK:
@@ -2006,8 +2168,9 @@ def run_reroll_job():
         _run_comfy_batch(
             cfg["target"], cfg["prompt"], cfg["neg"], cfg["size_id"], 1, t0,
             raw_text=cfg.get("raw_text", ""), ref_rel=cfg.get("ref_rel"),
-            denoise=cfg.get("denoise", 0.65), route_meta=cfg.get("route_meta"), loras=cfg.get("loras"),
+            denoise=cfg.get("denoise", 0.58), route_meta=cfg.get("route_meta"), loras=cfg.get("loras"),
             override_steps=cfg.get("override_steps"), override_cfg=cfg.get("override_cfg"),
+            ref_mode=cfg.get("ref_mode", "omni_edit"), char_ref_rel=cfg.get("char_ref_rel"),
         )
     except Exception as e:
         with STATE_LOCK:
