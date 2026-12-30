@@ -715,9 +715,19 @@
   .char-slot {
     width: 34px; height: 34px; border-radius: 8px; border: 1.5px dashed var(--accent-line);
     background: var(--surface); display: grid; place-items: center; overflow: hidden;
-    font-size: 14px; color: var(--accent); cursor: pointer; flex-shrink: 0;
+    font-size: 14px; color: var(--accent); cursor: pointer; flex-shrink: 0; transition: all 0.14s ease;
   }
   .char-slot.filled { border-style: solid; border-color: var(--accent); }
+  .char-slot.drag { background: var(--accent-soft); border-color: var(--accent); transform: scale(1.06); }
+  .char-swap-opts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .q-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 2px; }
+  .q-pill {
+    height: 25px; border-radius: 7px; border: 1px solid var(--line);
+    background: var(--white); color: var(--ink-2); font-family: inherit; font-size: 11px; font-weight: 500;
+    cursor: pointer; transition: all 0.14s ease; padding: 0 4px;
+  }
+  .q-pill:hover { border-color: var(--line-strong); color: var(--ink); }
+  .q-pill.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); font-weight: 600; }
   .char-slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .swap-pick-btn {
     height: 26px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--line);
@@ -1274,6 +1284,11 @@
         <button class="eth-pill" data-eth="black" onclick="setEthnicity('black')" title="黑人 / 非裔深肤高光">非裔</button>
         <button class="eth-pill" data-eth="auto" onclick="setEthnicity('auto')" title="不锁定人种，完全随提示词">自由</button>
       </div>
+      <div class="spicy-sub-title" style="margin-top:4px;"><span>全能出图档位</span><span id="omniQualHint">8步极速</span></div>
+      <div class="q-seg">
+        <button class="q-pill on" data-oq="turbo8" onclick="setOmniQuality('turbo8')" title="8 步 Turbo LoRA（~6s），日常极速试错与改图">极速 8 步</button>
+        <button class="q-pill" data-oq="hq24" onclick="setOmniQuality('hq24')" title="24 步 Standard Omni v0.2（~22s，CFG=4.5），极致微距毛孔与电影质感">精绘 24 步</button>
+      </div>
       <button id="autoFaceFixBtn" class="facefix-toggle" onclick="toggleAutoFaceFix()">
         <span>出图自动修脸 (YOLO)</span><span id="autoFaceFixState">关</span>
       </button>
@@ -1404,6 +1419,10 @@
         <button class="act" onclick="upscale2x()" title="2× 锐利高清放大">
           <svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
           超分
+        </button>
+        <button class="act" onclick="quickSwapCurrent()" title="双图一键换角色：保留当前图动作/场景，从图库或本地选新角色替换">
+          <svg viewBox="0 0 24 24"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg>
+          换角色
         </button>
         <button class="act" onclick="useAsRef()" title="设为参考图（Img2Img）">
           <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
@@ -1599,7 +1618,11 @@
           <div id="charSwapRow" class="char-swap-row">
             <div class="char-swap-left">
               <span style="font-size:11.5px;color:var(--ink-2);font-weight:600;">替换为角色：</span>
-              <div id="charSlot" class="char-slot" onclick="startPickCharRef()" title="点击后在右侧图库选一张目标角色图">+</div>
+              <div id="charSlot" class="char-slot" onclick="startPickCharRef()"
+                   ondragover="event.preventDefault();event.stopPropagation();this.classList.add('drag');"
+                   ondragleave="this.classList.remove('drag');"
+                   ondrop="onDropCharSlot(event)"
+                   title="点击后在右侧图库选新角色，或直接把角色图片拖进这里">+</div>
               <button id="pickCharGalBtn" class="swap-pick-btn" onclick="startPickCharRef()">从图库点选</button>
               <label class="swap-pick-btn" title="上传本地角色参考图">
                 上传角色图
@@ -1607,10 +1630,17 @@
               </label>
               <button id="swapPairBtn" class="swap-pick-btn" style="display:none;" onclick="swapSceneAndChar()" title="互换场景底图与新角色图">⇄ 互换</button>
             </div>
-            <div class="seg" style="grid-template-columns:repeat(3,auto);width:auto;">
-              <button class="seg-b on" data-sw="full" onclick="setSwapScope('full')" title="整个人替换为新角色，保留原图动作与背景">换整个人</button>
-              <button class="seg-b" data-sw="face" onclick="setSwapScope('face')" title="仅替换五官与发型，保留原图身材与服装">只换脸</button>
-              <button class="seg-b" data-sw="outfit" onclick="setSwapScope('outfit')" title="让新角色穿上原图衣服摆原图姿势">穿原图衣</button>
+            <div class="char-swap-opts">
+              <div class="seg" style="grid-template-columns:repeat(3,auto);width:auto;">
+                <button class="seg-b on" data-sw="full" onclick="setSwapScope('full')" title="整个人替换为新角色，保留原图动作与背景">换整个人</button>
+                <button class="seg-b" data-sw="face" onclick="setSwapScope('face')" title="仅替换五官与发型，保留原图身材与服装">只换脸</button>
+                <button class="seg-b" data-sw="outfit" onclick="setSwapScope('outfit')" title="让新角色穿上原图衣服摆原图姿势">穿原图衣</button>
+              </div>
+              <div class="seg" style="grid-template-columns:repeat(3,auto);width:auto;" title="跨次元换角色时可强制统一成图画风">
+                <button class="seg-b on" data-ss="scene" onclick="setSwapStyle('scene')" title="跟随场景底图自然融合">沿用底图</button>
+                <button class="seg-b" data-ss="real" onclick="setSwapStyle('real')" title="统一转为真人写实 Cosplay 质感（二次元换入真人照推荐）">统一真人</button>
+                <button class="seg-b" data-ss="anime" onclick="setSwapStyle('anime')" title="整张画面统一为日系二次元画风">统一二次元</button>
+              </div>
             </div>
           </div>
         </div>
@@ -1729,11 +1759,11 @@
 <div id="helpPop" class="help-pop">
   <div class="help-title">操作指南</div>
   <div class="help-list">
-    <div class="help-item"><b>新建画作与自动改图：</b>左栏点 <b>生成新图（Alt+N）</b> 回到空白上下文画新图；点选右侧图库作品自动进入改图模式，完成后直接展示 <b>左修改前 / 右修改后</b> 并排对比。</div>
-    <div class="help-item"><b>离线语音与队列连发：</b>点麦克风或按 <b>Alt+V</b> 启动本地 Whisper 语音输入，说完按 <b>Enter</b> 直接出图；渲染中可继续输入自动排入队列。</div>
-    <div class="help-item"><b>独立局绘画布：</b>点顶栏 <b>画布</b> 或作品下方 <b>局绘</b> 进入 Konva 独立画布，支持涂抹局部重绘、智能消除与无缝扩图。</div>
-    <div class="help-item"><b>图库效率操作：</b>拖动图库左边缘可自由调宽多列显示；直接长按拖动框选多图批量移入回收站，误删可在回收站看缩略图一键恢复。</div>
-    <div class="help-item"><b>快捷操作：</b><b>Ctrl+V</b> 粘贴截图设为参考；按住 <b>Shift</b> 拖图直抠透明 PNG；按住 <b>Alt</b> 拖图读取 PNG 参数；全屏预览支持 <b>F</b> 键快速收藏。</div>
+    <div class="help-item"><b>Qwen 2.1 全能旗舰：</b>原生 Qwen3-VL-8B 直译中英文（零二次翻译失真），左栏可一键切 <b>极速 8 步 (~6s)</b> 与 <b>精绘 24 步 (~22s)</b>；支持复杂动作绑定、中文字体海报与原生指令改图。</div>
+    <div class="help-item"><b>双图一键换角色：</b>看任意作品时点下方 <b>换角色</b>，从右侧图库点选或拖入第二张角色图，支持 <b>换整个人 / 只换脸 / 穿原图衣</b> 与 <b>沿用底图 / 统一真人 / 统一二次元</b> 画风融合。</div>
+    <div class="help-item"><b>非阻塞悬浮出图与队列：</b>出图期间进度卡轻悬右上角不遮挡画布，点左栏 <b>生成新图（Alt+N）</b> 可一边渲染一边写下一张自动排队。</div>
+    <div class="help-item"><b>离线语音与独立局绘画布：</b>按 <b>Alt+V</b> 离线 Whisper 语音输入；点顶栏 <b>画布</b> 或作品下方 <b>局绘</b> 进入 Konva 画布涂抹重绘、智能消除与扩图。</div>
+    <div class="help-item"><b>图库与快捷操作：</b>拖动图库左边缘可调宽多列，长按拖动框选批量移入回收站；<b>Ctrl+V</b> 贴图改图、<b>Shift+拖图</b> 透明抠图、全屏按 <b>F</b> 收藏。</div>
   </div>
 </div>
 
@@ -1860,6 +1890,8 @@ let autoFaceFix = false;
 let refMode = "omni_edit";
 let charRefRel = "";
 let swapScope = "full";
+let swapStyle = "scene";
+let omniQuality = "turbo8";
 let pickingCharRef = false;
 let galleryLimit = 120;
 let galleryTotal = 0;
@@ -2129,6 +2161,32 @@ function startPickCharRef() {
 function setSwapScope(sc) {
   swapScope = sc || "full";
   document.querySelectorAll(".seg-b[data-sw]").forEach(b => b.classList.toggle("on", b.dataset.sw === swapScope));
+}
+
+function setSwapStyle(st) {
+  swapStyle = st || "scene";
+  document.querySelectorAll(".seg-b[data-ss]").forEach(b => b.classList.toggle("on", b.dataset.ss === swapStyle));
+}
+
+function quickSwapCurrent() {
+  if (!currentRel || isVideoFile(currentRel)) { toast("请先选择一张图片作品", "err"); return; }
+  setRefMode("swap_char");
+  if (!charRefRel) {
+    setPickingCharRef(true);
+    toast("已进入双图换角色：请在右侧图库点击目标角色图（或拖入角色槽）", "ok");
+  } else {
+    toast("已切到双图换角色模式，直接点「开始换角色」即可", "ok");
+  }
+}
+
+function onDropCharSlot(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  document.getElementById("charSlot")?.classList.remove("drag");
+  const f = e.dataTransfer?.files?.[0];
+  if (f && f.type.startsWith("image/")) {
+    uploadCharRef(f);
+  }
 }
 
 function swapSceneAndChar() {
@@ -2579,6 +2637,7 @@ function savePrefs() {
       ovSize: document.getElementById("ovSize").value,
       spicyEthnicity,
       autoFaceFix,
+      omniQuality,
     }));
   } catch (e) {}
 }
@@ -2593,6 +2652,7 @@ function loadPrefs() {
     if (p.ovSize) document.getElementById("ovSize").value = p.ovSize;
     if (p.spicyEthnicity && ETH_LABELS[p.spicyEthnicity]) spicyEthnicity = p.spicyEthnicity;
     if (typeof p.autoFaceFix === "boolean") autoFaceFix = p.autoFaceFix;
+    if (p.omniQuality === "hq24" || p.omniQuality === "turbo8") omniQuality = p.omniQuality;
     if (p.batchCount) setBatch(p.batchCount, true);
     if (p.llmProvider) setProvider(p.llmProvider, true);
     syncSpicyControls();
@@ -2613,6 +2673,15 @@ function syncSpicyControls() {
   const fSt = document.getElementById("autoFaceFixState");
   if (fBtn) fBtn.classList.toggle("on", autoFaceFix);
   if (fSt) fSt.textContent = autoFaceFix ? "已开" : "关";
+  document.querySelectorAll(".q-pill[data-oq]").forEach(b => b.classList.toggle("on", b.dataset.oq === omniQuality));
+  const qHint = document.getElementById("omniQualHint");
+  if (qHint) qHint.textContent = omniQuality === "hq24" ? "24步精绘" : "8步极速";
+}
+function setOmniQuality(q) {
+  omniQuality = (q === "hq24") ? "hq24" : "turbo8";
+  syncSpicyControls();
+  updateOverrideBadge();
+  toast(omniQuality === "hq24" ? "已切至 24 步精绘档位（Standard Omni v0.2 · CFG=4.5 · ~22s）" : "已切至 8 步极速档位（Turbo Omni v0.2 · ~6s）", "ok");
 }
 function setEthnicity(eth) {
   spicyEthnicity = ETH_LABELS[eth] ? eth : "east_asian";
@@ -2843,18 +2912,20 @@ function updateOverrideBadge() {
   const btn = document.getElementById("advBtn");
   const txt = document.getElementById("advText");
   const pTag = { minimax: "云端精修", local: "本地破甲", direct: "直接出图" }[llmProvider] || "本地破甲";
-  const mTag = {
+  const mTagMap = {
     auto: "", qwen_omni: "Qwen2.1全能", auto_spicy: "破甲擦边路由", cyberpony: "CyberPony真人", wai_il: "WAI二次元", realvisxl: "RealVisXL真人",
     flux3: "FLUX3有限制", anime25d: "2.5D无限制", anima: "Anima无限制",
     zit: "ZIT极速", krea2: "Krea2真人", qwen21: "Qwen2.1原版", h3_video: "视频分镜"
-  }[m] || m;
+  };
+  const mTag = (m in mTagMap) ? mTagMap[m] : m;
   const lCount = selectedLoras.length;
   const hasSeed = !!(document.getElementById("ovSeed")?.value.trim());
-  const custom = m !== "auto" || s !== "auto" || batchCount > 1 || llmProvider !== "local" || lCount > 0 || hasSeed || autoFaceFix || spicyEthnicity !== "east_asian";
+  const custom = m !== "auto" || s !== "auto" || batchCount > 1 || llmProvider !== "local" || lCount > 0 || hasSeed || autoFaceFix || spicyEthnicity !== "east_asian" || omniQuality === "hq24";
   const ethShort = spicyEthnicity !== "auto" ? ({ east_asian: "东亚", southeast_asian: "东南亚", caucasian: "欧美", black: "非裔" }[spicyEthnicity] || "") : "";
+  const qualShort = omniQuality === "hq24" ? "24步精绘" : "";
   btn.classList.toggle("on", custom);
   txt.textContent = custom
-    ? `${pTag}${mTag ? " · " + mTag : ""}${ethShort ? " · " + ethShort : ""}${autoFaceFix ? " · 修脸" : ""}${lCount ? " · " + lCount + " 增强包" : ""}${hasSeed ? " · 锁种" : ""}${batchCount > 1 ? " · " + batchCount + "张" : ""}`
+    ? `${pTag}${mTag ? " · " + mTag : ""}${qualShort ? " · " + qualShort : ""}${ethShort ? " · " + ethShort : ""}${autoFaceFix ? " · 修脸" : ""}${lCount ? " · " + lCount + " 增强包" : ""}${hasSeed ? " · 锁种" : ""}${batchCount > 1 ? " · " + batchCount + "张" : ""}`
     : "自动 · 东亚";
   savePrefs();
   renderComboBar();
@@ -4191,6 +4262,8 @@ async function generate() {
       ref_mode: refMode,
       char_ref_file: isSwap ? charRefRel : "",
       swap_scope: swapScope,
+      swap_style: swapStyle,
+      omni_quality: omniQuality,
       denoise: refDenoise,
       loras: selectedLoras,
       seed: (document.getElementById("ovSeed")?.value || "").trim(),

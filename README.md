@@ -1,73 +1,98 @@
 <div align="center">
 
-# 🎨 Aura Studio v9.0 · Gallery + Standalone Konva Canvas
+# 🎨 Aura Studio v10.0 · Local Nano Banana & Gallery Atelier
 
-**一套零框架依赖、美术馆画册级三栏美学 + 独立 Konva 局绘画布的 ComfyUI 本地创作工作台**  
-**独立局绘/消除/无缝扩图画布（CropAndStitch） · ControlNet 锁姿势/锁构图 · IP-Adapter 锁人脸 · 离线破甲路由 · 软删除回收站**
+**本地无限制多模态 AI 创作工作台：Qwen-Image 2.1 Omni v0.2（8步极速 / 24步精绘） + 双图一键换角色 + 独立 Konva 局绘画布**  
+**原生中英文精准理解 · 多轮指令改图 · 非阻塞悬浮进度卡 · 离线 Whisper 语音输入 · 1024 原生 YOLO 修脸 · 软删除回收站**
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Backend ComfyUI](https://img.shields.io/badge/Backend-ComfyUI%20API-111111)](https://github.com/comfyanonymous/ComfyUI)
-[![Local LLM](https://img.shields.io/badge/Local%20LLM-llama.cpp%20%2F%20Ollama-0071E3)](https://github.com/ggml-org/llama.cpp)
+[![Qwen-Image 2.1 Omni](https://img.shields.io/badge/Engine-Qwen--Image%202.1%20Omni%20v0.2-8B2635)](https://huggingface.co/chatrlabs/chatrlabs-omni-lora-v0.2)
 [![License MIT](https://img.shields.io/badge/License-MIT-28CD41)](LICENSE)
 
 </div>
 
 ---
 
+## 🚀 v10.0 核心跃升：本地 Nano Banana / GPT-Image 级架构
+
+- **Qwen-Image 2.1 + Uncensored Omni v0.2 + 8-Step Turbo（默认主力引擎）**
+  - 原生内置 **Qwen3-VL-8B** 多模态视觉语言编码器，**零外部 LLM 二次翻译失真**，直接理解复杂中文动作、多主体左右空间绑定、中文海报排版与物理互动，RTX 5070 Ti 实测 **6 秒出图**。
+  - 左栏一键切换双画质档位：**极速 8 步（~6s，Turbo LoRA）** vs **精绘 24 步（~22s，Standard Omni v0.2 自动 CFG=4.5）**，兼顾极速试错与徕卡微距肤质大片。
+  - 改图与换角色阶段自动按 `<image1>` 真实纵横比动态对齐 `ModelSamplingFlux` 分辨率，彻底消除比例漂移。
+- **原生双图一键换角色（Character Swap）**
+  - 浏览任意作品点击底部 **「换角色」**，从右侧图库点选或直接拖入 `<image2>` 角色参考图；支持 **换整个人 / 只换脸 / 穿原图衣** 三种替换范围，以及 **沿用底图 / 统一真人（Cosplay 融合）/ 统一二次元** 三档画风统一，支持 `⇄ 互换` 与完成后自动展示 **左修改前 / 右修改后** 并排对比。
+- **非阻塞并发体验 + 100% 离线语音 + 1024 原生修脸**
+  - **右上角轻悬浮进度卡**：渲染中彻底告别全屏毛玻璃遮挡，可随时点击左栏 **「生成新图 (Alt+N)」** 回到空白画布准备下一张并自动排入队列。
+  - **离线 Whisper 语音输入（`Alt+V`）**：本地离线转写，说完按 `Enter` 直接出图。
+  - **1024 原生 SDXL YOLO FaceDetailer**：修复传统 512 裁切马赛克，使用 `guide_size=1024` + 独立特写人像词 + `dpmpp_2m / karras` 实现清晰零伪影修脸。
+
+---
+
+## 🏆 v10.0 实机 8 场景压测与 8 步 / 24 步画质对比（RTX 5070 Ti 16GB）
+
+### 1. 原生中文复杂指令直出（6.0s / 张 · 零外部翻译）
+> 左上：雨夜东京双人左右属性精准绑定（1344×768 · 6.0s）｜右上：二次元凌空电光斩击大动作（832×1216 · 6.0s）  
+> 左下：中文商业咖啡海报「晨光咖啡 / 2026 限定手冲」零错字（1024×1024 · 6.1s）｜右下：高清金发肖像参考角色（832×1216 · 6.1s）
+
+![Qwen 2.1 Omni 文生图 4 场景实测](docs/omni_t2i_grid.jpg)
+
+### 2. 原生指令改图、多轮连续编辑 & 双图一键换角色（11–19s / 张）
+> 左上：单图指令换装/换香槟/换夜景天台（11.6s）｜右上：基于上轮结果继续多轮加雨伞与夜雨，人物身份零漂移（11.2s）  
+> 左下：真人 → 真人双图换角色，精确保留法拉利赛车服、可乐瓶与光线（19.8s）｜右下：二次元 → 真人跨次元换角色（开启「统一真人」自然融合为写实 Cosplay · 19.9s）
+
+![Qwen 2.1 Omni 改图与双图换角色 4 场景实测](docs/omni_edit_swap_grid.jpg)
+
+### 3. 双画质档位同种子直出对比：极速 8 步（6.9s） vs 精绘 24 步（22.9s）
+> 相同种子 `20261230`：左为 `Turbo 8-step (CFG=1.0)` 6.9 秒极速出图；右为 `Standard 24-step (CFG=4.5)` 22.9 秒微距肤质与织物纹理精绘。
+
+![8步极速 vs 24步精绘对比](docs/omni_8_vs_24.jpg)
+
+---
+
 ## ✨ 界面一览（实机截图）
 
-### 1. 暖石美术馆三栏工作台 · 实时画作环境背光 + 极净图库
-> 遵循旗舰前端工艺标准（`impeccable` + `taste-skill`）重塑的 3 层材质层级（暖石画墙 `#EEECE7` × 丝绢双栏 `#F8F7F4` × 镜面浮雕白卡 `#FFFFFF`），搭载 100% 离线自托管字体（`Instrument Serif` + `Plus Jakarta Sans` + `JetBrains Mono`）、随作品实时渲染的柔焦环境背光（Ambient Backlight）、无边框硬件遥测与极简博物馆铭牌。
+### 1. 暖石美术馆三栏工作台 · 实时画作环境背光 + 可拖宽极净图库
+> 遵循旗舰前端工艺标准（`impeccable` + `taste-skill`）重塑的 3 层材质层级（暖石画墙 `#EEECE7` × 丝绢双栏 `#F8F7F4` × 镜面浮雕白卡 `#FFFFFF`），支持图库左边缘拖拽调宽多列、长按框选批量移入回收站、全局人种/画质档位/自动修脸控制。
 
 ![Aura Studio 主界面](docs/ui_main.png)
 
 ### 2. 独立局绘与无缝扩图画布（Aura Canvas · `/canvas`）
-> 不覆盖主画室，独立路由 `/canvas` 直达：前端基于开源 **Konva.js v9**（支持无限缩放/拖拽、画笔/橡皮/矩形蒙版、`Ctrl+Z` 撤销重做、原地前后对比），后端直连开源工业标准 **`ComfyUI-Inpaint-CropAndStitch` + `DifferentialDiffusion`**，只对涂抹区域高清采样并无缝羽化拼回原图，一键完成 **涂抹局绘 / 智能消除 / 四边无缝扩图**。同时主画室参考图支持 4 种专业控制模式：**以图生图 / 锁姿势（ControlNet Union OpenPose）/ 锁构图（Depth Anything V2）/ 锁人脸（IP-Adapter Plus Face）**，并配套 **软删除回收站** 与 **图库分页**。
+> 不覆盖主画室，独立路由 `/canvas` 直达：前端基于开源 **Konva.js v9**，后端直连 **`ComfyUI-Inpaint-CropAndStitch` + `DifferentialDiffusion`**，只对涂抹区域高清采样并无缝羽化拼回原图，一键完成 **涂抹局绘 / 智能消除 / 四边无缝扩图**。
 
 ![Aura Canvas 独立局绘画布](docs/ui_canvas.png)
 
-### 3. 画室欢迎页 & 徕卡暗房（Leica Darkroom）护眼模式
-> 点击左上角独立 Q 版品牌头像随时切回欢迎舞台与快捷灵感卡片；右上角一键切换 **暖石美术馆浅色** 与 **徕卡暗房深色（Leica Darkroom）**。
+### 3. 欢迎画布、徕卡暗房（Leica Darkroom）& 引擎体检
+> 一键切换 **暖石美术馆浅色** 与 **徕卡暗房深色**；左栏内置实时显存遥测、**一键释放显存** 与 **10 大底模绿灯体检**。
 
 ![Aura 看板娘欢迎页](docs/ui_hero.png)
 
 ![暗夜画室护眼模式](docs/ui_midnight.png)
 
-### 3. 引擎健康体检 · 一键释放显存 & 9 大底模绿灯检测
-> 点击左上角显卡胶囊即可展开体检卡片：实时显示显存进度条与空闲内存、提供 **「一键释放显存」**（实测单次释放 `6.50 GB`）与 **「关闭后台引擎」**（释放 100% 显存/内存，下次生成按需自动拉起）；同步展示本地破甲 LLM、YOLO FaceDetailer、超分、抠图工具及 9 大底模的逐项就绪绿灯。
-
 ![引擎体检与一键释放显存](docs/ui_health.png)
 
-### 4. YOLO FaceDetailer 局部修脸 & 交互式原图分屏对比
-> 内置三级自动回退的真·局部修脸引擎（优先 `Ultralytics YOLO` `face_yolov8n.pt` + `FaceDetailer`，自动区分真人/二次元底模裁切高清重绘；无 YOLO 时自动回退 `MediaPipe` 或全图低噪精修）。任意修脸、精修、超分、抠图、以图生图作品均自动亮起 **「原图对比」** 按钮，拖拽中间滑块即可像素级对比前后细节。
+### 4. 前后对比、全屏检视与多模型实测画廊
+> 改图/换角色/修脸/超分完成后自动展示 **左修改前 / 右修改后** 并排或滑块对比；全屏检视支持 1×–6× 滚轮缩放、`F` 键收藏与 3 列缩略图快选。
 
 ![交互式前后分屏对比滑块](docs/ui_compare.png)
 
-### 5. 智能模型抽屉 · 限制透明标注 · 进阶参数微调
-> 每个底模直接用括号清晰标明适用领域与限制等级（`真人 无限制主力` / `二次元 无限制主力` / `真人 需LoRA解锁` / `有限制`），支持**本地破甲 LLM 自动路由**、LoRA 防跨底模串库自动过滤，以及可选的 **Seed 锁种 / Steps / CFG** 进阶微调。
-
-![模型选择与进阶设置](docs/ui_settings.png)
-
-### 6. 专业全屏详情浏览器 · 滚轮缩放 + 参数面板 + 3 列缩略图预览
-> 点击大图或图库「全屏」进入暗色毛玻璃检视模式：支持图片 **1×–6× 滚轮无级缩放与拖动平移**、原生视频循环播放、`←/→` 键盘切图、右侧展示完整模型/种子/LoRA/提示词参数（支持**一键锁种子复现**与**复制/复用提示词**），右下角内置 **3 列图库缩略图网格** 方便快速跳转。
-
 ![全屏详情与图库预览](docs/ui_fullscreen.png)
-
----
-
-## 🏆 多模型实测效果与视觉准确率（RTX 5070 Ti 16GB）
-
-> 以下 4 组实测均由中文自然语言经本地离线破甲模型 `Huihui-Qwen3-8B-abliterated-v2` 自动编译，直连 ComfyUI 官方 Blueprint 节点一次性出图，并经逐项清单（发色长度、服装材质、手部动作、场景光线、解剖结构）视觉核验打分：
 
 ![多模型实测画廊拼图](docs/showcase_grid.jpg)
 
-| 引擎 / 底模 | 定位与限制标注 | 官方对齐核心节点 | 单张耗时（含翻译） | 实测视觉均分 |
-| :--- | :--- | :--- | :---: | :---: |
-| **`Z-Image Turbo (ZIT)`** | 真人 · 极速写实 | `ModelSamplingAuraFlow(shift=3.0)` + `ConditioningZeroOut` + `res_multistep` (8 步 / CFG 1.0) | **10–13s** | **96.0%** |
-| **`Anima Aesthetic 1.1`** | 二次元 · 原生无限制 | `EmptyLatentImage` + `er_sde / simple` + `score_1/2/3` 官方负面词 (28 步 / CFG 4.0) | 28–31s | **95.5%** |
-| **`Krea 2 Turbo` + 自适应 `NSFW-V5`** | 真人 · 写实抓拍（自动挂 LoRA 解锁） | `EmptyLatentImage` + `ConditioningZeroOut` + `qwen3vl_4b(krea2)` + 自适应 LoRA 权重 (`0.50` / `0.80`) | 15–35s | **94.6%** |
-| **`WAI-Illustrious v14`** | 二次元 · 原生无限制主力 | `CLIPSetLastLayer(-2)` + Danbooru 精准标签 + `camera→viewer` 防穿帮清洗 (26 步 / CFG 5.0) | 16–20s | **90.3%** |
-| **`CyberRealisticPony V9`** | 真人 · 专精无限制主力 | `CLIPSetLastLayer(-2)` + `score_9` 质量头 + `dpmpp_2m_sde / karras` (28 步 / CFG 5.5) | 20–25s | 复杂姿态专精 |
+---
+
+## 📊 全引擎路线矩阵（10 大底模全就绪）
+
+| 引擎 / 底模 | 定位与限制标注 | 核心节点与默认配方 | 单张耗时 (5070 Ti) |
+| :--- | :--- | :--- | :---: |
+| **`Qwen 2.1 全能旗舰 (Omni v0.2)`** | 全能 · 无限制主力（文生图/改图/换角色） | `TextEncodeQwenImage21` + `LoraLoaderBypassModelOnly` + `QwenImage21Cache` + `ModelSamplingFlux`（8步 `CFG 1.0` / 24步 `CFG 4.5`） | **6s / 22s** |
+| **`Z-Image Turbo (ZIT)`** | 真人 · 极速写实 | `ModelSamplingAuraFlow(shift=3.0)` + `ConditioningZeroOut` + `res_multistep` (8 步 / CFG 1.0) | 10–13s |
+| **`Krea 2 Turbo` + `NSFW-V5`** | 真人 · 写实抓拍（LoRA 解锁） | `EmptyLatentImage` + `qwen3vl_4b(krea2)` + 自适应 LoRA 权重 (`0.50` / `0.80`) | 15–25s |
+| **`CyberRealisticPony V9`** | 真人 · 破甲无限制主力 | `CLIPSetLastLayer(-2)` + `score_9` + `dpmpp_2m_sde / karras` (28 步 / CFG 6.0) | 18–24s |
+| **`WAI-Illustrious v14`** | 二次元 · 破甲无限制主力 | `CLIPSetLastLayer(-2)` + Danbooru 标签 + `dpmpp_2m_sde` (26 步 / CFG 5.5) | 16–20s |
+| **`Anima Aesthetic 1.1`** | 二次元 · 原生无限制美学 | `EmptyLatentImage` + `er_sde / simple` (28 步 / CFG 4.0) | 26–30s |
+| **`RealVisXL V5.0`** | 真人 · 摄影写实无限制 | SDXL 官方摄影工作流 + 1024 原生 FaceDetailer | 18–22s |
 
 ---
 
@@ -75,36 +100,14 @@
 
 ```mermaid
 flowchart LR
-    U["用户中文 / 英文输入<br/>或 Ctrl+V 粘贴参考图"] --> UI["studio_ui.html<br/>单文件 Apple 毛玻璃前端"]
-    UI --> API["simple_studio.py<br/>轻量 HTTP 服务 :7888"]
-    API --> H["prompt_harness.py<br/>三引擎智能路由与编译"]
-    H -->|"本地破甲 (默认)<br/>纯 CPU 零占显存"| LLM["llama-server :8080<br/>Huihui-Qwen3-8B-abliterated-v2"]
-    H -->|"负面词反投毒护盾<br/>+ 拒答检测 + camera清洗"| WF["ComfyUI 官方 Blueprint<br/>动态工作流构建器"]
-    WF --> Comfy["ComfyUI Engine :8188<br/>RTX 显卡推理"]
-    Comfy --> Sync["_sync_comfy_output()<br/>自动同步 + WebP 缩略图"]
-    Sync --> Out["本地输出目录 + studio_history.json<br/>自动分类 / 搜索 / 全屏检视"]
+    U["用户中文 / 语音(Whisper) / 双图参考<br/>或 Ctrl+V 粘贴截图"] --> UI["studio_ui.html & canvas_ui.html<br/>暖石美术馆前端 + Konva 独立局绘画布"]
+    UI --> API["simple_studio.py v10.0<br/>轻量 HTTP 服务 :7888 + 非阻塞队列"]
+    API -->|"Qwen 2.1 Omni 路线<br/>零外部 LLM 直通"| QVL["Qwen3-VL-8B 多模态编码<br/>文生图 / 单图改图 / 双图换角色"]
+    API -->|"破甲擦边 / SDXL 路线"| H["prompt_harness.py<br/>本地破甲 Huihui-Qwen3-8B (纯CPU)"]
+    QVL --> Comfy["ComfyUI Engine :8188<br/>RTX 显卡推理 + WebSocket 实时预览"]
+    H --> Comfy
+    Comfy --> Sync["_sync_comfy_output()<br/>自动分类 + WebP 缩略图 + 回收站"]
 ```
-
----
-
-## 🔥 核心特性
-
-- **三模式智能提示词引擎（`prompt_harness.py`）**
-  - **本地破甲（默认）**：基于 `llama-server` 纯 CPU（`-ngl 0`）运行 `Huihui-Qwen3-8B-abliterated-v2`（4.68 GB），零显存占用、1.7 秒冷启动、支持 `--reasoning-budget 0` 与 `repeat_penalty=1.15` 防超时复读；自动按目标底模输出 Danbooru 标签或摄影自然语言。
-  - **直接出图（`direct`）**：英文/标签 100% 原样透传；输入纯中文且目标为纯英文 CLIP 底模（Pony / Illustrious / RealVisXL）时，自动调用本地破甲模型做 **1:1 忠实直译**，彻底避免 SDXL CLIP 读不懂中文出废图。
-  - **云端精修（`minimax`）**：可选走云端 MiniMax API 处理常规场景及 **MiniMax H3 5 段式视频分镜提示词**。
-  - **负面词反投毒护盾 + 拒答检测器**：自动剔除任何误写入 `negative` 的审查词，防止画面被反向洗白；并硬锁定 `local` / `direct` 绝不自动路由到有限制模型。
-- **全能创作闭环 & 实时遥测（`simple_studio.py` v7.0）**
-  - **纯标准库 WebSocket 实时潜空间预览 + 步数进度条**：无需任何第三方库，直连 ComfyUI `/ws` 同步解析二进制 `latent2rgb` 实时生图预览帧与 `采样进度 X / N 步`，看着画面逐步成形；
-  - **后台连续任务队列（Generation Queue）**：出图过程中输入框不锁死，继续打字按 `Enter` 自动 `+ 入队` 排队连发（最多 10 条），支持一键清空队列；
-  - **专属互动看板娘（Aura 酱）& Kuro Atelier 动画体系**：原创双资产（全身透明立绘 + 独立 Q 版品牌头像），具备 6 种情绪状态机、弹簧微动效、星光粒子庆祝、3 套一键主题与可折叠悬浮球；
-  - **星标收藏夹、历史提示词 & PNG 元数据读图复刻**：一键点亮 `★ 收藏` 筛选神图；最近 24 条历史词一键回填；拖入或上传任意 ComfyUI / WebUI PNG 自动提取正负面提示词、Seed、Steps 与 CFG；
-  - **真·局部人脸精修（FaceDetailer）& 交互式原图对比**：内置 `Ultralytics YOLO` → `MediaPipe` → 全图低噪三级自动回退，修脸/精修/超分/抠图/以图生图自动开启左右分屏对比滑块；
-  - **显存一键释放 & 引擎体检面板**：实时显示 GPU 型号与显存占用，支持 `/api/free_vram` 秒级卸载模型（实测单次释放 6.5 GB+）、`/api/shutdown_engines` 一键关闭后台引擎，以及 9 大底模权重缺失绿灯体检；
-  - 批量连出（1/2/4 张）实时逐张可见，支持一键 **停止生成（`/api/cancel`）** 与最多 3 个 LoRA 防冲突链式挂接。
-- **极简部署 & 零黑框桌面启动**
-  - 纯 Python 标准库 + `Pillow`，前端单 HTML 文件零构建步骤；
-  - 内置 [start_silent.py](start_silent.py)，Windows 下配合 `pythonw.exe` 快捷方式可**完全隐藏命令行黑框静默启动**并自动拉起浏览器。
 
 ---
 
@@ -135,19 +138,17 @@ cp config.example.json config.local.json
   "local_gguf_path": "C:/llm/Huihui-Qwen3-8B-abliterated-v2.Q4_K_M.gguf"
 }
 ```
-> 也支持直接通过环境变量覆盖：`AURA_PORT`、`AURA_COMFY_DIR`、`AURA_OUT_DIR`、`AURA_LLM_GGUF`、`AURA_LLAMA_EXE`。
+> 也支持环境变量覆盖：`AURA_PORT`、`AURA_COMFY_DIR`、`AURA_OUT_DIR`、`AURA_LLM_GGUF`、`AURA_LLAMA_EXE`。
 
-### 3. 推荐模型清单（全部免费开放权重）
+### 3. 核心推荐模型清单（全部开放权重）
 
 | 用途 | 推荐仓库（Hugging Face） | 放置目录（相对 `ComfyUI/models/`） |
 | :--- | :--- | :--- |
+| **⭐ Qwen 2.1 全能旗舰主力** | `Comfy-Org/Qwen-Image_ComfyUI` (`qwen_image_2.1_int8_convrot` + `qwen3vl_8b_w4a8` + `qwen_image_2.1_vae_bf16`) | `diffusion_models/`、`text_encoders/`、`vae/` |
+| **⭐ Uncensored Omni v0.2 + 8步 Turbo** | `chatrlabs/chatrlabs-omni-lora-v0.2` (`bf16` + `turbo-v0.2-8step-fp32`) | `loras/qwen/` |
 | **本地破甲翻译 LLM** | `mradermacher/Huihui-Qwen3-8B-abliterated-v2-GGUF` (`Q4_K_M`) | 自定义 `llm/` 目录 |
-| **极速写实主力** | `Comfy-Org/z_image_turbo` (`int8_convrot` + `qwen_3_4b_fp8` + `ae.safetensors`) | `diffusion_models/`、`text_encoders/`、`vae/` |
-| **写实抓拍主力** | `krea/Krea-2-Turbo` + `f23gg/Krea-2-NSFW-V5` LoRA | `diffusion_models/`、`loras/krea2/` |
-| **二次元美学主力** | `circlestone-labs/Anima` (`anima-aesthetic-v1.1` + `qwen_3_06b_base`) | `diffusion_models/`、`text_encoders/` |
-| **二次元无限制主力** | `Ine007/waiNSFWIllustrious_v140` | `checkpoints/` |
-| **真人无限制主力** | `cyberdelia/CyberRealisticPony` (`V9.0a_FP16`) | `checkpoints/` |
-| **透明抠图 / 2× 超分 / 局部修脸** | `Comfy-Org/BiRefNet-v2` + `RealESRGAN_x4plus.pth` + `Bingsu/adetailer` (`face_yolov8n.pt`) | `background_removal/`、`upscale_models/`、`ultralytics/bbox/` |
+| **真人 / 二次元破甲主力** | `cyberdelia/CyberRealisticPony` (`V9.0a_FP16`) & `Ine007/waiNSFWIllustrious_v140` | `checkpoints/` |
+| **透明抠图 / 超分 / 局部修脸** | `Comfy-Org/BiRefNet-v2` + `RealESRGAN_x4plus.pth` + `Bingsu/adetailer` (`face_yolov8n.pt`) | `background_removal/`、`upscale_models/`、`ultralytics/bbox/` |
 
 ### 4. 启动画布
 ```bash
@@ -157,7 +158,7 @@ python simple_studio.py
 # 或 Windows 无黑框静默启动（推荐绑到桌面快捷方式）
 pythonw start_silent.py
 ```
-浏览器自动打开 `http://127.0.0.1:7888` 即可开始创作！
+浏览器打开 `http://127.0.0.1:7888` 即可开始创作！
 
 ---
 
@@ -165,15 +166,15 @@ pythonw start_silent.py
 
 ```text
 aura-studio/
-├── simple_studio.py        # 后端 HTTP 服务、ComfyUI 官方 Blueprint 工作流与图库缩略图缓存
+├── simple_studio.py        # 后端 HTTP 服务 v10.0、Qwen 2.1 Omni 双图换角色、1024 FaceDetailer 与软删除回收站
 ├── prompt_harness.py       # 三引擎提示词路由、破甲翻译、反投毒护盾与 H3 视频分镜编译
-├── studio_ui.html          # 单文件 Kuro Atelier × Apple 毛玻璃前端（含看板娘、3 套主题、对比滑块、全屏详情）
-├── assets/                 # 原创看板娘透明立绘（aura_mascot.png）与独立 Q 版头像（aura_chibi_avatar.png）
+├── studio_ui.html          # 单文件暖石美术馆 / 徕卡暗房前端（含看板娘、双图换角色、离线语音、悬浮进度卡）
+├── canvas_ui.html          # 独立 Konva.js v9 涂抹局绘 / 智能消除 / 无缝扩图画布 (/canvas)
+├── assets/                 # 看板娘透明立绘、Q 版头像、圆角 Favicon 与离线字体
 ├── start_silent.py         # Windows 无黑框静默启动器
 ├── config.example.json     # 路径配置模板（复制为 config.local.json 使用）
-├── requirements.txt        # 仅依赖 Pillow
-├── swarmui_anime_girl.ico  # 桌面快捷方式图标
-└── docs/                   # README 实机截图与多模型对比图
+├── requirements.txt        # Python 依赖
+└── docs/                   # README 实机截图与 v10.0 压测对比图
 ```
 
 ---

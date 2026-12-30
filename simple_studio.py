@@ -14,6 +14,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import math
 import mimetypes
 import os
 import random
@@ -697,6 +698,13 @@ def _start_comfy_ws_watcher():
 
 
 _MODEL_REQUIREMENTS = [
+    ("qwen_omni", True, [
+        "models/diffusion_models/qwen_image_2.1_int8_convrot.safetensors",
+        "models/text_encoders/qwen3vl_8b_w4a8.safetensors",
+        "models/vae/qwen_image_2.1_vae_bf16.safetensors",
+        "models/loras/qwen/chatrlabs-omni-lora-v0.2-bf16.safetensors",
+        "models/loras/qwen/chatrlabs-omni-turbo-v0.2-8step-fp32.safetensors",
+    ], ""),
     ("cyberpony", True, ["models/checkpoints/CyberRealisticPony_V9.0a_FP16.safetensors"], ""),
     ("wai_il", True, ["models/checkpoints/waiNSFWIllustrious_v140.safetensors"], ""),
     ("realvisxl", True, ["models/checkpoints/RealVisXL_V5.0_fp16.safetensors"], ""),
@@ -705,7 +713,7 @@ _MODEL_REQUIREMENTS = [
     ("krea2", True, ["models/diffusion_models/krea2_turbo_fp8_scaled.safetensors", "models/text_encoders/qwen3vl_4b_int8_convrot.safetensors", "models/vae/qwen_image_vae.safetensors"], "models/loras/krea2/krea2_nsfw_v5_verite_realism.safetensors"),
     ("zit", False, ["models/diffusion_models/z_image_turbo_int8_convrot.safetensors", "models/text_encoders/qwen_3_4b_fp8_mixed.safetensors", "models/vae/ae.safetensors"], ""),
     ("flux3", False, ["models/diffusion_models/flux3-image-klein-int8-convrot.safetensors", "models/text_encoders/qwen3vl_4b_int8_convrot.safetensors", "models/vae/flux2-vae.safetensors"], ""),
-    ("qwen21", False, ["models/diffusion_models/qwen_image_2.1_int8_convrot.safetensors", "models/text_encoders/qwen3vl_8b_w4a8.safetensors", "models/vae/qwen_image_vae.safetensors"], ""),
+    ("qwen21", False, ["models/diffusion_models/qwen_image_2.1_int8_convrot.safetensors", "models/text_encoders/qwen3vl_8b_w4a8.safetensors", "models/vae/qwen_image_2.1_vae_bf16.safetensors"], ""),
 ]
 
 
@@ -739,7 +747,7 @@ def get_health_report():
     yolo_ok = os.path.isfile(os.path.join(COMFY_DIR, "models", "ultralytics", "bbox", "face_yolov8n.pt"))
     return {
         "ok": True,
-        "version": "7.0",
+        "version": "10.0",
         "comfy_ok": comfy_ok,
         "gpu": gpu,
         "llm_ok": bool(llm_probe.get("ok")),
@@ -1085,10 +1093,22 @@ def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_inp
                 "inputs": {"model": m_ref, "lora_name": lr["name"], "strength_model": max(0.05, min(1.5, float(lr.get("strength") or 0.75)))},
             }
             m_ref = [nid, 0]
+        # 改图/换角色时按 <image1> 真实纵横比动态对齐 ModelSamplingFlux 分辨率（与 TextEncodeQwenImage21 内部 1MP 32 对齐公式一致）
+        eff_w, eff_h = int(w), int(h)
+        if ref_input_name:
+            try:
+                inp_p = os.path.join(COMFY_DIR, "input", ref_input_name)
+                if os.path.isfile(inp_p):
+                    with Image.open(inp_p) as _im:
+                        _ratio = _im.width / max(1, _im.height)
+                    eff_w = max(32, round(math.sqrt(1024 * 1024 * _ratio) / 32) * 32)
+                    eff_h = max(32, round(math.sqrt(1024 * 1024 / _ratio) / 32) * 32)
+            except Exception:
+                pass
         wf["4"] = {"class_type": "QwenImage21Cache", "inputs": {"model": m_ref, "device": "auto", "dtype": "default"}}
         wf["5"] = {
             "class_type": "ModelSamplingFlux",
-            "inputs": {"model": ["4", 0], "max_shift": 0.6935483870967742, "base_shift": 0.5, "width": w, "height": h},
+            "inputs": {"model": ["4", 0], "max_shift": 0.6935483870967742, "base_shift": 0.5, "width": eff_w, "height": eff_h},
         }
         enc_in = {
             "clip": ["6", 0],
@@ -1108,8 +1128,10 @@ def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_inp
         if ref_input_name:
             latent_ref = ["8", 2]
         else:
-            wf["19"] = {"class_type": "EmptyLatentImage", "inputs": {"width": w, "height": h, "batch_size": 1}}
+            wf["19"] = {"class_type": "EmptyLatentImage", "inputs": {"width": eff_w, "height": eff_h, "batch_size": 1}}
             latent_ref = ["19", 0]
+        # Standard 24 步模式（关闭 8 步 Turbo LoRA）默认自动提升 CFG 至 4.5，避免沿用 Turbo 的 CFG=1.0 导致发灰
+        eff_cfg = 1.0 if use_turbo else (4.5 if (use_omni and float(cfg) <= 1.5) else float(cfg))
         wf["9"] = {
             "class_type": "KSampler",
             "inputs": {
@@ -1119,7 +1141,7 @@ def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_inp
                 "latent_image": latent_ref,
                 "seed": seed,
                 "steps": int(steps),
-                "cfg": 1.0 if use_turbo else float(cfg),
+                "cfg": eff_cfg,
                 "sampler_name": "er_sde",
                 "scheduler": "simple",
                 "denoise": 1.0,
@@ -1421,6 +1443,12 @@ def _classify_gallery_item(rel, meta):
     if target in ("wai_il", "anime25d", "anima") or "wai_il" in low or "anime25d" in low or "anima" in low:
         return "anime"
     if target in ("cyberpony", "realvisxl", "krea2", "zit") or "cyberpony" in low or "realvisxl" in low or "krea2" in low or "auto_zit" in low:
+        return "real"
+    if target in ("qwen_omni", "qwen21") or "auto_qwen" in low:
+        hint_txt = f"{(meta or {}).get('raw_text') or ''} {(meta or {}).get('prompt') or ''} {reason}".lower()
+        anime_cues = ("二次元", "动漫", "动画", "插画", "立绘", "赛璐璐", "漫画", "日系动画", "anime", "manga", "cel-shaded", "illustration")
+        if any(k in hint_txt for k in anime_cues) and "统一真人" not in hint_txt and "真人写实" not in hint_txt:
+            return "anime"
         return "real"
     return "other"
 
@@ -1935,6 +1963,8 @@ def run_smart_job(params):
         ref_rel = (params.get("ref_file") or "").strip() or None
         char_ref_rel = (params.get("char_ref_file") or "").strip() or None
         swap_scope = (params.get("swap_scope") or "full").strip().lower()
+        swap_style = (params.get("swap_style") or "scene").strip().lower()
+        omni_quality = (params.get("omni_quality") or "turbo8").strip().lower()
         ref_mode = (params.get("ref_mode") or "omni_edit").strip().lower()
         if ref_mode not in ("omni_edit", "swap_char", "img2img", "pose", "depth", "face"):
             ref_mode = "omni_edit" if ref_rel else "img2img"
@@ -1982,27 +2012,43 @@ def run_smart_job(params):
         )
 
         if use_native_omni:
+            # 精绘 24 步档位：用户未手动锁步数时，自动切到 Standard Omni v0.2（24步 + CFG=4.5）
+            is_hq24 = (omni_quality == "hq24") and (override_steps is None)
+            if is_hq24:
+                override_steps = 24
+                if override_cfg is None:
+                    override_cfg = 4.5
+            q_label = "24步精绘" if ((override_steps or 8) > 12) else "8步极速"
             with STATE_LOCK:
                 STATE["stage"] = 1
-                STATE["msg"] = "Qwen3-VL-8B 多模态引擎直连编译中（零二次翻译失真）..."
+                STATE["msg"] = f"Qwen3-VL-8B 多模态引擎直连编译中（{q_label} · 零二次翻译失真）..."
             if ref_rel and ref_mode == "swap_char" and char_ref_rel:
                 extra = f"额外要求：{raw_text}" if raw_text else ""
-                if swap_scope == "face":
-                    final_prompt = f"严格保持<image1>中的身体姿势、服装、镜头角度、场景环境与光影完全不变，仅将<image1>中人物的脸部五官、神态与发型自然替换为<image2>中的角色，肤色与受光完美融合。{extra}"
-                    reason_txt = "Qwen 2.1 Omni · 双图只换脸"
-                elif swap_scope == "outfit":
-                    final_prompt = f"让<image2>中的角色穿着<image1>中的完整服装、摆出<image1>中的准确人体姿势并置身于<image1>的场景与光影中，100% 保留<image2>的面容五官、发色发型与身份特征。{extra}"
-                    reason_txt = "Qwen 2.1 Omni · 换角色穿原图衣"
+                if swap_style == "real":
+                    style_clause = "整体成图必须统一为真实三次元真人写实摄影质感与自然皮肤发丝光影，若<image2>为二次元角色则自然转化为真实真人 Cosplay 质感（绝不出现平面贴纸头违和感）。"
+                    style_tag = " · 统一真人"
+                elif swap_style == "anime":
+                    style_clause = "整体成图统一为高品质剧场版日系二次元动画插画画风，人物、服装与场景线条和色彩风格完全一致。"
+                    style_tag = " · 统一二次元"
                 else:
-                    final_prompt = f"将<image1>中的人物完全替换为<image2>中的角色，精准保留<image2>的面容五官、瞳色、发型发色与角色身份特征，同时严格保持<image1>的人体姿势、动作、服装轮廓、手部道具、镜头角度、背景环境与光影完全不变。{extra}"
-                    reason_txt = "Qwen 2.1 Omni · 双图一键换角色"
-                und_txt = f"双图换角色（底图 <image1> + 角色 <image2>）{(' · ' + raw_text[:28]) if raw_text else ''}"
+                    style_clause = "新角色的渲染质感、皮肤与发丝受光必须完全融入<image1>的原有画风与环境光影，做到自然无违和感。"
+                    style_tag = ""
+                if swap_scope == "face":
+                    final_prompt = f"严格保持<image1>中的身体姿势、服装、镜头角度、场景环境与光影完全不变，仅将<image1>中人物的脸部五官、神态与发型自然替换为<image2>中的角色，{style_clause}{extra}"
+                    reason_txt = f"Qwen 2.1 Omni · 双图只换脸 ({q_label}{style_tag})"
+                elif swap_scope == "outfit":
+                    final_prompt = f"让<image2>中的角色穿着<image1>中的完整服装、摆出<image1>中的准确人体姿势并置身于<image1>的场景与光影中，100% 保留<image2>的面容五官、发色发型与身份特征。{style_clause}{extra}"
+                    reason_txt = f"Qwen 2.1 Omni · 换角色穿原图衣 ({q_label}{style_tag})"
+                else:
+                    final_prompt = f"将<image1>中的人物完全替换为<image2>中的角色，精准保留<image2>的面容五官、瞳色、发型发色与角色身份特征，同时严格保持<image1>的人体姿势、动作、服装轮廓、手部道具、镜头角度、背景环境与光影完全不变。{style_clause}{extra}"
+                    reason_txt = f"Qwen 2.1 Omni · 双图一键换角色 ({q_label}{style_tag})"
+                und_txt = f"双图换角色（底图 <image1> + 角色 <image2>{style_tag}）{(' · ' + raw_text[:28]) if raw_text else ''}"
             elif ref_rel and ref_mode == "omni_edit":
                 if "<image1>" in raw_text:
                     final_prompt = raw_text
                 else:
                     final_prompt = f"基于<image1>进行精准图像编辑：{raw_text}。除指令明确要求修改的部分外，严格保持<image1>原有的人物身份、构图、背景与自然光影一致。"
-                reason_txt = "Qwen 2.1 Omni · 原生多模态改图"
+                reason_txt = f"Qwen 2.1 Omni · 原生多模态改图 ({q_label})"
                 und_txt = f"多模态指令改图：{raw_text[:48]}"
             else:
                 final_prompt = raw_text
@@ -2012,8 +2058,8 @@ def run_smart_job(params):
                     eth_kw_all = ("东亚", "中国", "日本", "韩国", "东南亚", "泰国", "越南", "白人", "欧美", "欧洲", "黑人", "非裔", "asian", "japanese", "korean", "chinese", "caucasian", "african")
                     if eff_eth in zh_eth_map and not any(k in low_raw for k in eth_kw_all):
                         final_prompt = f"{zh_eth_map[eff_eth]}，{final_prompt}"
-                reason_txt = "Qwen 2.1 全能旗舰 · 8步高遵循直出"
-                und_txt = f"Qwen3-VL-8B 原生理解直出：{raw_text[:48]}"
+                reason_txt = f"Qwen 2.1 全能旗舰 · {q_label}直出"
+                und_txt = f"Qwen3-VL-8B 原生理解直出（{q_label}）：{raw_text[:44]}"
 
             inferred_size = "sq"
             if any(k in low_raw for k in ("竖图", "竖屏", "全身", "半身", "人像", "写真", "少女", "美女", "女生", "御姐", "立绘")):
