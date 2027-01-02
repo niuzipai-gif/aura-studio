@@ -243,7 +243,7 @@ class HeldProps(unittest.TestCase):
                                  _resolve_ref_abs_path=lambda name: None,
                                  _input_size=lambda name: (1088, 1856),
                                  build_h3_swap_workflow=lambda *a: {},
-                                 comfy_request=lambda *a: {},
+                                 comfy_request=lambda *a, **kw: {},
                                  STATE=ss.STATE.copy()):
             with self.assertRaisesRegex(RuntimeError, "提交失败"):
                 ss._run_comfy_batch("qwen_omni", "p", "", "sq", 1, 0,
@@ -292,6 +292,53 @@ class EngineStart(unittest.TestCase):
         with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "simple_studio.py"), encoding="utf-8") as f:
             src = f.read()
         self.assertIn('"--disable-auto-launch"', src)
+
+
+class ReferenceOnly(unittest.TestCase):
+    def test_people_count(self):
+        for text, n in (("这个女孩和一个银发女孩在咖啡馆聊天", 2), ("她和一个骑士、一个法师一起打怪", 0), ("三个人在海边", 3),
+                        ("她一个人坐在窗边", 1), ("这个人走在人群里", 0), ("穿红色礼服站在雨夜街头", 0), ("这个角色跟一位老人下棋", 2), ("她和一个杯子合影", 0)):
+            with self.subTest(text=text):
+                self.assertEqual(se.people_count(text), n)
+
+    def test_adult_text(self):
+        self.assertTrue(se.is_adult("她全裸站着"))
+        for text in ("两个人在咖啡馆聊天", "穿着泳装在海边跑步", "小猫舔牛奶", "Sussex 的海边"):
+            self.assertFalse(se.is_adult(text), text)
+
+    def test_prompt(self):
+        p = se.build_ref_prompt("这个女孩和一个银发女孩在咖啡馆聊天")
+        self.assertIn("exactly 2 people", p)
+        self.assertIn("not a picture to edit", p)
+        self.assertIn("completely new pose", p)
+        self.assertIn("do not copy its clothes", se.build_ref_prompt("站在海边", "face"))
+
+    def test_h3_workflow_is_a_new_picture(self):
+        files = {"diffusion_models": "d", "text_encoders": "t", "vae": "v", "loras": "l"}
+        wf = ss.build_h3_ref_workflow(files, "p", "a.png", 1664, 1152, 5)
+        self.assertEqual((wf["7"]["inputs"]["width"], wf["7"]["inputs"]["height"]), (1664, 1152))
+        self.assertNotIn("images.image_2", wf["7"]["inputs"])
+        self.assertNotIn("LoraLoaderModelOnly", [n["class_type"] for n in wf.values()])
+        for node in wf.values():
+            for v in node["inputs"].values():
+                if isinstance(v, list):
+                    self.assertIn(v[0], wf)
+
+    def test_qwen_fallback_uses_its_own_canvas(self):
+        wf = ss.build_workflow("qwen21", "p", "", 1216, 832, 5, 26, 4.0, ref_input_name="a.png", ref_mode="ref_new")
+        src = wf[wf["9"]["inputs"]["latent_image"][0]]
+        self.assertEqual(src["class_type"], "EmptyLatentImage")
+        self.assertIn("images.image_1", wf["8"]["inputs"])
+
+    def test_busy_engine_is_not_a_failure(self):
+        with mock.patch.object(ss, "comfy_request", side_effect=[TimeoutError("timed out"), {"x": 1}]):
+            self.assertEqual(ss.poll_history("x"), {})
+            self.assertEqual(ss.poll_history("x"), {"x": 1})
+        with mock.patch.object(ss, "comfy_request", side_effect=TimeoutError("timed out")), \
+             mock.patch.object(ss.time, "time", side_effect=[0, 0, 5, 700]):
+            ss.poll_history("y")
+            with self.assertRaises(RuntimeError):
+                ss.poll_history("y")
 
 
 if __name__ == "__main__":

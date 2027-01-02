@@ -774,6 +774,7 @@
   .swap-pick-btn.picking { background: var(--accent); color: #fff; border-color: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
   .sidebar.picking-char .thumb { cursor: crosshair; }
   .sidebar.picking-char .thumb:hover { box-shadow: 0 0 0 2.5px var(--accent); }
+  .ref-strip.is-ref #refNextBtn { display: none !important; }
   .ref-next-btn {
     height: 26px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--accent-line);
     background: var(--accent-soft); color: var(--accent); font-size: 11.5px; font-weight: 600;
@@ -1653,12 +1654,17 @@
             <div class="ref-left">
               <img id="refThumb" class="ref-thumb" src="" />
               <span id="refLabel" style="font-size:12px;color:var(--ink);font-weight:600;white-space:nowrap;">智能改图</span>
-              <div class="seg" style="grid-template-columns:repeat(5,auto);width:auto;">
-                <button class="seg-b on" data-rm="omni_edit" onclick="setRefMode('omni_edit')" title="用一句话说要改哪里，其他地方保持不变">智能改图</button>
+              <div class="seg" style="grid-template-columns:repeat(6,auto);width:auto;">
+                <button class="seg-b" data-rm="ref_new" onclick="setRefMode('ref_new')" title="这张图只用来认人：按你的描述画一张全新的图，不沿用它的姿势、构图和背景">只当参考</button>
+                <button class="seg-b on" data-rm="omni_edit" onclick="setRefMode('omni_edit')" title="在这张图上改：说要改哪里，其他地方保持不变">改这张图</button>
                 <button class="seg-b" data-rm="swap_char" onclick="setRefMode('swap_char')" title="双图一键换角色：保留当前图动作与环境，替换为第二张图的角色">换角色</button>
                 <button class="seg-b" data-rm="img2img" onclick="setRefMode('img2img')" title="按幅度重画整张图">传统重绘</button>
                 <button class="seg-b" data-rm="pose" onclick="setRefMode('pose')" title="保留原图姿势，其他内容重画">锁姿势</button>
                 <button class="seg-b" data-rm="face" onclick="setRefMode('face')" title="保留原图的脸，其他内容重画">锁人脸</button>
+              </div>
+              <div id="refKeepSeg" class="seg" style="display:none;grid-template-columns:repeat(2,auto);width:auto;">
+                <button class="seg-b on" data-rk="person" onclick="setRefKeep('person')" title="长相、发型和衣服都照参考图；描述里写了别的衣服就按描述">整个人</button>
+                <button class="seg-b" data-rk="face" onclick="setRefKeep('face')" title="只要脸和发型，衣服按描述重新搭配">只要长相</button>
               </div>
               <div id="refDenoiseSeg" class="seg" style="display:none;grid-template-columns:repeat(3,auto);width:auto;">
                 <button class="seg-b" data-d="0.42" onclick="setDenoise(0.42)" title="轻度修改，最大程度保留原图构图">轻改</button>
@@ -1961,6 +1967,9 @@ let isServerBusy = false;
 let spicyEthnicity = "east_asian";
 let autoFaceFix = false;
 let refMode = "omni_edit";
+let refModeManual = false;   // 你自己点过用途后，不再自动切换
+let personRef = "";          // 「只当参考」用的人物图，出了新图也不会丢
+let refKeep = "person";
 let charRefRel = "";
 let swapScope = "full";
 let swapStyle = "scene";
@@ -2275,7 +2284,36 @@ async function startSwapFromFile(file) {
   if (!charRefRel) toast("底图好了。现在选新角色：点图库、上传，或直接 Ctrl+V 粘贴", "ok");
 }
 
+function isUploaded(rel) { return /(^|\/)Ref_Upload_/.test(rel || ""); }
+
+// 看这句话是要在原图上改，还是拿图里的人画新图；说不准返回 ""
+function guessRefUse(text) {
+  const t = (text || "").trim();
+  if (!t) return "";
+  if (/(只是|只当|只作|仅供|仅作|当作?|当成|作为).{0,8}参考|参考(一下)?(这|图|她|他|脸|长相|人物)|(不要|别|不用|不是).{0,4}(基于|照着|按照|沿用).{0,6}图/.test(t)) return "ref_new";
+  if (/^(换|改|去|删|加|调|修|擦|移除|变)|(把|将|给).{0,16}(换|改|变|去掉|删|调|加上|擦|移除|修)|(换|改|变)(成|为)|去掉|删掉|去除|擦掉|移除|(背景|衣服|头发|发型|发色|颜色|表情|光线).{0,3}(换|改|调)|(其他|其它|其余|别的).{0,6}(不变|不动|别动)|修复|高清|变清晰/.test(t)) return "omni_edit";
+  if (/(这个|图中|图里|图上|照片).{0,4}(人|角色|女孩|男孩|女生|男生|主角)|(和|跟|与).{0,4}一(个|位|名)|(站|坐|躺|走|跑|骑|跳|靠|趴|蹲)(在|着|过)/.test(t)) return "ref_new";
+  return "";
+}
+
+function autoRefMode() {
+  if (refModeManual || (refMode !== "omni_edit" && refMode !== "ref_new")) return;
+  if (!personRef && !getEffectiveRef()) return;
+  const next = guessRefUse(promptEl.value) || (personRef ? "ref_new" : "omni_edit");
+  if (next !== refMode) setRefMode(next, true);
+}
+
+function setRefKeep(k) {
+  refKeep = k || "person";
+  document.querySelectorAll(".seg-b[data-rk]").forEach(b => b.classList.toggle("on", b.dataset.rk === refKeep));
+}
+
+function goLabel() {
+  return { ref_new: "参考它画新图", omni_edit: "在图上改", swap_char: "开始换角色" }[refMode] || "修改此图";
+}
+
 function getEffectiveRef() {
+  if (refMode === "ref_new" && personRef) return personRef;
   if (refRel) return refRel;
   if (refMode === "swap_char" && !swapFromResult && currentRel && swapBaseOf[currentRel]) return swapBaseOf[currentRel];
   if (currentRel && !isVideoFile(currentRel)) return currentRel;
@@ -2295,7 +2333,7 @@ function refThumbUrl(ref) {
 
 function syncComposerContext() {
   const effRef = getEffectiveRef();
-  const isAutoEdit = Boolean(!refRel && currentRel && !isVideoFile(currentRel));
+  const isAutoEdit = Boolean(refMode !== "ref_new" && !refRel && currentRel && !isVideoFile(currentRel));
   const isBlankNew = !currentRel && !refRel;
   const newBtn = document.getElementById("newImgBtn");
   if (newBtn) {
@@ -2319,18 +2357,21 @@ function syncComposerContext() {
       }
       if (lbl) {
         lbl.textContent = {
-          omni_edit: isAutoEdit ? "智能改图" : "多模态参考",
+          ref_new: "人物参考",
+          omni_edit: "改这张图",
           swap_char: "双图换角色",
           img2img: isAutoEdit ? "传统重绘" : "参考图重绘",
           pose: isAutoEdit ? "当前图·锁姿势" : "锁姿势 (OpenPose)",
           depth: isAutoEdit ? "当前图·锁构图" : "锁构图 (Depth)",
           face: isAutoEdit ? "当前图·锁人脸" : "锁人脸 (IP-Adapter)",
-        }[refMode] || "智能改图";
+        }[refMode] || "改这张图";
       }
       const swapRow = document.getElementById("charSwapRow");
       if (swapRow) swapRow.classList.toggle("show", refMode === "swap_char");
       const dSeg = document.getElementById("refDenoiseSeg");
       if (dSeg) dSeg.style.display = refMode === "img2img" ? "grid" : "none";
+      strip.classList.toggle("is-ref", refMode === "ref_new");
+      document.getElementById("refKeepSeg").style.display = refMode === "ref_new" ? "grid" : "none";
       const slot = document.getElementById("charSlot");
       const swapPair = document.getElementById("swapPairBtn");
       if (slot) {
@@ -2363,10 +2404,10 @@ function syncComposerContext() {
 
   const goBtn = document.getElementById("goBtn");
   if (goBtn && !isServerBusy) {
-    goBtn.textContent = !effRef ? "生成" : (refMode === "swap_char" ? "开始换角色" : (refMode === "omni_edit" ? "智能改图" : "修改此图"));
+    goBtn.textContent = !effRef ? "生成" : goLabel();
     goBtn.title = !effRef
       ? "按 Enter 直接生成新图"
-      : (refMode === "swap_char" ? "点击或按 Enter 一键将当前图人物替换为右侧新角色" : "按 Enter 基于当前图修改（完成后自动展示左改前 / 右改后）");
+      : (refMode === "ref_new" ? "按 Enter 参考这个人画一张全新的图，不改动原图" : refMode === "swap_char" ? "点击或按 Enter 一键将当前图人物替换为右侧新角色" : "按 Enter 基于当前图修改（完成后自动展示左改前 / 右改后）");
   }
   updatePromptPlaceholder();
 }
@@ -2469,6 +2510,9 @@ function startNewCreation(silent = false) {
   currentRel = "";
   currentMeta = null;
   refRel = "";
+  personRef = "";
+  refModeManual = false;
+  if (refMode === "ref_new") setRefMode("omni_edit", true);
   refNextTarget = "";
   charRefRel = "";
   setPickingCharRef(false);
@@ -2535,6 +2579,7 @@ const promptEl = document.getElementById("prompt");
 promptEl.addEventListener("input", () => {
   promptEl.style.height = "auto";
   promptEl.style.height = Math.min(promptEl.scrollHeight, 132) + "px";
+  autoRefMode();
 });
 promptEl.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); generate(); }
@@ -3050,8 +3095,10 @@ function setDenoise(v) {
   document.querySelectorAll(".seg-b[data-d]").forEach(b => b.classList.toggle("on", Number(b.dataset.d) === v));
 }
 
-function setRefMode(m) {
+function setRefMode(m, auto = false) {
   refMode = m || "omni_edit";
+  refModeManual = !auto;
+  if (refMode === "ref_new" && !personRef) personRef = getEffectiveRef();
   document.querySelectorAll(".seg-b[data-rm]").forEach(b => b.classList.toggle("on", b.dataset.rm === refMode));
   if (refMode !== "swap_char") setPickingCharRef(false);
   syncComposerContext();
@@ -3188,9 +3235,11 @@ function updatePromptPlaceholder() {
     promptEl.placeholder = charRefRel
       ? "可留空直接按 Enter 开始换角色，或补充微调要求（如：改为微笑、背景更暗）"
       : "先点上方「图库选」或「上传」选定新角色，再点「开始换角色」";
+  } else if (effRef && refMode === "ref_new") {
+    promptEl.placeholder = "描述新画面，例如：这个人和一个银发女孩在咖啡馆聊天。想改原图就说「把……改成……」";
   } else if (effRef) {
     promptEl.placeholder = refMode === "omni_edit"
-      ? "输入对当前图的精准修改指令（如：换黑色连裤袜、改为雨夜背景、左手拿咖啡），Enter 智能改图"
+      ? "输入对当前图的精准修改指令（如：换黑色连裤袜、改为雨夜背景、左手拿咖啡），Enter 在图上改"
       : "输入对当前图的修改指令（如：换黑色皮衣、背景改雨夜），Enter 立即改图";
   } else if (activeChar || activeStyle) {
     promptEl.placeholder = "可继续补充中文场景/动作/表情（也可留空直接按 Enter 生成）";
@@ -3474,9 +3523,8 @@ function applyMyAsset(id) {
     syncComposerContext();
     toast(`已载入替换角色「${it.category} / ${it.name}」，可直接点「开始换角色」`, "ok");
   } else {
-    refRel = assetKey;
-    refMode = "omni_edit";
-    document.querySelectorAll(".seg-b[data-rm]").forEach(b => b.classList.toggle("on", b.dataset.rm === refMode));
+    personRef = assetKey;
+    setRefMode("ref_new", true);
     refNextTarget = "styles";
     if (nextBtn) {
       nextBtn.textContent = "去套画风 →";
@@ -3540,7 +3588,7 @@ function isVideoFile(rel) {
 }
 
 function getCompareBeforeRel() {
-  return compareBeforeRel || (currentMeta && currentMeta.ref_file) || "";
+  return compareBeforeRel || (currentMeta && currentMeta.ref_mode !== "ref_new" && currentMeta.ref_file) || "";
 }
 
 function updateCompareButton() {
@@ -3671,6 +3719,13 @@ function showImage(rel, opts = {}) {
   if (rel !== currentRel) swapFromResult = false;
   currentRel = rel;
   renderRunStrip();
+  if (!opts.fromGeneration) {
+    personRef = isUploaded(rel) ? rel : "";
+    if (refMode === "ref_new" || refMode === "omni_edit") {
+      refModeManual = false;
+      autoRefMode();
+    }
+  }
   if (!opts.keepManualRef) {
     refRel = "";
     refNextTarget = "";
@@ -3699,7 +3754,11 @@ function showImage(rel, opts = {}) {
       swapBaseOf[rel] = currentMeta.ref_file;
       syncComposerContext();
     }
-    if (!compareBeforeRel && currentMeta && currentMeta.ref_file) {
+    if (currentMeta && currentMeta.ref_mode === "ref_new" && !personRef && !refRel) {
+      personRef = currentMeta.ref_file;   // 点开以前的参考出图，接着用同一个人物
+      autoRefMode();
+    }
+    if (!compareBeforeRel && currentMeta && currentMeta.ref_file && currentMeta.ref_mode !== "ref_new") {
       compareBeforeRel = currentMeta.ref_file;
     }
     renderMeta(currentMeta);
@@ -3945,6 +4004,7 @@ function useAsRef() {
   promptEl.focus();
 }
 function clearRef() {
+  personRef = "";
   refRel = "";
   refNextTarget = "";
   const nextBtn = document.getElementById("refNextBtn");
@@ -4477,6 +4537,7 @@ function buildComposedPrompt() {
 }
 
 async function generate() {
+  autoRefMode();   // 语音、灵感填进来的文字不会触发输入事件
   const prompt = buildComposedPrompt().trim();
   const effectiveRef = getEffectiveRef();
   const isSwap = Boolean(effectiveRef && refMode === "swap_char");
@@ -4502,6 +4563,7 @@ async function generate() {
       local_model: document.getElementById("localModel").value.trim(),
       ref_file: effectiveRef,
       ref_mode: refMode,
+      ref_keep: refKeep,
       char_ref_file: isSwap ? charRefRel : "",
       swap_scope: swapScope,
       swap_style: swapStyle,
@@ -4519,7 +4581,7 @@ async function generate() {
   if (!res.ok) { toast(res.error || "提交失败", "err"); return; }
   if (isSwap) rememberChar(charRefRel);
   if (!res.queued) {
-    pendingCompareBefore = effectiveRef || "";
+    pendingCompareBefore = refMode === "ref_new" ? "" : (effectiveRef || "");
     userNavigatedWhileBusy = false;
     hideDoneBanner();
     promptEl.value = "";
@@ -4531,7 +4593,7 @@ async function generate() {
     promptEl.style.height = "auto";
     setMascotMood("painting", `收到！已帮你排进队列第 ${res.queue_len} 位，画完这张马上接着画~`, "队列 +1", 4000);
   } else {
-    setMascotMood("thinking", effectiveRef ? "正在基于当前作品编译修改指令，出图后自动展示左改前 / 右改后…" : "正在用本地破甲大脑精准编译提示词与构图…", effectiveRef ? "改图中" : "思考中", 0);
+    setMascotMood("thinking", refMode === "ref_new" ? "正在参考这个人画一张全新的图…" : effectiveRef ? "正在基于当前作品编译修改指令，出图后自动展示左改前 / 右改后…" : "正在用本地破甲大脑精准编译提示词与构图…", refMode === "ref_new" ? "画新图" : effectiveRef ? "改图中" : "思考中", 0);
   }
   poll();
 }
@@ -4541,7 +4603,7 @@ async function reroll() {
   if (!res.ok) { toast(res.error || "请先生成一次", "err"); return; }
   if (res.queued) toast(`已排队，画完这张就再来一张（排队 ${res.queue_len} 条）`, "ok");
   else {
-    pendingCompareBefore = (currentMeta && currentMeta.ref_file) || "";
+    pendingCompareBefore = (currentMeta && currentMeta.ref_mode !== "ref_new" && currentMeta.ref_file) || "";
     userNavigatedWhileBusy = false;
     hideDoneBanner();
     toast("同样的要求，再来一张", "ok");
@@ -4642,7 +4704,7 @@ async function uploadForRef(file) {
     nextBtn.textContent = "去套画风 →";
     nextBtn.style.display = "inline-flex";
     updatePromptPlaceholder();
-    toast("图片已放好：直接说要改哪里，或点「换角色」", "ok");
+    toast("图片放好了：描述新画面就只拿它当参考，说「把……改成……」就在图上改", "ok");
   }
   promptEl.focus();
 }
@@ -4738,10 +4800,10 @@ async function poll() {
       goBtn.disabled = false;
       goBtn.classList.toggle("queue-mode", isServerBusy);
       const hasRef = Boolean(getEffectiveRef());
-      goBtn.textContent = isServerBusy ? "+ 入队" : (!hasRef ? "生成" : (refMode === "swap_char" ? "开始换角色" : (refMode === "omni_edit" ? "智能改图" : "修改此图")));
+      goBtn.textContent = isServerBusy ? "+ 入队" : (!hasRef ? "生成" : goLabel());
       goBtn.title = isServerBusy
         ? "当前正在出图，点击或按 Enter 可继续加入队列连发"
-        : (hasRef ? "按 Enter 基于当前图修改（完成后自动展示左改前 / 右改后）" : "按 Enter 直接生成新图");
+        : (hasRef && refMode === "ref_new" ? "按 Enter 参考这个人画一张全新的图，不改动原图" : hasRef ? "按 Enter 基于当前图修改（完成后自动展示左改前 / 右改后）" : "按 Enter 直接生成新图");
     }
     const qStrip = document.getElementById("queueStrip");
     const qLen = Number(s.queue_len || 0);

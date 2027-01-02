@@ -102,6 +102,9 @@ SIZE_MAP = {
     "wide": {"label": "宽屏 1344×768", "w": 1344, "h": 768},
 }
 
+# H3 出新图时的画布（约 190 万像素，32 的倍数）
+H3_SIZES = {"sq": (1408, 1408), "port": (1152, 1664), "land": (1664, 1152), "wide": (1824, 1024)}
+
 STATE_LOCK = threading.Lock()
 HISTORY_LOCK = threading.RLock()
 QUEUE_LOCK = threading.Lock()
@@ -485,6 +488,24 @@ def comfy_request(path, payload=None, timeout=60):
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     with opener.open(req, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8"))
+
+
+_POLL_FAIL = {}
+
+
+def poll_history(pid):
+    """查一次出图结果。显卡或内存很忙时引擎会一时不回应，这不算失败；连续约 10 分钟没回应才放弃。"""
+    try:
+        h = comfy_request(f"/api/history/{pid}", timeout=20)
+    except (OSError, ValueError) as e:      # URLError、超时、连接被拒都是 OSError
+        first = _POLL_FAIL.setdefault(pid, time.time())
+        refused = isinstance(getattr(e, "reason", e), ConnectionRefusedError)
+        if time.time() - first > (60 if refused else 600):
+            _POLL_FAIL.pop(pid, None)
+            raise RuntimeError("绘图引擎已经停止，请重试" if refused else "绘图引擎长时间没有回应，请重试") from e
+        return {}
+    _POLL_FAIL.pop(pid, None)
+    return h
 
 
 def comfy_alive(use_cache=False):
@@ -1253,6 +1274,17 @@ def _h3_swap_files():
     return found if all(found.values()) else None
 
 
+def build_h3_ref_workflow(files, prompt, ref_input, w, h, seed):
+    """参考图只提供人物长相：不挂换角色 LoRA，画布用自己的尺寸。"""
+    wf = build_h3_swap_workflow(files, prompt, ref_input, ref_input, w, h, seed)
+    for k in ("2", "4"):
+        del wf[k]
+    del wf["7"]["inputs"]["images.image_2"]
+    wf["9"]["inputs"]["model"] = ["3", 0]
+    wf["11"]["inputs"]["filename_prefix"] = "Auto_H3Ref"
+    return wf
+
+
 def build_h3_swap_workflow(files, prompt, base_input, char_input, w, h, seed, face_input=None):
     """akatz-ai/MiniMax-H3-Image-Character-Swap-LoRA 官方工作流：6 步、CFG 1、LoRA 强度 1.0。"""
     n = lambda cls, **kw: {"class_type": cls, "inputs": kw}
@@ -1348,7 +1380,7 @@ def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_inp
             m_ref = [nid, 0]
         # 改图/换角色时按 <image1> 真实纵横比动态对齐 ModelSamplingFlux 分辨率（与 TextEncodeQwenImage21 内部 1MP 32 对齐公式一致）
         eff_w, eff_h = int(w), int(h)
-        if ref_input_name:
+        if ref_input_name and ref_mode != "ref_new":
             try:
                 inp_p = os.path.join(COMFY_DIR, "input", ref_input_name)
                 if os.path.isfile(inp_p):
@@ -1386,7 +1418,7 @@ def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_inp
                 wf["22"] = {"class_type": "LoadImage", "inputs": {"image": extra_input_name}}
                 enc_in["images.image_3"] = ["22", 0]
         wf["8"] = {"class_type": "TextEncodeQwenImage21", "inputs": enc_in}
-        if ref_input_name:
+        if ref_input_name and ref_mode != "ref_new":
             latent_ref = ["8", 2]
         else:
             wf["19"] = {"class_type": "EmptyLatentImage", "inputs": {"width": eff_w, "height": eff_h, "batch_size": 1}}
@@ -2127,12 +2159,13 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
     use_cfg = float(override_cfg) if (override_cfg is not None and override_cfg != "") else model_cfg["cfg"]
     is_swap = ref_mode == "swap_char" and bool(ref_rel and char_ref_rel)
     base_abs, crop_box = None, None
-    h3_files = _h3_swap_files() if (is_swap and h3_swap) else None
-    if is_swap and h3_swap and not h3_files:
+    is_ref = ref_mode == "ref_new" and bool(ref_rel)
+    h3_files = _h3_swap_files() if ((is_swap or is_ref) and h3_swap) else None
+    if (is_swap or is_ref) and h3_swap and not h3_files:
         raise RuntimeError("H3 换角色模型文件不全，无法按原设置重绘")
     if h3_files:
         use_steps, use_cfg, loras = 6, 1.0, []
-        model_cfg = {**model_cfg, "name": "MiniMax-H3-Image 换角色"}
+        model_cfg = {**model_cfg, "name": "MiniMax-H3-Image " + ("参考人物" if is_ref else "换角色")}
     if is_swap:
         ref_input, char_input, extra_input, base_abs, crop_box = _stage_swap_inputs(ref_rel, char_ref_rel, char_box if not h3_files or "<Picture 3>" in prompt else None, head_box, h3=bool(h3_files))
     else:
@@ -2140,7 +2173,7 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
         char_input = _stage_ref_image(char_ref_rel) if char_ref_rel else None
         extra_input = None
     if ref_rel and not ref_input:
-        raise RuntimeError("底图文件已经不在了，请重新选择底图")
+        raise RuntimeError("参考图文件已经不在了，请重新选择" if is_ref else "底图文件已经不在了，请重新选择底图")
     if char_ref_rel and not char_input:
         raise RuntimeError("角色参考图文件已经不在了，请重新选择角色图")
     job = {
@@ -2164,6 +2197,8 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
             progress_size += " · 读图不完整，使用通用提示"
         elif "读图不完整" in reason:
             progress_size += " · 读图不完整，" + ("已保留底图动作" if "已保留底图动作" in reason else "已保留角色特征")
+    elif is_ref and h3_files:
+        progress_size = "{}×{}".format(*H3_SIZES[size_id])
     last_out = ""
     completed = 0
     for i in range(batch):
@@ -2173,10 +2208,11 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
         wf = build_workflow(
             target, prompt, neg, size_cfg["w"], size_cfg["h"], seed,
             use_steps, use_cfg, ref_input_name=ref_input, denoise=denoise, loras=loras, use_pag=use_pag, ref_mode=ref_mode, char_input_name=char_input, use_omni_lora=use_omni_lora, extra_input_name=extra_input, native_refs=is_swap,
-        ) if not h3_files else build_h3_swap_workflow(h3_files, prompt, ref_input, char_input, *_input_size(ref_input), seed, extra_input)
+        ) if not h3_files else build_h3_ref_workflow(h3_files, prompt, ref_input, *H3_SIZES[size_id], seed) if is_ref else build_h3_swap_workflow(h3_files, prompt, ref_input, char_input, *_input_size(ref_input), seed, extra_input)
         mode_tag = {
             "swap_char": "双图换角色",
             "omni_edit": "多模态智能改图",
+            "ref_new": "参考人物画新图",
             "pose": "锁姿势出图",
             "depth": "锁构图出图",
             "face": "锁人脸出图",
@@ -2189,14 +2225,14 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
             STATE["batch_total"] = batch
             STATE["completed"] = completed
             STATE["msg"] = f"{model_cfg['name']}{lora_tag} · {progress_size} {mode_tag}中{tag}..."
-        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID})
+        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID}, timeout=300)
         pid = res.get("prompt_id")
         if not pid:
             raise RuntimeError(f"提交失败: {res}")
         while True:
             if CANCEL_EVENT.is_set():
                 break
-            hist = comfy_request(f"/api/history/{pid}")
+            hist = poll_history(pid)
             if pid in hist:
                 entry = hist[pid]
                 st = entry.get("status", {})
@@ -2227,6 +2263,7 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
                     "size_label": f"{out_size[0]}×{out_size[1]}" if (ref_input and out_size) else size_cfg["label"],
                     "seed": seed,
                     "ref_file": ref_rel or "",
+                    "ref_mode": ref_mode if ref_input else "",
                     "denoise": denoise if ref_input else 1.0,
                     "loras": loras or [],
                     "understanding": (route_meta or {}).get("understanding", ""),
@@ -2290,8 +2327,13 @@ def run_smart_job(params):
         swap_expr = swap_engine.expr_mode(raw_text, (params.get("swap_expr") or "char").strip().lower())
         omni_quality = (params.get("omni_quality") or "hq24").strip().lower()
         ref_mode = (params.get("ref_mode") or "omni_edit").strip().lower()
-        if ref_mode not in ("omni_edit", "swap_char", "img2img", "pose", "depth", "face"):
+        if ref_mode not in ("omni_edit", "ref_new", "swap_char", "img2img", "pose", "depth", "face"):
             ref_mode = "omni_edit" if ref_rel else "img2img"
+        if ref_mode == "ref_new" and not ref_rel:
+            ref_mode = "omni_edit"
+        if ref_mode == "ref_new" and swap_engine.is_adult(raw_text):
+            raise RuntimeError("「只当参考」不支持成人内容，请换个描述")
+        ref_keep = "face" if params.get("ref_keep") == "face" else "person"
         denoise = float(params.get("denoise") or 0.58)
         raw_loras = params.get("loras") or []
         raw_seed = str(params.get("seed") or "").strip()
@@ -2330,7 +2372,7 @@ def run_smart_job(params):
         #    直接把原生中文/英文指令交给 Qwen3-VL-8B 视觉语言大模型，消除 8B 二次翻译失真，精准度直逼 Nano Banana！
         use_native_omni = has_omni and not wants_video and (
             (ref_rel and ref_mode == "swap_char" and char_ref_rel)
-            or (ref_rel and ref_mode == "omni_edit")
+            or (ref_rel and ref_mode in ("omni_edit", "ref_new"))
             or (override_model == "qwen_omni")
             or (override_model == "auto" and not ref_rel and llm_provider != "minimax")
         )
@@ -2342,7 +2384,7 @@ def run_smart_job(params):
         if use_native_omni:
             # v11.0 黄金配方：默认精绘 26 步真 CFG 模式（仅当检测到无限制/擦边意图时挂 Omni v0.2 LoRA，常规/二次元/换角直走纯原版 Qwen 2.1，解剖与物理准确率大幅领先且快一倍！）
             wants_hq = (omni_quality != "turbo8")
-            needs_uncensored = _needs_uncensored_omni_lora(raw_text)
+            needs_uncensored = ref_mode != "ref_new" and _needs_uncensored_omni_lora(raw_text)
             if override_steps is None:
                 if wants_hq:
                     override_steps = 26
@@ -2410,6 +2452,21 @@ def run_smart_job(params):
                 scope_zh = {"face": "双图只换脸", "outfit": "换角穿原图衣"}.get(swap_scope, "双图换角色")
                 reason_txt = f"{'MiniMax H3' if h3_swap else 'Qwen 2.1'} · {scope_zh} ({q_label}{vlm_tag}{style_tag})"
                 und_txt = f"双图换角色（底图 <image1> + 角色 <image2>{vlm_tag}{style_tag} · {q_label}）{(' · ' + raw_text[:28]) if raw_text else ''}"
+            elif ref_rel and ref_mode == "ref_new":
+                h3_swap = bool(_h3_swap_files())
+                if h3_swap:
+                    release_local_llm()
+                elif not is_hq_mode:
+                    # 8 步极速必须挂无限制 LoRA，参考人物不走那条路
+                    override_steps, override_cfg, use_omni_lora, is_hq_mode = 26, 4.0, False, True
+                final_prompt = swap_engine.build_ref_prompt(raw_text, ref_keep, qwen=not h3_swap)
+                if swap_engine.people_count(raw_text) >= 2 and not any(k in raw_text for k in ("竖图", "竖屏")):
+                    inferred_size = "land"
+                elif not any(k in raw_text for k in ("横图", "横屏", "宽屏", "全景", "方图")):
+                    inferred_size = "port"
+                what = "只参考长相" if ref_keep == "face" else "参考整个人"
+                reason_txt = f"{'MiniMax H3' if h3_swap else 'Qwen 2.1'} · 参考人物画新图（{what}）"
+                und_txt = f"参考图只当人物参考，画面重新画（{what}）：{raw_text[:40]}"
             elif ref_rel and ref_mode == "omni_edit":
                 if "<image1>" in raw_text:
                     final_prompt = raw_text
@@ -2546,8 +2603,8 @@ def run_smart_job(params):
             "provider": routed.get("provider", llm_provider),
             "llm_model": routed.get("model", ""),
             "target": target,
-            "target_name": "MiniMax-H3-Image 换角色" if h3_swap else MODEL_MAP.get(target, {"name": "MiniMax H3 视频 5 段式"})["name"],
-            "size_label": "按底图比例" if ref_mode == "swap_char" else SIZE_MAP[size_id]["label"],
+            "target_name": ("MiniMax-H3-Image 参考人物" if ref_mode == "ref_new" else "MiniMax-H3-Image 换角色") if h3_swap else MODEL_MAP.get(target, {"name": "MiniMax H3 视频 5 段式"})["name"],
+            "size_label": "按底图比例" if ref_mode == "swap_char" else "{}×{}".format(*H3_SIZES[size_id]) if h3_swap else SIZE_MAP[size_id]["label"],
             "reason": routed.get("reason", ""),
             "understanding": routed.get("understanding", ""),
             "prompt": routed.get("prompt", ""),
@@ -2593,12 +2650,12 @@ def run_smart_job(params):
 
 def _submit_and_wait(wf, t0):
     """提交工作流并等待首张输出；取消返回空串，没有出图则报错。"""
-    res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID})
+    res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID}, timeout=300)
     pid = res.get("prompt_id")
     if not pid:
         raise RuntimeError(f"提交失败: {res}")
     while not CANCEL_EVENT.is_set():
-        h = comfy_request(f"/api/history/{pid}")
+        h = poll_history(pid)
         if pid in h:
             st = h[pid].get("status", {})
             if st.get("status_str") == "error":
@@ -2762,7 +2819,7 @@ def _run_cutout_rgba(src_full_path, inp_name, src_rel=""):
         with STATE_LOCK:
             STATE["stage"] = 2
             STATE["msg"] = "BiRefNet-V2 发丝级透明抠图中..."
-        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID})
+        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID}, timeout=300)
         pid = res.get("prompt_id")
         if not pid:
             raise RuntimeError(f"抠图提交失败: {res}")
@@ -2777,7 +2834,7 @@ def _run_cutout_rgba(src_full_path, inp_name, src_rel=""):
                     STATE["msg"] = "已取消抠图"
                     STATE["error"] = ""
                 return
-            hist = comfy_request(f"/api/history/{pid}")
+            hist = poll_history(pid)
             if pid in hist:
                 entry = hist[pid]
                 st = entry.get("status", {})
@@ -2891,7 +2948,7 @@ def run_refine_existing(rel_path):
         with STATE_LOCK:
             STATE["stage"] = 2
             STATE["msg"] = f"低噪二遍精修中（{label}，denoise 0.28）..."
-        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID})
+        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID}, timeout=300)
         pid = res.get("prompt_id")
         if not pid:
             raise RuntimeError(f"提交失败: {res}")
@@ -2906,7 +2963,7 @@ def run_refine_existing(rel_path):
                     STATE["msg"] = "已取消精修"
                     STATE["error"] = ""
                 return
-            hist = comfy_request(f"/api/history/{pid}")
+            hist = poll_history(pid)
             if pid in hist:
                 entry = hist[pid]
                 st = entry.get("status", {})
@@ -3145,7 +3202,7 @@ def run_inpaint_job(body):
         with STATE_LOCK:
             STATE["stage"] = 2
             STATE["msg"] = f"独立画布 {mode_zh}（{engine_tag}）渲染中..."
-        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID})
+        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID}, timeout=300)
         pid = res.get("prompt_id")
         if not pid:
             raise RuntimeError(f"画布任务提交失败: {res}")
@@ -3161,7 +3218,7 @@ def run_inpaint_job(body):
                     STATE["elapsed"] = round(time.time() - t0, 1)
                     STATE["msg"] = "已取消画布局绘"
                 return
-            hist = comfy_request(f"/api/history/{pid}")
+            hist = poll_history(pid)
             if pid in hist:
                 entry = hist[pid]
                 st = entry.get("status", {})
@@ -3345,7 +3402,7 @@ def run_face_fix_existing(rel_path):
         with STATE_LOCK:
             STATE["stage"] = 2
             STATE["msg"] = f"局部人脸精修中（{engine_label} · {label}）..."
-        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID})
+        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID}, timeout=300)
         pid = res.get("prompt_id")
         if not pid:
             raise RuntimeError(f"提交失败: {res}")
@@ -3361,7 +3418,7 @@ def run_face_fix_existing(rel_path):
                     STATE["msg"] = "已取消修脸"
                     STATE["error"] = ""
                 return
-            hist = comfy_request(f"/api/history/{pid}")
+            hist = poll_history(pid)
             if pid in hist:
                 entry = hist[pid]
                 st = entry.get("status", {})
@@ -3436,7 +3493,7 @@ def run_upscale_existing(rel_path):
         with STATE_LOCK:
             STATE["stage"] = 2
             STATE["msg"] = "2× 高清超分重建中..."
-        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID})
+        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID}, timeout=300)
         pid = res.get("prompt_id")
         if not pid:
             raise RuntimeError(f"提交失败: {res}")
@@ -3451,7 +3508,7 @@ def run_upscale_existing(rel_path):
                     STATE["msg"] = "已取消超分"
                     STATE["error"] = ""
                 return
-            hist = comfy_request(f"/api/history/{pid}")
+            hist = poll_history(pid)
             if pid in hist:
                 entry = hist[pid]
                 st = entry.get("status", {})

@@ -474,6 +474,63 @@ def build_h3_prompt(scope, style, raw_text="", pose=None, char=None, expr="char"
     return " ".join(parts)
 
 
+_ADULT = re.compile(
+    r"全裸|裸体|赤裸|裸露|没穿(?:衣服|内裤)|私处|阴(?:道|毛|茎|唇|部)|鸡巴|[舔插操].{0,10}[逼穴]|露点|乳头|做爱|性交|口交|肛交|足交|自慰|色情"
+    r"|\b(?:nsfw|nude|naked|pussy|nipples?|explicit|hentai|porn|sex|blowjob)\b", re.I)
+_NUM = {"一": 1, "两": 2, "二": 2, "三": 3, "四": 4, "五": 5}
+
+
+def is_adult(text):
+    return bool(_ADULT.search(text or ""))
+
+
+def people_count(text):
+    """从描述里数出画面该有几个人；说不准就返回 0。"""
+    t = text or ""
+    if re.search(r"人群|路人|一群|很多人|许多人|好多人|观众|同学们", t):
+        return 0
+    m = re.search(r"([两二三四五2-5])\s*(?:个|位|名)?(?:人|女孩|男孩|女生|男生|少女|角色)(?!行道)", t)
+    if m:
+        return _NUM.get(m.group(1)) or int(m.group(1))
+    others = re.findall(r"(?:和|跟|与|还有|以及|旁边有|身边有|对面坐着|对面是)[^，。,；;和跟与]{0,4}?一(?:个|位|名)(?!人(?:$|[，。,在]))"
+                        r"(?=[^，。,]{0,12}?(?:人|女|男|孩|少年|朋友|同学|老师|骑士|角色))", t)
+    if others and re.search(r"、[^，。]{0,4}一(?:个|位|名)", t):
+        return 0
+    if others:
+        return 1 + len(others)
+    return 1 if re.search(r"独自|一个人(?:$|[，。,在站坐走])|单人", t) else 0
+
+
+def build_ref_prompt(raw_text, keep="person", qwen=False):
+    """参考图只说明“这个人长什么样”，画面按描述重新画。"""
+    text = (raw_text or "").strip()
+    n = people_count(text)
+    if qwen:
+        what = "脸、发型、发色和发饰" + ("" if keep == "face" else "、衣服（描述里另外说了穿什么就按描述）")
+        count = f"画面里一共{n}个人。" if n else ""
+        return (f"全新创作一张图片，<image1>只是人物参考，不要沿用它的姿势、构图和背景；如果它画了同一个人的多个角度，那也只是一个人。画面内容：{text}。"
+                f"描述里的“这个人、这个角色、图中的人”就是<image1>里的人，没有点名时就是主角；保持这个人的{what}，在画面里只出现一次。"
+                f"{count}描述里的其他人是另外的人物，长相、发型和衣服都和<image1>不同；没有提到的人不要画。")
+    clothes = ("Take only the face and hair from the reference; do not copy its clothes, and dress the character to suit the scene."
+               if keep == "face" else
+               "Keep the character's own outfit too, unless the scene gives this character different clothes.")
+    count = {0: "Draw only the people the scene mentions; do not add anyone else.",
+             1: "There is exactly one person in the whole picture."}.get(
+                 n, f"There are exactly {n} people in the whole picture, counting this character; do not add anyone else.")
+    others = "" if n == 1 else " Every other person is someone else, with a different face, hairstyle and clothes."
+    return ("Create a completely new picture from the scene description. <Picture 1> is only a character reference, not a picture to edit: "
+            "take only identity from it. Its pose, gesture, hand signs, facial expression, body angle, framing, background and text must NOT appear in the new picture. If it shows several views, they are all the same single character.\n"
+            f"Scene: {text}\n"
+            "The character from <Picture 1> is whoever the scene calls 这个人, 这个角色, 图中的人 or similar; if nobody is named that way, it is the main person. "
+            "Keep this character clearly recognisable: same face, eye colour, hair colour, hairstyle and hair accessories. "
+            f"{clothes} Draw this character exactly once. {count}{others}\n"
+            "Follow the action, place, camera and clothes in the scene. Keep the drawing style of <Picture 1> unless the scene asks for another style. "
+            "Natural anatomy, correct hands, no text.\n"
+            # 描述里没写动作时，模型会照抄参考图的姿势（2027-01-02 实测），这段必须保留
+            "The character has a completely new pose and expression that fit the scene and the other people: body, arms, hands, legs and gaze all differ from <Picture 1>. "
+            "If the scene does not say what the character does, show a natural relaxed pose, joining in what the others are doing.")
+
+
 def build_wear_prompt(char=None):
     """换整个人的第二步：头已经换好，只换衣服。<image2> 是单个全身像。"""
     wear = (char or {}).get("outfit")
