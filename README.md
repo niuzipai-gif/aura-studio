@@ -1,9 +1,9 @@
 <div align="center">
 
-# 🎨 Aura Studio v13.2 · Local Nano Banana & Character Atelier
+# 🎨 Aura Studio v13.3 · Local Nano Banana & Character Atelier
 
-**本地无限制多模态 AI 创作工作台：MiniMax-H3-Image 6 步换角色 / 只当参考画新图 + 纯 CPU Qwen3-VL-8B 读图规划与自检修复 + Qwen-Image 2.1 全能旗舰 + 独立 Konva 局绘画布**  
-**原生中英文精准理解 · 多轮指令改图 · 非阻塞并发队列 · 离线 Whisper 语音输入 · 1024 原生 YOLO 修脸 · 38 项无显卡单元测试**
+**本地无限制多模态 AI 创作工作台：MiniMax-H3-Image 6 步换角色 / 只当参考画新图 + 真人抓拍感（反 AI 塑胶味）+ 纯 CPU Qwen3-VL-8B 读图规划与自检修复 + Qwen-Image 2.1 全能旗舰 + 独立 Konva 局绘画布**  
+**原生中英文精准理解 · 多轮指令改图 · 非阻塞并发队列 · 离线 Whisper 语音输入 · 1024 原生 YOLO 修脸 · 43 项无显卡单元测试**
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Backend ComfyUI](https://img.shields.io/badge/Backend-ComfyUI%20API-111111)](https://github.com/comfyanonymous/ComfyUI)
@@ -15,14 +15,13 @@
 
 ---
 
-## ✨ v13.0 – v13.2 核心进化
+## ✨ v13.0 – v13.3 核心进化
 
-### 1. 「只当参考」人物生新图（v13.2）
-丢进来的参考图不再一律强绑成底图，参考栏新增 **「只当参考」** 与 **「在图上改」** 双模式：
-- **只当参考**：图片只负责锁定人物身份，按文字描述画一张全新姿势、构图和背景的图，支持让参考角色与其他凭空生成的新人物同框；可切换 **「整个人」**（连衣服一起参考）或 **「只要长相」**（仅保留脸部与发型）。
-- **打字自动切换**：输入「把……改成……」「换成……」时自动切到 **「在图上改」**，描述全新场景时自动切到 **「只当参考」**；按钮与缩略图实时显示当前用法，用户手动点选后不再自动覆盖。
-- **连续创作不断档**：新图生成后参考人物依然保留，可直接继续换新场景；显卡高负载、引擎短暂无响应时自动延长等待窗口（600s 容忍），不再误判快画好的图为失败。
-- **模型路由**：优先使用 **MiniMax-H3-Image（无换角色 LoRA，6 步极速）**，未安装 H3 权重时自动回退至 **Qwen-Image 2.1**（该模式不支持成人内容）。
+### 1. 真人抓拍感（Anti-AI-Gloss）+「只当参考」无限制自动分流（v13.2 – v13.3）
+- **「真人抓拍感」一键去 AI 塑胶味（v13.3）**：左栏新增一键开关，吸收真实手机/纪实摄影的 **冷暖暗部色温反差 + 自然碎发与暗部细颗粒 + 反影棚精修/反 HDR 磨皮禁令**；静图严格隔离 `720p` / `动态拖影` / `滚动快门` / `压缩块` 等视频劣化词，二次元底模与动漫提示词自动跳过；`h3_video` 5 段式视频分镜同步补入光学呼吸感与 `no gibberish speech` 防乱码音频声明。
+- **「只当参考」人物生新图**：图只负责锁定人物身份（支持「整个人」或「只要长相」），按提示词画全新姿势、构图和多人同框；打字自动识别「换场景/换姿势」切 **只当参考**、「把背景/衣服改成…」切 **在图上改**；出图后保留参考人物可连续换场景。
+- **H3 基础权重拆分 + 本地无限制自动回退（v13.3）**：「只当参考」仅需 MiniMax-H3-Image 基础三件套（不强求安装 Swap LoRA）；命中成人/无限制描述时不再硬报错，而是自动跳过 H3 无缝回退至 **Qwen 2.1 + Uncensored Omni v0.2** 本地无限制链路。
+- **读图提速与体检升级（v13.3）**：角色脸部特写将「睁闭眼 + 神态表情」合并为单次 VLM 识别（每张新角色少一次纯 CPU 视觉编码），实时透出分步读图进度；引擎体检面板新增 **MiniMax-H3-Image 底模 / Swap LoRA 绿灯检测**，并扩充至 **43 项无显卡单元测试**。
 
 ### 2. MiniMax-H3-Image 6 步换角色工作流（v13.0 – v13.1）
 - **更快更像的默认换角引擎**：换角色默认调用 [MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image) + [akatz-ai 角色替换 LoRA](https://huggingface.co/akatz-ai/MiniMax-H3-Image-Character-Swap-LoRA)（6 步、`CFG 1.0`），同时将本地读图识别到的发型细节、瞳色与睁闭眼特征精准补入提示词；未下载 H3 权重或触发无限制 LoRA 意图时，自动回退至 **Qwen 2.1 换角色流程**。
@@ -107,12 +106,12 @@
 
 ---
 
-## 🧠 系统架构设计（v13.2）
+## 🧠 系统架构设计（v13.3）
 
 ```mermaid
 flowchart LR
-    U["用户中文 / 语音(Whisper) / 角色与底图<br/>或 Ctrl+V 粘贴截图"] --> UI["studio_ui.html & canvas_ui.html<br/>暖石美术馆前端 + Konva 独立局绘画布"]
-    UI --> API["simple_studio.py v13.2<br/>轻量 HTTP 服务 :7888 + 非阻塞队列"]
+    U["用户中文 / 语音(Whisper) / 角色与底图<br/>或 Ctrl+V 粘贴截图"] --> UI["studio_ui.html & canvas_ui.html<br/>暖石美术馆前端 + 真人抓拍开关 + Konva 画布"]
+    UI --> API["simple_studio.py v13.3<br/>轻量 HTTP 服务 :7888 + 非阻塞队列"]
     API -->|"换角色 / 只当参考"| SE["swap_engine.py<br/>读图缓存 + 局部贴回 + 两步放大自检"]
     SE -->|"纯 CPU 0 显存读图<br/>读完自动释放内存"| VLM["Huihui-Qwen3-VL-8B-abliterated<br/>本地 llama-server :8080"]
     SE -->|"默认 6 步极速路线"| H3["MiniMax-H3-Image + Swap LoRA<br/>ComfyUI :8188"]
@@ -201,11 +200,11 @@ pythonw start_silent.py
 
 ```text
 aura-studio/
-├── simple_studio.py        # 后端 HTTP 服务 v13.2、MiniMax-H3 / Qwen 2.1 路由、1024 FaceDetailer 与软删除回收站
-├── swap_engine.py          # 换角色与「只当参考」提示词构建、SHA-256 读图缓存、两步放大自检与局部像素贴回
-├── prompt_harness.py       # 三引擎提示词路由、破甲翻译、反投毒护盾与 H3 视频分镜编译
+├── simple_studio.py        # 后端 HTTP 服务 v13.3、MiniMax-H3 / Qwen 2.1 路由、H3 体检绿灯与软删除回收站
+├── swap_engine.py          # 换角色与「只当参考」提示词、SHA-256 读图缓存、单次脸部特写读图与两步放大自检
+├── prompt_harness.py       # 三引擎提示词路由、破甲翻译、真人抓拍感反影棚精修与 H3 视频分镜编译
 ├── tests/
-│   └── test_swap_engine.py # 38 项无显卡单元测试（覆盖换角色、只当参考、神态控制、两步自检与像素贴回）
+│   └── test_swap_engine.py # 43 项无显卡单元测试（覆盖换角色、只当参考、无限制回退、真人抓拍、H3 体检与像素贴回）
 ├── studio_ui.html          # 单文件暖石美术馆 / 徕卡暗房前端（含看板娘、换角色/只当参考自动切换、离线语音、悬浮进度卡）
 ├── canvas_ui.html          # 独立 Konva.js v9 涂抹局绘 / 智能消除 / 无缝扩图画布 (/canvas)
 ├── assets/                 # 看板娘透明立绘、Q 版头像、圆角 Favicon 与离线字体

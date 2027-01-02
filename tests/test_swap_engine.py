@@ -9,6 +9,7 @@ from unittest import mock
 from PIL import Image, ImageChops
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import prompt_harness as ph
 import simple_studio as ss
 import swap_engine as se
 
@@ -339,6 +340,98 @@ class ReferenceOnly(unittest.TestCase):
             ss.poll_history("y")
             with self.assertRaises(RuntimeError):
                 ss.poll_history("y")
+
+    def test_h3_ref_works_without_swap_lora(self):
+        base_only = {"diffusion_models": "d", "text_encoders": "t", "vae": "v"}
+        wf = ss.build_h3_ref_workflow(base_only, "p", "a.png", 1024, 1536, 7)
+        self.assertEqual(wf["9"]["inputs"]["model"], ["3", 0])
+        self.assertNotIn("LoraLoaderModelOnly", [n["class_type"] for n in wf.values()])
+        with tempfile.TemporaryDirectory() as d:
+            for sub, fn in (("diffusion_models", "minimax_h3_image_pruned_w4a8.safetensors"),
+                            ("text_encoders", "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"),
+                            ("vae", "minimax_h3_image_vae_fp16.safetensors")):
+                os.makedirs(os.path.join(d, "models", sub), exist_ok=True)
+                open(os.path.join(d, "models", sub, fn), "wb").close()
+            with mock.patch.object(ss, "COMFY_DIR", d):
+                self.assertIsNotNone(ss._h3_base_files())
+                self.assertIsNone(ss._h3_swap_files())
+
+    def test_ref_new_adult_falls_back_to_qwen_omni(self):
+        ref_path = os.path.join(ss.OUT_DIR, "ref_person.png")
+        Image.new("RGB", (512, 512), "white").save(ref_path)
+        captured = {}
+        def fake_batch(target, prompt, neg, size_id, batch, t0, **kw):
+            captured.update({"target": target, "prompt": prompt, **kw})
+        with mock.patch.object(ss, "_has_qwen_omni_stack", return_value=True), \
+             mock.patch.object(ss, "_h3_base_files", return_value={"diffusion_models": "d", "text_encoders": "t", "vae": "v"}), \
+             mock.patch.object(ss, "scan_local_loras", return_value=[]), \
+             mock.patch.object(ss, "_run_comfy_batch", side_effect=fake_batch):
+            ss.run_smart_job({
+                "prompt": "她全裸站在窗边",
+                "ref_file": "ref_person.png",
+                "ref_mode": "ref_new",
+                "llm_provider": "direct",
+                "model": "auto",
+            })
+        self.assertFalse(captured["h3_swap"])
+        self.assertTrue(captured["use_omni_lora"])
+        self.assertEqual(captured["target"], "qwen_omni")
+        self.assertIn("本地无限制链路", captured["route_meta"]["reason"])
+
+
+class V133Upgrades(unittest.TestCase):
+    def test_read_character_merges_eyes_and_expression_once(self):
+        p = os.path.join(tempfile.mkdtemp(), "sheet.png")
+        Image.new("RGB", (600, 800), "white").save(p)
+        calls = []
+        progress = []
+        def vlm(paths, system, *a):
+            calls.append(system)
+            if system == se.CHAR_SYSTEM:
+                return {"ok": True, "is_sheet": False, "face_box": [100, 100, 300, 300], "eyes": "蓝色", "head": "无", "outfit": ""}
+            if system == se.FACE_DETAIL_SYSTEM:
+                return {"left_eye": "睁开", "right_eye": "睁开", "mouth": "嘴角微微上扬", "mood": "温柔"}
+            return {}
+        out = se.read_character(p, vlm, on_progress=progress.append)
+        self.assertEqual(calls, [se.CHAR_SYSTEM, se.FACE_DETAIL_SYSTEM])
+        self.assertIn("都睁开", out["eye_state"])
+        self.assertEqual(out["expression"], "嘴角微微上扬，温柔")
+        self.assertGreaterEqual(len(progress), 2)
+
+    def test_health_report_includes_h3_and_version_13_3(self):
+        with mock.patch.object(ss, "comfy_alive", return_value=False), \
+             mock.patch.object(ss.prompt_harness, "list_local_models", return_value={"ok": False}), \
+             mock.patch.object(ss, "_h3_base_files", return_value={"diffusion_models": "d", "text_encoders": "t", "vae": "v"}), \
+             mock.patch.object(ss, "_h3_swap_files", return_value=None):
+            rep = ss.get_health_report()
+        self.assertEqual(rep["version"], "13.3")
+        self.assertTrue(rep["h3_base_ready"])
+        self.assertFalse(rep["h3_swap_ready"])
+        h3_tool = next(t for t in rep["tools"] if t["id"] == "h3_image")
+        self.assertTrue(h3_tool["ready"])
+        self.assertIn("只当参考可用", h3_tool["note"])
+
+    def test_candid_realism_still_and_video(self):
+        # 1) 静图中文：注入冷暖反差与反影棚精修，绝不含视频糊图词
+        p_zh, n_zh = ph.apply_candid_realism("夜晚街头的年轻女孩", "", target="qwen_omni", user_text="夜晚街头的年轻女孩", enabled=True)
+        self.assertIn("冷暖色温反差", p_zh)
+        self.assertIn("过度磨皮", n_zh)
+        for bad in ("720p", "滚动快门", "压缩块", "动态拖影", "失焦"):
+            self.assertNotIn(bad, p_zh)
+        # 2) 静图英文：注入光学抓拍，不注入视频词
+        p_en, n_en = ph.apply_candid_realism("young woman on a night street", "", target="realvisxl", user_text="夜晚街头的女孩", enabled=True)
+        self.assertIn("warm-cool shadow contrast", p_en)
+        self.assertIn("glossy HDR", n_en)
+        self.assertNotIn("rolling shutter", p_en.lower())
+        # 3) 二次元模型与二次元提示词自动跳过
+        p_ani, _ = ph.apply_candid_realism("1girl, silver hair", "", target="wai_il", user_text="银发女孩", enabled=True)
+        self.assertEqual(p_ani, "1girl, silver hair")
+        p_ani2, _ = ph.apply_candid_realism("二次元银发少女站在樱花树下", "", target="qwen_omni", user_text="二次元银发少女", enabled=True)
+        self.assertEqual(p_ani2, "二次元银发少女站在樱花树下")
+        # 4) H3 视频系统词包含反影棚精修与防乱码音频约束
+        h3_sys = ph._system_prompt_for("h3_video")
+        self.assertIn("focus breathing", h3_sys)
+        self.assertIn("no gibberish speech", h3_sys)
 
 
 if __name__ == "__main__":

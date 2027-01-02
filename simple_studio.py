@@ -775,20 +775,31 @@ def get_health_report():
     cutout_ok = ("LoadBackgroundRemovalModel" in node_keys) if comfy_ok else os.path.isdir(os.path.join(COMFY_DIR, "models"))
     yolo_ok = os.path.isfile(os.path.join(COMFY_DIR, "models", "ultralytics", "bbox", "face_yolov8n.pt"))
     vlm_ready = os.path.isfile(LOCAL_VLM_GGUF) and os.path.isfile(LOCAL_VLM_MMPROJ)
+    h3_base = _h3_base_files()
+    h3_swap = _h3_swap_files()
+    if h3_swap:
+        h3_note = "底模 + 换角色 LoRA 全就绪（6 步极速换角与只当参考）"
+    elif h3_base:
+        h3_note = "底模 3 件套就绪（只当参考可用；缺换角色 LoRA 时换角自动回退 Qwen 2.1）"
+    else:
+        h3_note = "未装 H3 权重，换角色/只当参考将自动使用 Qwen 2.1"
     return {
         "ok": True,
-        "version": "13.0",
+        "version": "13.3",
         "comfy_ok": comfy_ok,
         "gpu": gpu,
         "llm_ok": bool(llm_probe.get("ok")),
         "llm_models": llm_probe.get("models") or [],
         "llm_gguf_ready": os.path.isfile(LOCAL_GGUF_PATH),
         "vlm_ready": vlm_ready,
+        "h3_base_ready": bool(h3_base),
+        "h3_swap_ready": bool(h3_swap),
         "face_detailer_mode": face_mode,
         "ready_count": ready_count,
         "total_count": len(models_out),
         "models": models_out,
         "tools": [
+            {"id": "h3_image", "name": "MiniMax-H3-Image 换角/参考", "ready": bool(h3_base), "note": h3_note},
             {"id": "vlm_brain", "name": "破甲视觉大脑 Qwen3-VL-8B", "ready": vlm_ready, "note": "纯 CPU 0 显存 · 支持读图换角规划与 AI 自检修图" if vlm_ready else "未检测到 VLM 视觉权重，仅启用纯文本破甲"},
             {"id": "face_detailer", "name": "FaceDetailer 局部修脸", "ready": face_mode in ("ultralytics", "mediapipe"), "note": "YOLO 人脸检测 (真人+二次元)" if face_mode == "ultralytics" else ("MediaPipe 人脸检测" if face_mode == "mediapipe" else ("已装权重待加载节点" if yolo_ok else "将自动回退全图精修"))},
             {"id": "upscale", "name": "RealESRGAN 2× 超分", "ready": upscale_ok, "note": "RealESRGAN_x4plus.pth" if upscale_ok else "缺 RealESRGAN_x4plus.pth"},
@@ -1251,16 +1262,20 @@ def _sync_comfy_output(rel_out):
     return rel_out
 
 
-H3_SWAP_FILES = {
+H3_BASE_FILES = {
     "diffusion_models": ("minimax_h3_image_pruned_int8_convrot.safetensors", "minimax_h3_image_pruned_w4a8.safetensors"),
     "text_encoders": ("qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",),
     "vae": ("minimax_h3_image_vae_fp16.safetensors",),
+}
+
+H3_SWAP_FILES = {
+    **H3_BASE_FILES,
     "loras": ("h3_image_character_swap_v1.safetensors",),
 }
 
 
-def _h3_swap_files():
-    """找 MiniMax-H3-Image 换角色模型（ComfyUI/models 或 extra_model_paths.yaml 里的目录）。缺一个就返回 None。"""
+def _find_h3_files(spec):
+    """在 ComfyUI/models 或 extra_model_paths.yaml 中查找指定 MiniMax-H3-Image 文件集。缺任一项返回 None。"""
     roots = []
     try:
         with open(os.path.join(COMFY_DIR, "extra_model_paths.yaml"), encoding="utf-8") as f:
@@ -1268,20 +1283,38 @@ def _h3_swap_files():
     except OSError:
         pass
     found = {}
-    for kind, names in H3_SWAP_FILES.items():
+    for kind, names in spec.items():
         dirs = [os.path.join(COMFY_DIR, "models", kind)] + [d for r in roots for d in (r, os.path.join(r, kind))]
         found[kind] = next((n for n in names if any(os.path.isfile(os.path.join(d, n)) for d in dirs)), None)
     return found if all(found.values()) else None
 
 
+def _h3_base_files():
+    """找 MiniMax-H3-Image 基础三件套（diffusion/text_encoder/vae），供「只当参考」使用，不依赖换角色 LoRA。"""
+    return _find_h3_files(H3_BASE_FILES)
+
+
+def _h3_swap_files():
+    """找 MiniMax-H3-Image 换角色全套文件（含换角色 LoRA）。缺一个就返回 None。"""
+    return _find_h3_files(H3_SWAP_FILES)
+
+
 def build_h3_ref_workflow(files, prompt, ref_input, w, h, seed):
-    """参考图只提供人物长相：不挂换角色 LoRA，画布用自己的尺寸。"""
-    wf = build_h3_swap_workflow(files, prompt, ref_input, ref_input, w, h, seed)
-    for k in ("2", "4"):
-        del wf[k]
-    del wf["7"]["inputs"]["images.image_2"]
-    wf["9"]["inputs"]["model"] = ["3", 0]
-    wf["11"]["inputs"]["filename_prefix"] = "Auto_H3Ref"
+    """参考图只提供人物长相：不挂换角色 LoRA，画布用自己的尺寸（仅需 H3 基础三件套）。"""
+    n = lambda cls, **kw: {"class_type": cls, "inputs": kw}
+    wf = {
+        "1": n("LoadImage", image=ref_input),
+        "3": n("UNETLoader", unet_name=files["diffusion_models"], weight_dtype="default"),
+        "5": n("CLIPLoader", clip_name=files["text_encoders"], type="minimax", device="default"),
+        "6": n("VAELoader", vae_name=files["vae"]),
+        "7": n("MiniMaxH3ImageConditioning", clip=["5", 0], vae=["6", 0], prompt=prompt, width=w, height=h),
+        "8": n("ConditioningZeroOut", conditioning=["7", 0]),
+        "9": n("KSampler", model=["3", 0], positive=["7", 0], negative=["8", 0], latent_image=["7", 1], seed=seed,
+               steps=6, cfg=1.0, sampler_name="euler", scheduler="simple", denoise=1.0),
+        "10": n("VAEDecode", samples=["9", 0], vae=["6", 0]),
+        "11": n("SaveImage", images=["10", 0], filename_prefix="Auto_H3Ref"),
+    }
+    wf["7"]["inputs"]["images.image_1"] = ["1", 0]
     return wf
 
 
@@ -2160,9 +2193,9 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
     is_swap = ref_mode == "swap_char" and bool(ref_rel and char_ref_rel)
     base_abs, crop_box = None, None
     is_ref = ref_mode == "ref_new" and bool(ref_rel)
-    h3_files = _h3_swap_files() if ((is_swap or is_ref) and h3_swap) else None
+    h3_files = (_h3_base_files() if is_ref else _h3_swap_files()) if ((is_swap or is_ref) and h3_swap) else None
     if (is_swap or is_ref) and h3_swap and not h3_files:
-        raise RuntimeError("H3 换角色模型文件不全，无法按原设置重绘")
+        raise RuntimeError("H3 模型文件不全，无法按原设置重绘")
     if h3_files:
         use_steps, use_cfg, loras = 6, 1.0, []
         model_cfg = {**model_cfg, "name": "MiniMax-H3-Image " + ("参考人物" if is_ref else "换角色")}
@@ -2331,9 +2364,8 @@ def run_smart_job(params):
             ref_mode = "omni_edit" if ref_rel else "img2img"
         if ref_mode == "ref_new" and not ref_rel:
             ref_mode = "omni_edit"
-        if ref_mode == "ref_new" and swap_engine.is_adult(raw_text):
-            raise RuntimeError("「只当参考」不支持成人内容，请换个描述")
         ref_keep = "face" if params.get("ref_keep") == "face" else "person"
+        candid_realism = bool(params.get("candid_realism"))
         denoise = float(params.get("denoise") or 0.58)
         raw_loras = params.get("loras") or []
         raw_seed = str(params.get("seed") or "").strip()
@@ -2384,7 +2416,7 @@ def run_smart_job(params):
         if use_native_omni:
             # v11.0 黄金配方：默认精绘 26 步真 CFG 模式（仅当检测到无限制/擦边意图时挂 Omni v0.2 LoRA，常规/二次元/换角直走纯原版 Qwen 2.1，解剖与物理准确率大幅领先且快一倍！）
             wants_hq = (omni_quality != "turbo8")
-            needs_uncensored = ref_mode != "ref_new" and _needs_uncensored_omni_lora(raw_text)
+            needs_uncensored = _needs_uncensored_omni_lora(raw_text) or (ref_mode == "ref_new" and swap_engine.is_adult(raw_text))
             if override_steps is None:
                 if wants_hq:
                     override_steps = 26
@@ -2413,9 +2445,11 @@ def run_smart_job(params):
                     with STATE_LOCK:
                         STATE["msg"] = "正在读懂底图和角色图（读过的角色会直接复用）..."
                     if swap_engine.is_planned(p1_abs, p2_abs, raw_text, VISION_CACHE_PATH) or _ensure_vlm(local_url):
-                        with STATE_LOCK:
-                            STATE["msg"] = "正在分析底图的动作、道具和角色设定..."
-                        pose, char, plan_notes = swap_engine.plan_swap(p1_abs, p2_abs, raw_text, _vlm_caller(local_url), VISION_CACHE_PATH)
+                        def _on_plan_progress(msg_txt):
+                            with STATE_LOCK:
+                                STATE["msg"] = msg_txt
+                        _on_plan_progress("正在分析底图的动作、道具和角色设定...")
+                        pose, char, plan_notes = swap_engine.plan_swap(p1_abs, p2_abs, raw_text, _vlm_caller(local_url), VISION_CACHE_PATH, on_progress=_on_plan_progress)
                     else:
                         pose, char = swap_engine.cached_swap_parts(p1_abs, p2_abs, raw_text, VISION_CACHE_PATH)
                         plan_notes.append("视觉模型没有启动")
@@ -2453,11 +2487,12 @@ def run_smart_job(params):
                 reason_txt = f"{'MiniMax H3' if h3_swap else 'Qwen 2.1'} · {scope_zh} ({q_label}{vlm_tag}{style_tag})"
                 und_txt = f"双图换角色（底图 <image1> + 角色 <image2>{vlm_tag}{style_tag} · {q_label}）{(' · ' + raw_text[:28]) if raw_text else ''}"
             elif ref_rel and ref_mode == "ref_new":
-                h3_swap = bool(_h3_swap_files())
+                # 「只当参考」仅需 H3 基础三件套；若触发成人/无限制意图则自动跳过 H3，无缝回退 Qwen 2.1 + Omni v0.2 无限制链路
+                h3_swap = not needs_uncensored and bool(_h3_base_files())
                 if h3_swap:
                     release_local_llm()
-                elif not is_hq_mode:
-                    # 8 步极速必须挂无限制 LoRA，参考人物不走那条路
+                elif not is_hq_mode and not needs_uncensored:
+                    # 常规参考人物默认 26 步原版高精，避免 8 步草图画质下滑
                     override_steps, override_cfg, use_omni_lora, is_hq_mode = 26, 4.0, False, True
                 final_prompt = swap_engine.build_ref_prompt(raw_text, ref_keep, qwen=not h3_swap)
                 if swap_engine.people_count(raw_text) >= 2 and not any(k in raw_text for k in ("竖图", "竖屏")):
@@ -2465,8 +2500,9 @@ def run_smart_job(params):
                 elif not any(k in raw_text for k in ("横图", "横屏", "宽屏", "全景", "方图")):
                     inferred_size = "port"
                 what = "只参考长相" if ref_keep == "face" else "参考整个人"
-                reason_txt = f"{'MiniMax H3' if h3_swap else 'Qwen 2.1'} · 参考人物画新图（{what}）"
-                und_txt = f"参考图只当人物参考，画面重新画（{what}）：{raw_text[:40]}"
+                unc_tag = " · 已自动切至本地无限制链路" if needs_uncensored else ""
+                reason_txt = f"{'MiniMax H3' if h3_swap else 'Qwen 2.1'} · 参考人物画新图（{what}{unc_tag}）"
+                und_txt = f"参考图只当人物参考，画面重新画（{what}{unc_tag}）：{raw_text[:40]}"
             elif ref_rel and ref_mode == "omni_edit":
                 if "<image1>" in raw_text:
                     final_prompt = raw_text
@@ -2484,7 +2520,7 @@ def run_smart_job(params):
                             STATE["msg"] = "正在把你的描述补充完整..."
                         ensure_local_llm_started(local_url)
                         en = prompt_harness.enrich_qwen_chinese_prompt(
-                            raw_text, ethnicity=ethnicity, provider="local", model=local_model, base_url=local_url
+                            raw_text, ethnicity=ethnicity, provider="local", model=local_model, base_url=local_url, candid_realism=candid_realism
                         )
                         if en.get("ok") and en.get("prompt"):
                             final_prompt = en["prompt"]
@@ -2519,6 +2555,13 @@ def run_smart_job(params):
                 "prompt": final_prompt,
                 "negative": ((swap_engine.swap_negative() if ref_mode == "swap_char" else swap_engine.NEG_ANATOMY) if is_hq_mode else ""),
             }
+            if candid_realism and ref_mode not in ("swap_char", "omni_edit"):
+                p_c, n_c = prompt_harness.apply_candid_realism(
+                    routed["prompt"], routed["negative"], target="qwen_omni", user_text=raw_text, enabled=True
+                )
+                if p_c != routed["prompt"]:
+                    routed["prompt"], routed["negative"] = p_c, n_c
+                    routed["reason"] = f"{routed['reason']} · 真人抓拍"
         else:
             # 仅 local 模式或纯破甲路由才拉起本地破甲 8B；direct 模式 100% 零 LLM 真正直连透传！
             need_local_llm = is_spicy_route or (llm_provider == "local")
@@ -2539,19 +2582,26 @@ def run_smart_job(params):
                 )
             elif effective_override == "auto":
                 routed = prompt_harness.route_and_refine(
-                    raw_text, provider=llm_provider, model=local_model, base_url=local_url
+                    raw_text, provider=llm_provider, model=local_model, base_url=local_url, candid_realism=candid_realism
                 )
                 if llm_provider != "direct":
                     routed = prompt_harness.apply_ethnicity_to_result(routed, raw_text, ethnicity=ethnicity)
             else:
                 routed = prompt_harness.refine_prompt(
-                    raw_text, target=effective_override, provider=llm_provider, model=local_model, base_url=local_url
+                    raw_text, target=effective_override, provider=llm_provider, model=local_model, base_url=local_url, candid_realism=candid_realism
                 )
                 routed["media"] = "video" if effective_override == "h3_video" else "image"
                 routed["size"] = override_size if override_size != "auto" else "sq"
                 routed["reason"] = "改图沿用原图底模" if (override_model == "auto" and ref_rel) else "手动指定模型"
                 if llm_provider != "direct":
                     routed = prompt_harness.apply_ethnicity_to_result(routed, raw_text, ethnicity=ethnicity)
+            if candid_realism and routed.get("media") == "image":
+                p_c, n_c = prompt_harness.apply_candid_realism(
+                    routed.get("prompt", ""), routed.get("negative", ""), target=routed.get("target", ""), user_text=raw_text, enabled=True
+                )
+                if p_c != routed.get("prompt", ""):
+                    routed["prompt"], routed["negative"] = p_c, n_c
+                    routed["reason"] = f"{routed.get('reason', '')} · 真人抓拍"
 
         target = routed["target"]
         # ControlNet Union ProMax 与 IP-Adapter Plus Face 专适 SDXL 架构：若路由选到了非 SDXL 底模则平滑切至无限制 SDXL 主力

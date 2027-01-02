@@ -13,7 +13,7 @@ import threading
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 
-PLAN_VERSION = 23          # 改动读图协议时加一，旧缓存自动失效
+PLAN_VERSION = 24          # 改动读图协议时加一，旧缓存自动失效
 # 读图只负责认人和找参考：要换谁、旁边还有谁、哪一格头像最清楚。
 # 换整个人时另需一句新服装的描述，否则模型会保留底图的衣服。
 # 发型只数辫子和发髻的个数，动作只留一句：描述写长了会有错，还会盖过参考图，造成多人和变发型。
@@ -194,17 +194,7 @@ EYES_SYSTEM = """这是一张画里人物头部的放大图。只看眼睛，只
 HIDDEN_EYES = "两只眼睛都看不见，换完也继续挡住，不要画出眼睛"
 
 
-def read_eyes(path, head_box, vlm):
-    """放大头部单独看眼睛。整图里看不准，会把两眼都睁着的人写成眨眼。"""
-    tmp = os.path.join(tempfile.gettempdir(), f"aura_eyes_{os.getpid()}_{threading.get_ident()}.png")
-    try:
-        with Image.open(path) as im:
-            im = im.convert("RGB")
-            im.crop(expand_box(head_box, im.size, scale=1.1, min_side=128)).save(tmp)
-        r = vlm([tmp], EYES_SYSTEM, "查看眼睛，输出 JSON。", 768, 80) or {}
-    finally:
-        if os.path.exists(tmp):
-            os.remove(tmp)
+def _parse_eyes(r):
     left, right = _s(r.get("left_eye"), 6), _s(r.get("right_eye"), 6)
     shut = [x == "闭上" for x in (left, right)]
     seen = [x in ("睁开", "半闭") for x in (left, right)]
@@ -221,7 +211,27 @@ def read_eyes(path, head_box, vlm):
     return ""
 
 
-def read_pose(path, raw_text, vlm):
+def _parse_expression(r):
+    return "，".join(x for x in (_s(r.get("mouth"), 16), _s(r.get("mood"), 16)) if x and "未知" not in x)
+
+
+def read_eyes(path, head_box, vlm):
+    """放大头部单独看眼睛。整图里看不准，会把两眼都睁着的人写成眨眼。"""
+    tmp = os.path.join(tempfile.gettempdir(), f"aura_eyes_{os.getpid()}_{threading.get_ident()}.png")
+    try:
+        with Image.open(path) as im:
+            im = im.convert("RGB")
+            im.crop(expand_box(head_box, im.size, scale=1.1, min_side=128)).save(tmp)
+        r = vlm([tmp], EYES_SYSTEM, "查看眼睛，输出 JSON。", 768, 80) or {}
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    return _parse_eyes(r)
+
+
+def read_pose(path, raw_text, vlm, on_progress=None):
+    if on_progress:
+        on_progress("读图 1/2：分析底图人物位置与动作...")
     ask = f"用户的要求是：{raw_text}。据此判断谁要被替换。" if raw_text else "用户没有指定，画面主体就是要被替换的人。"
     r = vlm([path], POSE_SYSTEM, ask + "输出 JSON。", 1024, 260) or {}
     if not r.get("ok") or not _s(r.get("target")):
@@ -231,11 +241,24 @@ def read_pose(path, raw_text, vlm):
     except (TypeError, ValueError):
         people = 0      # 0 表示不确定
     head_box = norm_box(r.get("head_box"))
-    return {"people": people, "target": _s(r.get("target"), 60), "eyes": read_eyes(path, head_box, vlm) if head_box else "", "action": _s(r.get("action"), 60), "others": _s(r.get("others"), 80), "head_box": head_box}
+    eyes_txt = ""
+    if head_box:
+        if on_progress:
+            on_progress("读图 2/2：放大确认底图睁闭眼状态...")
+        eyes_txt = read_eyes(path, head_box, vlm)
+    return {"people": people, "target": _s(r.get("target"), 60), "eyes": eyes_txt, "action": _s(r.get("action"), 60), "others": _s(r.get("others"), 80), "head_box": head_box}
 
 
 EXPR_SYSTEM = """这是一个角色的脸部放大图。只看表情，只输出 JSON：
 {
+ "mouth": "嘴：闭着、微微张开、张大；嘴角：平、微微上扬、明显上扬、向下。12字以内",
+ "mood": "整体神态，用2到3个词，例如平静、温柔、冷淡、自信、害羞、生气。12字以内"
+}"""
+
+FACE_DETAIL_SYSTEM = """这是一个角色的脸部放大图。同时看眼睛和表情，只输出 JSON：
+{
+ "left_eye": "画面左边那只眼睛：睁开、半闭、闭上，或看不见",
+ "right_eye": "画面右边那只眼睛：睁开、半闭、闭上，或看不见",
  "mouth": "嘴：闭着、微微张开、张大；嘴角：平、微微上扬、明显上扬、向下。12字以内",
  "mood": "整体神态，用2到3个词，例如平静、温柔、冷淡、自信、害羞、生气。12字以内"
 }"""
@@ -252,7 +275,21 @@ def read_expression(path, face_box, vlm):
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
-    return "，".join(x for x in (_s(r.get("mouth"), 16), _s(r.get("mood"), 16)) if x and "未知" not in x)
+    return _parse_expression(r)
+
+
+def read_face_detail(path, face_box, vlm):
+    """单次脸部放大裁切同时识别睁闭眼与神态表情，较分两次调用节省一次纯 CPU 视觉编码。"""
+    tmp = os.path.join(tempfile.gettempdir(), f"aura_face_{os.getpid()}_{threading.get_ident()}.png")
+    try:
+        with Image.open(path) as im:
+            im = im.convert("RGB")
+            im.crop(expand_box(face_box, im.size, scale=1.08, min_side=128)).save(tmp)
+        r = vlm([tmp], FACE_DETAIL_SYSTEM, "查看眼睛和表情，输出 JSON。", 768, 120) or {}
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    return _parse_eyes(r), _parse_expression(r)
 
 
 KEEP_EXPR = re.compile("(保留|保持|沿用|还是|不改|不要改|不变).{0,6}(表情|神态|神情)|(表情|神态|神情).{0,6}(不变|不动|不改|保留|保持)|原(来的|图的?)?(表情|神态|神情)")
@@ -263,7 +300,9 @@ def expr_mode(raw_text, chosen="char"):
     return "scene" if chosen == "scene" or KEEP_EXPR.search(raw_text or "") else "char"
 
 
-def read_character(path, vlm):
+def read_character(path, vlm, on_progress=None):
+    if on_progress:
+        on_progress("读图：分析新角色外观、瞳色与服装...")
     r = vlm([path], CHAR_SYSTEM, "查看这个角色，输出 JSON。", 1280, 320) or {}
     if not r.get("ok") or not isinstance(r.get("is_sheet"), bool):
         return None
@@ -274,7 +313,13 @@ def read_character(path, vlm):
     parts = [x for x in _s(r.get("outfit"), 90).replace("；", "，").split("，") if x]
     # 小模型会编腰带、配件，只留主要衣物，其余交给参考图
     outfit = "，".join(x for x in parts if GARMENT.search(x) and not x.endswith(("未知", "无"))) if body else ""
-    out = {"is_sheet": r["is_sheet"], "face_box": norm_box(r.get("face_box")), "outfit": outfit, "eyes": _s(r.get("eyes"), 12), "hair": read_hair(path, vlm, norm_box(r.get("face_box"))) if r["is_sheet"] else "",
+    raw_face_box = norm_box(r.get("face_box"))
+    hair_txt = ""
+    if r["is_sheet"]:
+        if on_progress:
+            on_progress("读图：确认角色发型结构与辫子/发髻数量...")
+        hair_txt = read_hair(path, vlm, raw_face_box)
+    out = {"is_sheet": r["is_sheet"], "face_box": raw_face_box, "outfit": outfit, "eyes": _s(r.get("eyes"), 12), "hair": hair_txt,
            "head": "，".join(x for x in _s(r.get("head"), 60).replace("；", "，").split("，") if x and not x.startswith("无") and not HAIR.search(x))}
     if body:
         x1, y1, x2, y2 = body
@@ -282,7 +327,9 @@ def read_character(path, vlm):
         body = [max(0, x1 - w * 0.04), max(0, y1 - h * 0.12), min(1000, x2 + w * 0.04), min(1000, y2 + h * 0.03)]
     out["body_box"] = body
     if out["face_box"]:
-        out["eye_state"], out["expression"] = read_eyes(path, out["face_box"], vlm), read_expression(path, out["face_box"], vlm)
+        if on_progress:
+            on_progress("读图：放大确认角色眼神与神态（单次合并识别）...")
+        out["eye_state"], out["expression"] = read_face_detail(path, out["face_box"], vlm)
         x1, y1, x2, y2 = out["face_box"]
         w, h = x2 - x1, y2 - y1
         # 全身视图上方留白多，向上多裁一些，避免切掉头顶的特征；头像表格要少扩，免得裁到相邻格子
@@ -309,19 +356,19 @@ def cached_swap_parts(img1, img2, raw_text, cache_path):
     return data.get(pose_key), data.get(char_key)
 
 
-def plan_swap(img1, img2, raw_text, vlm, cache_path):
+def plan_swap(img1, img2, raw_text, vlm, cache_path, on_progress=None):
     """分别读底图和角色图，返回 (pose, char, notes)。任一失败时对应项为 None，notes 写明原因。"""
     notes = []
     pose = char = None
     pose_key, char_key = plan_keys(img1, img2, raw_text)
     try:
-        pose = cached(cache_path, pose_key, lambda: read_pose(img1, raw_text, vlm))
+        pose = cached(cache_path, pose_key, lambda: read_pose(img1, raw_text, vlm, on_progress=on_progress))
         if not pose:
             notes.append("底图未读懂")
     except Exception as e:
         notes.append(f"底图读取失败：{str(e)[:60]}")
     try:
-        char = cached(cache_path, char_key, lambda: read_character(img2, vlm))
+        char = cached(cache_path, char_key, lambda: read_character(img2, vlm, on_progress=on_progress))
         if not char:
             notes.append("角色图未读懂")
     except Exception as e:

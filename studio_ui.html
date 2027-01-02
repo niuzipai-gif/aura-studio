@@ -1335,6 +1335,9 @@
       <button id="autoFaceFixBtn" class="facefix-toggle" onclick="toggleAutoFaceFix()">
         <span>出图后自动修脸</span><span id="autoFaceFixState">关</span>
       </button>
+      <button id="candidRealismBtn" class="facefix-toggle" onclick="toggleCandidRealism()" title="吸收真实光学冷暖反差、自然碎发微颗粒与反影棚精修禁令，消除 AI 磨皮塑胶感；自动跳过二次元画面，不引入视频糊图词">
+        <span>真人抓拍感</span><span id="candidRealismState">关</span>
+      </button>
     </div>
 
     <div class="rail-gpu-card">
@@ -1966,6 +1969,7 @@ let lastPreviewSeq = 0;
 let isServerBusy = false;
 let spicyEthnicity = "east_asian";
 let autoFaceFix = false;
+let candidRealism = false;
 let refMode = "omni_edit";
 let refModeManual = false;   // 你自己点过用途后，不再自动切换
 let personRef = "";          // 「只当参考」用的人物图，出了新图也不会丢
@@ -2291,7 +2295,9 @@ function guessRefUse(text) {
   const t = (text || "").trim();
   if (!t) return "";
   if (/(只是|只当|只作|仅供|仅作|当作?|当成|作为).{0,8}参考|参考(一下)?(这|图|她|他|脸|长相|人物)|(不要|别|不用|不是).{0,4}(基于|照着|按照|沿用).{0,6}图/.test(t)) return "ref_new";
-  if (/^(换|改|去|删|加|调|修|擦|移除|变)|(把|将|给).{0,16}(换|改|变|去掉|删|调|加上|擦|移除|修)|(换|改|变)(成|为)|去掉|删掉|去除|擦掉|移除|(背景|衣服|头发|发型|发色|颜色|表情|光线).{0,3}(换|改|调)|(其他|其它|其余|别的).{0,6}(不变|不动|别动)|修复|高清|变清晰/.test(t)) return "omni_edit";
+  // 场景切换/换姿势画新图优先走 ref_new，避免被“换/改”字开头误切回原图局部编辑
+  if ((/换个.{0,10}(场景|环境|地方|地点|构图|姿势|动作)|换成.{0,18}(海边|沙滩|街头|街道|咖啡馆|咖啡店|公园|教室|房间|森林|雪地|夜晚|雨夜|天台|车里|室内|户外)|重新画|画一张新/.test(t)) && !/(把|将).{0,8}(背景|衣服|头发|发型|颜色)|(其他|其它|其余|别的).{0,6}(不变|不动|别动)/.test(t)) return "ref_new";
+  if (/^(去|删|加|调|修|擦|移除|变)|(把|将|给).{0,16}(换|改|变|去掉|删|调|加上|擦|移除|修)|^(换|改)(一下|个|件|条|套|身)?.{0,4}(衣服|裙子|长裙|短裙|裤子|上衣|外套|泳装|内衣|鞋|袜|头发|短发|长发|发型|发色|颜色|表情|光线|滤镜|背景色|背景)|(换|改|变)(成|为)|去掉|删掉|去除|擦掉|移除|(背景|衣服|头发|发型|发色|颜色|表情|光线).{0,3}(换|改|调)|(其他|其它|其余|别的).{0,6}(不变|不动|别动)|修复|高清|变清晰/.test(t)) return "omni_edit";
   if (/(这个|图中|图里|图上|照片).{0,4}(人|角色|女孩|男孩|女生|男生|主角)|(和|跟|与).{0,4}一(个|位|名)|(站|坐|躺|走|跑|骑|跳|靠|趴|蹲)(在|着|过)/.test(t)) return "ref_new";
   return "";
 }
@@ -2903,6 +2909,7 @@ function savePrefs() {
       ovSize: document.getElementById("ovSize").value,
       spicyEthnicity,
       autoFaceFix,
+      candidRealism,
       omniQualityV11: omniQuality,
     }));
   } catch (e) {}
@@ -2918,6 +2925,7 @@ function loadPrefs() {
     if (p.ovSize) document.getElementById("ovSize").value = p.ovSize;
     if (p.spicyEthnicity && ETH_LABELS[p.spicyEthnicity]) spicyEthnicity = p.spicyEthnicity;
     if (typeof p.autoFaceFix === "boolean") autoFaceFix = p.autoFaceFix;
+    if (typeof p.candidRealism === "boolean") candidRealism = p.candidRealism;
     if (p.omniQualityV11 === "hq24" || p.omniQualityV11 === "turbo8") omniQuality = p.omniQualityV11;
     if (p.batchCount) setBatch(p.batchCount, true);
     if (p.llmProvider) setProvider(p.llmProvider, true);
@@ -2939,6 +2947,10 @@ function syncSpicyControls() {
   const fSt = document.getElementById("autoFaceFixState");
   if (fBtn) fBtn.classList.toggle("on", autoFaceFix);
   if (fSt) fSt.textContent = autoFaceFix ? "已开" : "关";
+  const cBtn = document.getElementById("candidRealismBtn");
+  const cSt = document.getElementById("candidRealismState");
+  if (cBtn) cBtn.classList.toggle("on", candidRealism);
+  if (cSt) cSt.textContent = candidRealism ? "已开" : "关";
   document.querySelectorAll(".q-pill[data-oq]").forEach(b => b.classList.toggle("on", b.dataset.oq === omniQuality));
   const qHint = document.getElementById("omniQualHint");
   if (qHint) qHint.textContent = omniQuality === "hq24" ? "26步精绘" : "8步极速";
@@ -2960,6 +2972,12 @@ function toggleAutoFaceFix() {
   syncSpicyControls();
   updateOverrideBadge();
   toast(autoFaceFix ? "已开启：出图后自动修脸" : "已关闭自动修脸", "ok");
+}
+function toggleCandidRealism() {
+  candidRealism = !candidRealism;
+  syncSpicyControls();
+  updateOverrideBadge();
+  toast(candidRealism ? "已开启：真人抓拍感（冷暖暗部反差 + 自然微颗粒 + 反影棚精修）" : "已关闭真人抓拍感", "ok");
 }
 function syncPresetRail() {
   const cur = document.getElementById("ovModel")?.value || "auto";
@@ -3188,12 +3206,12 @@ function updateOverrideBadge() {
   const mTag = (m in mTagMap) ? mTagMap[m] : m;
   const lCount = selectedLoras.length;
   const hasSeed = !!(document.getElementById("ovSeed")?.value.trim());
-  const custom = m !== "auto" || s !== "auto" || batchCount > 1 || llmProvider !== "local" || lCount > 0 || hasSeed || autoFaceFix || spicyEthnicity !== "east_asian" || omniQuality === "turbo8";
+  const custom = m !== "auto" || s !== "auto" || batchCount > 1 || llmProvider !== "local" || lCount > 0 || hasSeed || autoFaceFix || candidRealism || spicyEthnicity !== "east_asian" || omniQuality === "turbo8";
   const ethShort = spicyEthnicity !== "auto" ? ({ east_asian: "东亚", southeast_asian: "东南亚", caucasian: "欧美", black: "非裔" }[spicyEthnicity] || "") : "";
   const qualShort = omniQuality === "turbo8" ? "8步草图" : "";
   btn.classList.toggle("on", custom);
   txt.textContent = custom
-    ? `${pTag}${mTag ? " · " + mTag : ""}${qualShort ? " · " + qualShort : ""}${ethShort ? " · " + ethShort : ""}${autoFaceFix ? " · 修脸" : ""}${lCount ? " · " + lCount + " 增强包" : ""}${hasSeed ? " · 锁种" : ""}${batchCount > 1 ? " · " + batchCount + "张" : ""}`
+    ? `${pTag}${mTag ? " · " + mTag : ""}${qualShort ? " · " + qualShort : ""}${ethShort ? " · " + ethShort : ""}${candidRealism ? " · 真人抓拍" : ""}${autoFaceFix ? " · 修脸" : ""}${lCount ? " · " + lCount + " 增强包" : ""}${hasSeed ? " · 锁种" : ""}${batchCount > 1 ? " · " + batchCount + "张" : ""}`
     : "自动 · 东亚";
   savePrefs();
   renderComboBar();
@@ -4575,7 +4593,8 @@ async function generate() {
       steps: (document.getElementById("ovSteps")?.value || "").trim(),
       cfg: (document.getElementById("ovCfg")?.value || "").trim(),
       ethnicity: spicyEthnicity,
-      auto_face_fix: autoFaceFix
+      auto_face_fix: autoFaceFix,
+      candid_realism: candidRealism
     })
   }).then(r => r.json());
   if (!res.ok) { toast(res.error || "提交失败", "err"); return; }

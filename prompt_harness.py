@@ -531,7 +531,12 @@ def _system_prompt_for(target, literal=False):
             '  "prompt": "包含 subject_definitions:、summary:、retention_analysis:、detailed_description:、audio: 的完整英文",\n'
             '  "negative": ""\n'
             "硬规则：summary 以 [Reference generation] 开头；retention_analysis 含 fully_preserved；"
-            "detailed_description 以 [Shot 1] 开头并按时间轴写动作；audio 只写环境拟音加 no background music, no dialogue。"
+            "detailed_description 以 [Shot 1] 开头并按时间轴写清镜头动作与微表情；"
+            "若画面为真人写实风格，必须在 detailed_description 末尾补入真实物理光学与反影棚精修（Anti-AI-Gloss）约束："
+            "handheld natural camera feel, subtle warm-cool shadow color contrast, fine organic shadow grain and natural stray hairs, "
+            "gentle focus breathing and slight motion blur on quick movements, realistic non-over-sharpened skin texture; "
+            "explicitly avoid denoised plastic skin, over-sharpened HDR, studio retouching, gimbal-smooth artificial stability, or any UI/watermark/subtitles；"
+            "audio 只写层次化真实环境拟音（如远处车流、风声、衣物/发丝轻摩擦、轻浅呼吸），并始终附加 no background music, no dialogue, no gibberish speech。"
         )
     if target in ("wai_il", "anime25d"):
         return (
@@ -599,7 +604,7 @@ def validate_result(target, result):
     return issues
 
 
-def refine_prompt(user_text, target="wai_il", provider="local", model=None, base_url=None, literal=False):
+def refine_prompt(user_text, target="wai_il", provider="local", model=None, base_url=None, literal=False, candid_realism=False):
     user_text = (user_text or "").strip()
     if not user_text:
         raise ValueError("输入提示词不能为空")
@@ -609,6 +614,10 @@ def refine_prompt(user_text, target="wai_il", provider="local", model=None, base
     if provider == "direct":
         # 真正 100% 零 LLM 直连透传：绝不启动或调用本地/云端大语言模型，原样直达底模！
         is_cjk_en_only = _has_cjk(user_text) and target in ENGLISH_ONLY_MODELS
+        prompt_out = _format_model_prompt(target, user_text) if not _has_cjk(user_text) else user_text
+        neg_out = DEFAULT_NEGATIVES.get(target, "")
+        if candid_realism and target != "h3_video":
+            prompt_out, neg_out = apply_candid_realism(prompt_out, neg_out, target=target, user_text=user_text, enabled=True)
         return {
             "ok": True,
             "provider": "direct",
@@ -619,16 +628,22 @@ def refine_prompt(user_text, target="wai_il", provider="local", model=None, base
                 if is_cjk_en_only
                 else "直连透传模式（零 LLM，100% 原样直达底模）"
             ),
-            "prompt": _format_model_prompt(target, user_text) if not _has_cjk(user_text) else user_text,
-            "negative": DEFAULT_NEGATIVES.get(target, ""),
+            "prompt": prompt_out,
+            "negative": neg_out,
             "issues": [],
             "auto_fixed": False,
         }
 
     sys_msg = _system_prompt_for(target, literal=literal)
+    user_msg = f"用户输入：{user_text}"
+    if candid_realism and target == "h3_video":
+        user_msg += (
+            "\n风格强化（真人感手持纪实）：采用真实手机前置/手持抓拍质感，加入暖主光与冷暗部色温反差、"
+            "细微暗部颗粒、动作时的轻度对焦呼吸与自然动态拖影，并显式禁止无噪点、全程锐利、HDR、影棚精修、稳定器平滑与乱码人声。"
+        )
     messages = [
         {"role": "system", "content": sys_msg},
-        {"role": "user", "content": f"用户输入：{user_text}"},
+        {"role": "user", "content": user_msg},
     ]
 
     max_tok = 4096 if target == "h3_video" else (520 if provider == "local" else 1536)
@@ -672,7 +687,7 @@ def refine_prompt(user_text, target="wai_il", provider="local", model=None, base
     }
 
 
-def route_and_refine(user_text, provider="local", model=None, base_url=None):
+def route_and_refine(user_text, provider="local", model=None, base_url=None, candid_realism=False):
     user_text = (user_text or "").strip()
     if not user_text:
         raise ValueError("输入提示词不能为空")
@@ -685,7 +700,7 @@ def route_and_refine(user_text, provider="local", model=None, base_url=None):
             picked = "anima" if is_anime_cjk else ("krea2" if _has_krea2_nsfw_lora() else "zit")
         else:
             picked = _pick_uncensored_model(user_text)
-        res = refine_prompt(user_text, target=picked, provider="direct", model=model, base_url=base_url)
+        res = refine_prompt(user_text, target=picked, provider="direct", model=model, base_url=base_url, candid_realism=candid_realism)
         res["media"] = "image"
         res["size"] = "port"
         res["reason"] = "直连零LLM自动选模"
@@ -772,7 +787,7 @@ def route_and_refine(user_text, provider="local", model=None, base_url=None):
     media = "video" if target == "h3_video" else "image"
 
     if target == "h3_video":
-        refined = refine_prompt(user_text, target="h3_video", provider=provider, model=used_model, base_url=base_url)
+        refined = refine_prompt(user_text, target="h3_video", provider=provider, model=used_model, base_url=base_url, candid_realism=candid_realism)
         refined["media"] = "video"
         refined["size"] = "wide"
         refined["reason"] = reason or "动态视频分镜意图"
@@ -1019,16 +1034,56 @@ def apply_ethnicity_to_result(routed, user_text, ethnicity="east_asian"):
     return routed
 
 
+_ANIME_STYLE_HINTS = (
+    "二次元", "动漫", "动画", "插画", "漫画", "赛璐璐", "厚涂", "日系立绘", "番剧",
+    "anime", "manga", "cel shading", "illustration", "2d art", "chibi",
+)
+
+# 静图真人抓拍感锚点（吸收光学冷暖反差、真实肤质颗粒与反影棚精修禁令；严格不包含 720p/滚动快门/压缩块/动态拖影等视频劣化词）
+_CANDID_ZH_POS = "真实自然抓拍质感，环境主光与暗部形成细腻冷暖色温反差，发丝与碎发自然，肤质保留真实纹理与暗部轻微细颗粒，五官清晰自然但不过度锐化，避免影棚精修、过度磨皮与HDR塑胶光泽"
+_CANDID_ZH_NEG = "过度磨皮, 影棚精修, HDR塑胶感, 假面油光"
+_CANDID_EN_POS = "authentic candid photography, subtle warm-cool shadow contrast, natural stray hairs, fine organic film grain in shadows, realistic skin texture without heavy retouching, natural sharpness rather than over-sharpened HDR studio gloss"
+_CANDID_EN_NEG = "over-retouched, plastic skin, glossy HDR, studio airbrushed, denoised smooth skin"
+
+
+def _wants_anime_style(user_text="", prompt_text="", target=""):
+    if target in ("wai_il", "anime25d", "anima"):
+        return True
+    low = f"{user_text or ''} {prompt_text or ''}".lower()
+    return any(k in low for k in _ANIME_STYLE_HINTS)
+
+
+def apply_candid_realism(prompt, negative="", target="qwen_omni", user_text="", enabled=True):
+    """为静图写实模型注入轻量化「真人抓拍感 + 反影棚精修」锚点。自动跳过二次元画面，绝不注入视频糊图词。"""
+    p = (prompt or "").strip()
+    n = (negative or "").strip()
+    if not enabled or not p or target == "h3_video" or _wants_anime_style(user_text, p, target):
+        return p, n
+    use_zh = _has_cjk(p) or target in ("qwen_omni", "qwen21")
+    if use_zh:
+        if "反影棚" not in p and "避免影棚精修" not in p and "冷暖色温反差" not in p:
+            sep = "" if p.endswith(("。", "，", ",", ".", "；")) else "，"
+            p = f"{p}{sep}{_CANDID_ZH_POS}。"
+        if target in ("qwen_omni", "qwen21") and _CANDID_ZH_NEG not in n:
+            n = f"{n}，{_CANDID_ZH_NEG}" if n else _CANDID_ZH_NEG
+    else:
+        if "hdr studio gloss" not in p.lower() and "authentic candid photography" not in p.lower():
+            p = f"{p}, {_CANDID_EN_POS}"
+        if target in ("cyberpony", "realvisxl") and "glossy hdr" not in n.lower():
+            n = f"{n}, {_CANDID_EN_NEG}" if n else _CANDID_EN_NEG
+    return p, n
+
+
 _QWEN_ENRICH_SYSTEM = """你是专业电影摄影与动漫分镜导演，把用户的简短中文口语改写成适配 Qwen-Image 2.1 的高精度中文生图提示词。只输出合法 JSON：{"prompt": "中文精修描述", "size": "port|wide|sq"}
 
 核心铁律：
 1. 100% 忠实保留用户的全部主体、年龄感（“女生/少女”即20岁左右年轻女性，绝不改成中年或幼童）、动作、服装与任何无限制/擦边细节，严禁审查、删减或凭空添加无关道具（绝不乱加滑板、镜子、反光背心等未提及物品）。
-2. 写清镜头景别、人物清晰五官与自然手脚五指结构、环境光影与材质质感，确保动作逻辑符合物理常识且无肢体粘连。
-3. 画风严守：仅当用户原话明确写了“二次元/动漫/插画/漫画”时才写成日系动画电影画风；若用户没提二次元，必须写成真实实拍电影摄影质感，严禁私自改成动画或二次元！
+2. 写清镜头景别、人物清晰五官与自然手脚五指结构、环境主光与暗部色温反差、自然发丝与真实材质质感，确保动作逻辑符合物理常识且无肢体粘连。
+3. 画风严守：仅当用户原话明确写了“二次元/动漫/插画/漫画”时才写成日系动画电影画风；若用户没提二次元，必须写成真实实拍自然光影与真实肤质质感（避免过度磨皮、塑胶油光与生硬影棚HDR感），严禁私自改成动画或二次元！
 4. 篇幅控制在 105–170 个汉字，语句流畅自然，不堆砌英文标签，不写矛盾词。"""
 
 
-def enrich_qwen_chinese_prompt(raw_text, ethnicity="east_asian", provider="local", model=None, base_url=None):
+def enrich_qwen_chinese_prompt(raw_text, ethnicity="east_asian", provider="local", model=None, base_url=None, candid_realism=False):
     """将极简口语短词（<=80字）用纯 CPU 本地破甲 Qwen3-8B 扩写为结构化高精中文导演词，按场景动态注入防穿帮微指令（零串词泄漏）。"""
     text = (raw_text or "").strip()
     if not text:
@@ -1039,6 +1094,8 @@ def enrich_qwen_chinese_prompt(raw_text, ethnicity="east_asian", provider="local
     eth_kw_all = ("东亚", "中国", "日本", "韩国", "东南亚", "泰国", "越南", "白人", "欧美", "欧洲", "黑人", "非裔", "asian", "japanese", "korean", "chinese", "caucasian", "african")
     if eff_eth in zh_eth_map and _looks_like_human_subject(text, text) and not any(k in text.lower() for k in eth_kw_all):
         hints.append(f"默认人物人种为{zh_eth_map[eff_eth]}")
+    if candid_realism and not _wants_anime_style(text, text, "qwen_omni"):
+        hints.append("真人抓拍感：采用自然抓拍/手持纪实视角，写出主光与暗部的冷暖色温反差，保留自然碎发、真实肤质纹理与暗部轻微细颗粒，五官清晰但不过度锐化，避免影棚精修与过度磨皮（不要写720p、动态拖影、失焦或压缩块）")
     if any(k in text for k in ("两个", "三个", "两人", "三人", "双人", "多人", "混战", "追", "打架")):
         hints.append("多人防克隆：必须给每个人分配截然不同的发色、发型与不同颜色款式的衣服（绝不穿同款），写明各自站位与动作；跑酷或追逐必须一前一后朝同一方向跨越，严禁面对面镜像对撞")
     if any(k in text for k in ("镜子", "镜像", "倒影")):
