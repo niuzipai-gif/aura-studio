@@ -7,5 +7,7 @@
   "comfy_dir": "C:/ComfyUI_windows_portable/ComfyUI",
   "llama_server_exe": "C:/llm/llama-server.exe",
   "local_gguf_path": "C:/llm/Huihui-Qwen3-8B-abliterated-v2.Q4_K_M.gguf",
+  "local_vlm_gguf": "C:/llm/Huihui-Qwen3-VL-8B-Instruct-abliterated.Q4_K_M.gguf",
+  "local_vlm_mmproj": "C:/llm/Huihui-Qwen3-VL-8B-Instruct-abliterated.mmproj-Q8_0.gguf",
   "my_asset_roots": []
 }

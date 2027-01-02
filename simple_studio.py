@@ -24,6 +24,7 @@ import socket
 import struct
 import subprocess
 import threading
+import webbrowser
 import time
 import urllib.parse
 import urllib.request
@@ -32,6 +33,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from PIL import Image
 
 import prompt_harness
+import swap_engine
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -56,8 +58,8 @@ COMFY_DIR = os.environ.get("AURA_COMFY_DIR", _CFG.get("comfy_dir", os.path.join(
 REFSTYLE_DIR = os.path.join(COMFY_DIR, "custom_nodes", "ComfyUI-RefStyleLoRA")
 LORAS_DIR = os.path.join(COMFY_DIR, "models", "loras")
 LLAMA_SERVER_EXE = os.environ.get("AURA_LLAMA_EXE", _CFG.get("llama_server_exe", ""))
-LOCAL_VLM_GGUF = os.environ.get("AURA_VLM_GGUF", _CFG.get("local_vlm_gguf", r"D:\AI Model\llm\Huihui-Qwen3-VL-8B-Instruct-abliterated.Q4_K_M.gguf"))
-LOCAL_VLM_MMPROJ = os.environ.get("AURA_VLM_MMPROJ", _CFG.get("local_vlm_mmproj", r"D:\AI Model\llm\Huihui-Qwen3-VL-8B-Instruct-abliterated.mmproj-Q8_0.gguf"))
+LOCAL_VLM_GGUF = os.environ.get("AURA_VLM_GGUF", _CFG.get("local_vlm_gguf", ""))
+LOCAL_VLM_MMPROJ = os.environ.get("AURA_VLM_MMPROJ", _CFG.get("local_vlm_mmproj", ""))
 LOCAL_GGUF_PATH = os.environ.get("AURA_LLM_GGUF", _CFG.get("local_gguf_path", ""))
 if os.path.isfile(LOCAL_VLM_GGUF) and os.path.isfile(LOCAL_VLM_MMPROJ):
     LOCAL_GGUF_PATH = LOCAL_VLM_GGUF
@@ -69,6 +71,7 @@ UI_HTML_PATH = os.path.join(BASE_DIR, "studio_ui.html")
 CANVAS_HTML_PATH = os.path.join(BASE_DIR, "canvas_ui.html")
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
 HISTORY_PATH = os.path.join(BASE_DIR, "Data", "studio_history.json")
+VISION_CACHE_PATH = os.path.join(BASE_DIR, "Data", "vision_cache.json")
 TRASH_DIR = os.path.join(BASE_DIR, "Data", "trash")
 TRASH_META_PATH = os.path.join(TRASH_DIR, "trash_meta.json")
 ASSET_THUMB_DIR = os.path.join(BASE_DIR, "Data", "asset_thumbs")
@@ -128,6 +131,7 @@ STATE = {
     "progress_pct": 0,
     "progress_node": "",
     "preview_seq": 0,
+    "check": None,
 }
 LAST_RUN = None
 _LORA_CACHE = {}
@@ -161,7 +165,7 @@ def _cleanup_old_temp_inputs(max_age_sec=86400):
     now = time.time()
     try:
         for fn in os.listdir(inp_dir):
-            if not fn.startswith(("studio_ref_", "studio_cut_", "studio_up_")):
+            if not fn.startswith(("studio_ref_", "studio_cut_", "studio_up_", "studio_mask_", "studio_face_", "studio_fix_")):
                 continue
             fp = os.path.join(inp_dir, fn)
             if os.path.isfile(fp) and (now - os.path.getmtime(fp)) > max_age_sec:
@@ -752,7 +756,7 @@ def get_health_report():
     vlm_ready = os.path.isfile(LOCAL_VLM_GGUF) and os.path.isfile(LOCAL_VLM_MMPROJ)
     return {
         "ok": True,
-        "version": "12.0",
+        "version": "13.0",
         "comfy_ok": comfy_ok,
         "gpu": gpu,
         "llm_ok": bool(llm_probe.get("ok")),
@@ -777,7 +781,7 @@ def free_comfy_vram():
         if STATE["busy"]:
             return {"ok": False, "error": "当前有任务正在生成中，请先停止任务再释放显存"}
     if not comfy_alive(use_cache=False):
-        return {"ok": True, "already_idle": True, "freed_gb": 0.0, "msg": "ComfyUI 当前未运行，显存已空闲"}
+        return {"ok": True, "already_idle": True, "freed_gb": 0.0, "msg": "绘图引擎没有在运行，显存已经空闲"}
     before = get_gpu_stats(use_cache=False)
     before_used = before["vram_used_gb"] if before else 0.0
     try:
@@ -810,9 +814,9 @@ def shutdown_background_engines(target="all"):
     stopped = []
     ports = []
     if target in ("all", "comfy"):
-        ports.append(("ComfyUI (8188)", 8188))
+        ports.append(("绘图引擎", 8188))
     if target in ("all", "llm"):
-        ports.append(("本地破甲 LLM (8080)", 8080))
+        ports.append(("读图助手", 8080))
     for label, port in ports:
         try:
             if os.name == "nt":
@@ -859,7 +863,7 @@ def ensure_comfy_started():
     env["NO_PROXY"] = "127.0.0.1,localhost"
     subprocess.Popen(
         [
-            COMFY_PY, "-s", "main.py", "--windows-standalone-build",
+            COMFY_PY, "-s", "main.py", "--windows-standalone-build", "--disable-auto-launch",
             "--listen", "127.0.0.1", "--port", "8188",
             "--preview-method", "latent2rgb",
             "--output-directory", OUT_DIR,
@@ -873,6 +877,21 @@ def ensure_comfy_started():
             return True
         time.sleep(2)
     return False
+
+
+_LLM_PROC = None
+
+
+def release_local_llm():
+    """读完图就关掉读图助手。它占约 8GB 内存，和 H3 一起开会让内存不够、出图慢好几倍。只关本程序自己启动的。"""
+    global _LLM_PROC
+    p, _LLM_PROC = _LLM_PROC, None
+    if p and p.poll() is None:
+        p.terminate()
+        try:
+            p.wait(10)
+        except subprocess.TimeoutExpired:
+            p.kill()
 
 
 def ensure_local_llm_started(base_url):
@@ -891,7 +910,7 @@ def ensure_local_llm_started(base_url):
         return False
     gguf_name = os.path.basename(gguf_path)
     with STATE_LOCK:
-        STATE["msg"] = f"正在按需拉起本地破甲{'视觉大脑' if use_vlm else '模型'} {gguf_name}（纯 CPU 零显存）..."
+        STATE["msg"] = "正在启动读图助手（首次较慢）..."
     cmd = [
         LLAMA_SERVER_EXE,
         "-m", gguf_path,
@@ -904,15 +923,26 @@ def ensure_local_llm_started(base_url):
     ]
     if use_vlm:
         cmd.extend(["--mmproj", LOCAL_VLM_MMPROJ, "--no-mmproj-offload"])
-    subprocess.Popen(
+    global _LLM_PROC
+    proc = subprocess.Popen(
         cmd,
         cwd=os.path.dirname(LLAMA_SERVER_EXE),
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
-    for _ in range(45):
+    _LLM_PROC = proc
+    # Cold loading the vision model under memory pressure can exceed 45 s.
+    deadline = time.monotonic() + 180
+    while time.monotonic() < deadline:
+        if proc.poll() is not None or _LLM_PROC is not proc:
+            return False
+        if CANCEL_EVENT.is_set():
+            release_local_llm()
+            return False
         if prompt_harness.list_local_models(url)["ok"]:
             return True
         time.sleep(1.0)
+    if _LLM_PROC is proc:
+        release_local_llm()
     return False
 
 
@@ -1041,6 +1071,133 @@ def _stage_ref_image(ref_rel):
     return inp_name
 
 
+def _stage_swap_inputs(ref_rel, char_ref_rel, char_box, head_box, h3=False):
+    """换角色的三张输入：底图（或头部局部）用大尺寸，角色参考缩小。返回 (底图, 角色图, 特写, 底图路径, 取景框)。"""
+    base_abs, char_abs = _resolve_ref_abs_path(ref_rel), _resolve_ref_abs_path(char_ref_rel)
+    if not base_abs or not char_abs:
+        return (None if not base_abs else "ok"), (None if not char_abs else "ok"), None, None, None
+    inp = os.path.join(COMFY_DIR, "input")
+    os.makedirs(inp, exist_ok=True)
+
+    def put(im, kind):
+        name = f"studio_ref_{kind}_{int(time.time() * 1000)}_{random.randint(1000, 9999)}.png"
+        im.save(os.path.join(inp, name))
+        return name
+
+    _cleanup_old_temp_inputs()
+    with Image.open(base_abs) as im:
+        im = im.convert("RGB")
+        crop_box = swap_engine.head_crop_box(head_box, im.size)
+        part = im.crop(crop_box) if crop_box else im
+        # 小图放到 1MP，大图最多 1.4MP，再大显存会溢出，单张要八九分钟
+        # H3 按 2MP 出图更清楚，耗时和 1MP 差不多；头部局部不需要那么大
+        lo, hi = ((1.1, 1.4) if crop_box else (2.0, 2.0)) if h3 else (1.0, 1.4)
+        ref_input = put(swap_engine.fit_pixels(part, max(lo, min(hi, part.width * part.height / 1e6))), "base")
+    with Image.open(char_abs) as im:
+        char_input = put(swap_engine.fit_pixels(im, 1.0 if h3 else 0.6), "char")
+    if h3:
+        # 设定图里的脸太小，另给一张头部特写，五官、神态和扎发才像
+        face = _stage_ref_crop(char_ref_rel, char_box) if char_box else None
+        if face:
+            with Image.open(os.path.join(inp, face)) as im:
+                face = put(swap_engine.fit_pixels(im.convert("RGB"), 0.5), "face")
+        return ref_input, char_input, face, base_abs, crop_box
+    extra = _stage_ref_crop(char_ref_rel, char_box) if char_box else None
+    if extra:
+        with Image.open(os.path.join(inp, extra)) as im:
+            extra = put(swap_engine.fit_pixels(im, 0.3 if crop_box else 0.5), "face")
+    return ref_input, char_input, extra, base_abs, crop_box
+
+
+def _run_wear_step(head_rel, base_abs, char_ref_rel, char_box, prompt, neg, seed, steps, cfg, use_omni_lora, t0):
+    """换整个人的第二步：在换好头的图上换衣服，再把没变的背景和其他人恢复成底图。返回成品；取消返回空串。"""
+    inp = os.path.join(COMFY_DIR, "input")
+    head_abs = _safe_join(OUT_DIR, head_rel)
+    body = _stage_ref_crop(char_ref_rel, char_box)
+    if not body:
+        raise RuntimeError("裁不出角色的全身像，请换一张角色图")
+    name = f"studio_ref_head_{int(time.time() * 1000)}.png"
+    shutil.copy2(head_abs, os.path.join(inp, name))
+    with Image.open(os.path.join(inp, body)) as im:
+        fitted = swap_engine.fit_pixels(im, 0.6)
+    fitted.save(os.path.join(inp, body))
+    wf = build_workflow("qwen_omni", prompt, neg, 1024, 1024, seed, steps, cfg, ref_input_name=name, char_input_name=body,
+                        ref_mode="swap_char", use_omni_lora=use_omni_lora, native_refs=True)
+    rel = _submit_and_wait(wf, t0)
+    # 第一步的图只是中间结果，不留在图库里
+    os.remove(head_abs)
+    if rel:
+        p = _safe_join(OUT_DIR, rel)
+        with Image.open(base_abs) as base, Image.open(p) as im:
+            merged, _ = swap_engine.merge_changed(base, im.convert("RGB"))
+        merged.save(p + ".tmp", format="PNG")
+        os.replace(p + ".tmp", p)
+    return rel
+
+
+def _merge_head_output(rel, base_abs, crop_box, head_box):
+    """把引擎输出的头部局部贴回底图，覆盖同名文件。"""
+    p = _safe_join(OUT_DIR, rel)
+    with Image.open(base_abs) as base, Image.open(p) as part:
+        merged, _ = swap_engine.merge_head(base, part, crop_box, head_box)
+    merged.save(p + ".tmp", format="PNG")
+    os.replace(p + ".tmp", p)
+
+
+def _first_output(entry):
+    """取任务的成品图；没有出图时报错，避免把空结果记成成功。"""
+    for out in entry.get("outputs", {}).values():
+        for img in out.get("images", []):
+            if img.get("filename") and img.get("type", "output") == "output":
+                sub = img.get("subfolder", "")
+                return f"{sub}/{img['filename']}" if sub else img["filename"]
+    raise RuntimeError("引擎没有输出图片，请重试")
+
+
+def _image_size(rel):
+    try:
+        with Image.open(_safe_join(OUT_DIR, rel)) as im:
+            return list(im.size)
+    except Exception:
+        return None
+
+
+def _ref_crop_ok(char_abs, box):
+    """试裁一次，确认区域可用。"""
+    p = os.path.join(COMFY_DIR, "input", f"studio_face_probe_{int(time.time() * 1000)}.png")
+    try:
+        return bool(swap_engine.crop_reference(char_abs, box, p))
+    except Exception:
+        return False
+    finally:
+        if os.path.exists(p):
+            os.remove(p)
+
+
+def _stage_ref_crop(char_ref_rel, box):
+    src = _resolve_ref_abs_path(char_ref_rel)
+    if not src:
+        return None
+    name = f"studio_face_{int(time.time() * 1000)}_{random.randint(1000, 9999)}.png"
+    return name if swap_engine.crop_reference(src, box, os.path.join(COMFY_DIR, "input", name)) else None
+
+
+def _vlm_caller(base_url):
+    def call(paths, system, user, max_side, max_tokens):
+        return prompt_harness._call_local_vlm_json(paths, system, user, base_url=base_url, max_side=max_side, max_tokens=max_tokens)
+    return call
+
+
+def _ensure_vlm(base_url):
+    """确认当前服务确实能看图；8080 上跑着纯文字模型时返回 False。"""
+    if not (base_url or (os.path.isfile(LOCAL_VLM_GGUF) and os.path.isfile(LOCAL_VLM_MMPROJ))):
+        return False
+    if not ensure_local_llm_started(base_url):
+        return False
+    models = prompt_harness.list_local_models((base_url or prompt_harness.DEFAULT_LOCAL_BASE_URL)).get("models") or []
+    return any("vl" in str(m).lower() for m in models)
+
+
 def _sync_comfy_output(rel_out):
     """若 ComfyUI 启动时未指定 OUT_DIR，自动把成品从 ComfyUI/output 或 /api/view 同步进 OUT_DIR。"""
     if not rel_out:
@@ -1073,6 +1230,53 @@ def _sync_comfy_output(rel_out):
     return rel_out
 
 
+H3_SWAP_FILES = {
+    "diffusion_models": ("minimax_h3_image_pruned_int8_convrot.safetensors", "minimax_h3_image_pruned_w4a8.safetensors"),
+    "text_encoders": ("qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",),
+    "vae": ("minimax_h3_image_vae_fp16.safetensors",),
+    "loras": ("h3_image_character_swap_v1.safetensors",),
+}
+
+
+def _h3_swap_files():
+    """找 MiniMax-H3-Image 换角色模型（ComfyUI/models 或 extra_model_paths.yaml 里的目录）。缺一个就返回 None。"""
+    roots = []
+    try:
+        with open(os.path.join(COMFY_DIR, "extra_model_paths.yaml"), encoding="utf-8") as f:
+            roots = [m.strip().strip("'\"") for m in re.findall(r"^\s+base_path:\s*(.+?)\s*$", f.read(), re.M)]
+    except OSError:
+        pass
+    found = {}
+    for kind, names in H3_SWAP_FILES.items():
+        dirs = [os.path.join(COMFY_DIR, "models", kind)] + [d for r in roots for d in (r, os.path.join(r, kind))]
+        found[kind] = next((n for n in names if any(os.path.isfile(os.path.join(d, n)) for d in dirs)), None)
+    return found if all(found.values()) else None
+
+
+def build_h3_swap_workflow(files, prompt, base_input, char_input, w, h, seed, face_input=None):
+    """akatz-ai/MiniMax-H3-Image-Character-Swap-LoRA 官方工作流：6 步、CFG 1、LoRA 强度 1.0。"""
+    n = lambda cls, **kw: {"class_type": cls, "inputs": kw}
+    wf = {
+        "1": n("LoadImage", image=base_input),
+        "2": n("LoadImage", image=char_input),
+        "3": n("UNETLoader", unet_name=files["diffusion_models"], weight_dtype="default"),
+        "4": n("LoraLoaderModelOnly", model=["3", 0], lora_name=files["loras"], strength_model=1.0),
+        "5": n("CLIPLoader", clip_name=files["text_encoders"], type="minimax", device="default"),
+        "6": n("VAELoader", vae_name=files["vae"]),
+        "7": n("MiniMaxH3ImageConditioning", clip=["5", 0], vae=["6", 0], prompt=prompt, width=w, height=h),
+        "8": n("ConditioningZeroOut", conditioning=["7", 0]),
+        "9": n("KSampler", model=["4", 0], positive=["7", 0], negative=["8", 0], latent_image=["7", 1], seed=seed,
+               steps=6, cfg=1.0, sampler_name="euler", scheduler="simple", denoise=1.0),
+        "10": n("VAEDecode", samples=["9", 0], vae=["6", 0]),
+        "11": n("SaveImage", images=["10", 0], filename_prefix="Auto_H3Swap"),
+    }
+    wf["7"]["inputs"].update({"images.image_1": ["1", 0], "images.image_2": ["2", 0]})
+    if face_input:
+        wf["12"] = n("LoadImage", image=face_input)
+        wf["7"]["inputs"]["images.image_3"] = ["12", 0]
+    return wf
+
+
 def _has_qwen_omni_stack():
     """检查 Qwen-Image 2.1 + Qwen3-VL 8B + 64-ch VAE + Uncensored Omni v0.2 8步 LoRA 是否齐备。"""
     m = os.path.join(COMFY_DIR, "models")
@@ -1103,7 +1307,7 @@ def _needs_uncensored_omni_lora(raw_text, prompt_text=""):
     return False
 
 
-def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_input_name=None, denoise=1.0, loras=None, use_pag=False, ref_mode="img2img", char_input_name=None, use_omni_lora=None):
+def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_input_name=None, denoise=1.0, loras=None, use_pag=False, ref_mode="img2img", char_input_name=None, use_omni_lora=None, extra_input_name=None, native_refs=False):
     """严格对齐 ComfyUI 官方 Blueprint 节点配方：Qwen-Image 2.1 智能分流（常规/换角走原版 26 步高精 CFG=4.0，无限制/极速按需挂 Omni v0.2 LoRA），并兼容 CLIPSetLastLayer(-2)、PAG、ControlNet Union 与 IP-Adapter。"""
     if model_id in ("qwen_omni", "qwen21"):
         has_omni_stack = _has_qwen_omni_stack()
@@ -1150,8 +1354,10 @@ def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_inp
                 if os.path.isfile(inp_p):
                     with Image.open(inp_p) as _im:
                         _ratio = _im.width / max(1, _im.height)
-                    eff_w = max(32, round(math.sqrt(1024 * 1024 * _ratio) / 32) * 32)
-                    eff_h = max(32, round(math.sqrt(1024 * 1024 / _ratio) / 32) * 32)
+                        eff_w, eff_h = _im.size
+                    if not native_refs:
+                        eff_w = max(32, round(math.sqrt(1024 * 1024 * _ratio) / 32) * 32)
+                        eff_h = max(32, round(math.sqrt(1024 * 1024 / _ratio) / 32) * 32)
             except Exception:
                 pass
         wf["4"] = {"class_type": "QwenImage21Cache", "inputs": {"model": m_ref, "device": "auto", "dtype": "default"}}
@@ -1166,7 +1372,8 @@ def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_inp
             "prompt": prompt,
             "negative_prompt": eff_neg,
             "vae": ["7", 0],
-            "resolution": 1024,
+            # 0 表示参考图按送入时的尺寸使用，成图跟随第一张
+            "resolution": 0 if native_refs else 1024,
             "targets": 1,
         }
         if ref_input_name:
@@ -1175,6 +1382,9 @@ def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_inp
         if char_input_name:
             wf["21"] = {"class_type": "LoadImage", "inputs": {"image": char_input_name}}
             enc_in["images.image_2"] = ["21", 0]
+            if extra_input_name:
+                wf["22"] = {"class_type": "LoadImage", "inputs": {"image": extra_input_name}}
+                enc_in["images.image_3"] = ["22", 0]
         wf["8"] = {"class_type": "TextEncodeQwenImage21", "inputs": enc_in}
         if ref_input_name:
             latent_ref = ["8", 2]
@@ -1472,6 +1682,7 @@ def build_workflow(model_id, prompt, neg_prompt, w, h, seed, steps, cfg, ref_inp
 
 
 _GALLERY_CAT_LABELS = {
+    "swap": "换角色",
     "anime": "二次元",
     "real": "真人写实",
     "cutout": "透明抠图",
@@ -1491,6 +1702,8 @@ def _classify_gallery_item(rel, meta):
         return "upscale"
     if "ref_upload" in low or os.path.basename(low).startswith("ref_"):
         return "ref"
+    if (meta or {}).get("char_ref_file") or "h3swap" in low:
+        return "swap"
     if target in ("wai_il", "anime25d", "anima") or "wai_il" in low or "anime25d" in low or "anima" in low:
         return "anime"
     if target in ("cyberpony", "realvisxl", "krea2", "zit") or "cyberpony" in low or "realvisxl" in low or "krea2" in low or "auto_zit" in low:
@@ -1710,7 +1923,7 @@ def extract_png_info(raw_bytes):
                     out["model"] = m_model.group(1).strip()
 
     if not out["positive"] and not out["seed"]:
-        return {"ok": False, "error": "该图片未包含 ComfyUI 或 WebUI 提示词元数据"}
+        return {"ok": False, "error": "这张图里没有保存提示词信息"}
     return out
 
 
@@ -1736,7 +1949,8 @@ def _drain_next_queued_job():
         STATE["batch_total"] = max(1, min(4, int(next_body.get("batch") or 1)))
         STATE["msg"] = "自动接续队列中的下一个任务..."
     _reset_progress()
-    threading.Thread(target=_run_job_then_drain, args=(run_smart_job, next_body), daemon=True).start()
+    job = (run_reroll_job, next_body["_reroll"]) if next_body.get("_reroll") else (run_smart_job, next_body)
+    threading.Thread(target=_run_job_then_drain, args=job, daemon=True).start()
 
 
 def _run_job_then_drain(fn, *args):
@@ -1898,16 +2112,58 @@ def list_gallery(limit=120):
     return list_gallery_items(limit)["files"]
 
 
-def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_rel=None, denoise=0.65, route_meta=None, loras=None, fixed_seed=None, override_steps=None, override_cfg=None, use_pag=False, auto_face_fix=False, ref_mode="img2img", char_ref_rel=None, use_omni_lora=None):
+def _input_size(name):
+    with Image.open(os.path.join(COMFY_DIR, "input", name)) as im:
+        return im.size
+
+
+def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_rel=None, denoise=0.65, route_meta=None, loras=None, fixed_seed=None, override_steps=None, override_cfg=None, use_pag=False, auto_face_fix=False, ref_mode="img2img", char_ref_rel=None, use_omni_lora=None, char_box=None, swap_scope="", swap_style="", head_box=None, wear_prompt="", h3_swap=False):
     if not ensure_comfy_started():
-        raise RuntimeError("未能启动本机 ComfyUI 引擎（8188 端口）")
+        raise RuntimeError("绘图引擎没有启动成功，请重试")
 
     model_cfg = MODEL_MAP[target]
     size_cfg = SIZE_MAP[size_id]
     use_steps = int(override_steps) if override_steps else model_cfg["steps"]
     use_cfg = float(override_cfg) if (override_cfg is not None and override_cfg != "") else model_cfg["cfg"]
-    ref_input = _stage_ref_image(ref_rel) if ref_rel else None
-    char_input = _stage_ref_image(char_ref_rel) if char_ref_rel else None
+    is_swap = ref_mode == "swap_char" and bool(ref_rel and char_ref_rel)
+    base_abs, crop_box = None, None
+    h3_files = _h3_swap_files() if (is_swap and h3_swap) else None
+    if is_swap and h3_swap and not h3_files:
+        raise RuntimeError("H3 换角色模型文件不全，无法按原设置重绘")
+    if h3_files:
+        use_steps, use_cfg, loras = 6, 1.0, []
+        model_cfg = {**model_cfg, "name": "MiniMax-H3-Image 换角色"}
+    if is_swap:
+        ref_input, char_input, extra_input, base_abs, crop_box = _stage_swap_inputs(ref_rel, char_ref_rel, char_box if not h3_files or "<Picture 3>" in prompt else None, head_box, h3=bool(h3_files))
+    else:
+        ref_input = _stage_ref_image(ref_rel) if ref_rel else None
+        char_input = _stage_ref_image(char_ref_rel) if char_ref_rel else None
+        extra_input = None
+    if ref_rel and not ref_input:
+        raise RuntimeError("底图文件已经不在了，请重新选择底图")
+    if char_ref_rel and not char_input:
+        raise RuntimeError("角色参考图文件已经不在了，请重新选择角色图")
+    job = {
+        "target": target, "prompt": prompt, "neg": neg, "size_id": size_id, "raw_text": raw_text,
+        "ref_rel": ref_rel, "ref_mode": ref_mode, "char_ref_rel": char_ref_rel, "char_box": char_box,
+        "swap_scope": swap_scope, "swap_style": swap_style, "denoise": denoise, "route_meta": route_meta,
+        "loras": loras or [], "override_steps": use_steps, "override_cfg": use_cfg, "use_pag": use_pag,
+        "auto_face_fix": auto_face_fix, "use_omni_lora": use_omni_lora, "head_box": head_box, "wear_prompt": wear_prompt, "h3_swap": bool(h3_files),
+    }
+    job_hashes = {k: swap_engine.file_sha(p) for k, p in (("ref", _resolve_ref_abs_path(ref_rel)), ("char", _resolve_ref_abs_path(char_ref_rel))) if p}
+    progress_size = size_cfg["label"]
+    if is_swap:
+        iw, ih = _input_size(ref_input)
+        progress_size = f"{'头部局部' if crop_box else '底图输入'} {iw}×{ih}"
+        route_meta = {**(route_meta or {}), "target_name": model_cfg["name"], "size_label": progress_size}
+        job["route_meta"] = route_meta
+        with STATE_LOCK:
+            STATE["route_info"] = route_meta
+        reason = (route_meta or {}).get("reason") or ""
+        if "按通用要求生成" in reason:
+            progress_size += " · 读图不完整，使用通用提示"
+        elif "读图不完整" in reason:
+            progress_size += " · 读图不完整，" + ("已保留底图动作" if "已保留底图动作" in reason else "已保留角色特征")
     last_out = ""
     completed = 0
     for i in range(batch):
@@ -1916,8 +2172,8 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
         seed = (int(fixed_seed) + i) if (fixed_seed is not None and int(fixed_seed) > 0) else random.randint(1, 2_000_000_000)
         wf = build_workflow(
             target, prompt, neg, size_cfg["w"], size_cfg["h"], seed,
-            use_steps, use_cfg, ref_input_name=ref_input, denoise=denoise, loras=loras, use_pag=use_pag, ref_mode=ref_mode, char_input_name=char_input, use_omni_lora=use_omni_lora,
-        )
+            use_steps, use_cfg, ref_input_name=ref_input, denoise=denoise, loras=loras, use_pag=use_pag, ref_mode=ref_mode, char_input_name=char_input, use_omni_lora=use_omni_lora, extra_input_name=extra_input, native_refs=is_swap,
+        ) if not h3_files else build_h3_swap_workflow(h3_files, prompt, ref_input, char_input, *_input_size(ref_input), seed, extra_input)
         mode_tag = {
             "swap_char": "双图换角色",
             "omni_edit": "多模态智能改图",
@@ -1932,7 +2188,7 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
             STATE["stage"] = 2
             STATE["batch_total"] = batch
             STATE["completed"] = completed
-            STATE["msg"] = f"{model_cfg['name']}{lora_tag} · {size_cfg['label']} {mode_tag}中{tag}..."
+            STATE["msg"] = f"{model_cfg['name']}{lora_tag} · {progress_size} {mode_tag}中{tag}..."
         res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID})
         pid = res.get("prompt_id")
         if not pid:
@@ -1946,12 +2202,21 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
                 st = entry.get("status", {})
                 if st.get("status_str") == "error":
                     raise RuntimeError(json.dumps(st.get("messages", st), ensure_ascii=False)[:400])
-                for _nid, out in entry.get("outputs", {}).items():
-                    for img in out.get("images", []):
-                        sub = img.get("subfolder", "")
-                        fn = img.get("filename", "")
-                        last_out = f"{sub}/{fn}" if sub else fn
+                last_out = _first_output(entry)
                 _sync_comfy_output(last_out)
+                if crop_box:
+                    _merge_head_output(last_out, base_abs, crop_box, head_box)
+                elif is_swap and wear_prompt:
+                    with STATE_LOCK:
+                        STATE["msg"] = f"头部已换好，正在换衣服{tag}..."
+                    dressed = _run_wear_step(last_out, base_abs, char_ref_rel, char_box, wear_prompt, neg, seed, use_steps, use_cfg, use_omni_lora, t0)
+                    if not dressed:
+                        break       # 已取消
+                    last_out = dressed
+                out_size = _image_size(last_out)
+                if is_swap and out_size:
+                    with STATE_LOCK:
+                        STATE["route_info"] = {**route_meta, "size_label": f"{out_size[0]}×{out_size[1]}"}
                 save_history_entry(last_out, {
                     "ts": int(time.time()),
                     "raw_text": raw_text,
@@ -1959,13 +2224,20 @@ def _run_comfy_batch(target, prompt, neg, size_id, batch, t0, raw_text="", ref_r
                     "negative": neg,
                     "target": target,
                     "target_name": model_cfg["name"],
-                    "size_label": size_cfg["label"],
+                    "size_label": f"{out_size[0]}×{out_size[1]}" if (ref_input and out_size) else size_cfg["label"],
                     "seed": seed,
                     "ref_file": ref_rel or "",
                     "denoise": denoise if ref_input else 1.0,
                     "loras": loras or [],
                     "understanding": (route_meta or {}).get("understanding", ""),
                     "reason": (route_meta or {}).get("reason", ""),
+                    "char_ref_file": char_ref_rel or "",
+                    "steps": use_steps,
+                    "cfg": use_cfg,
+                    "out_size": out_size,
+                    "input_sha256": job_hashes,
+                    "job": job,
+                    "workflow": wf,
                 })
                 completed += 1
                 with STATE_LOCK:
@@ -2015,6 +2287,7 @@ def run_smart_job(params):
         char_ref_rel = (params.get("char_ref_file") or "").strip() or None
         swap_scope = (params.get("swap_scope") or "full").strip().lower()
         swap_style = (params.get("swap_style") or "scene").strip().lower()
+        swap_expr = swap_engine.expr_mode(raw_text, (params.get("swap_expr") or "char").strip().lower())
         omni_quality = (params.get("omni_quality") or "hq24").strip().lower()
         ref_mode = (params.get("ref_mode") or "omni_edit").strip().lower()
         if ref_mode not in ("omni_edit", "swap_char", "img2img", "pose", "depth", "face"):
@@ -2063,6 +2336,9 @@ def run_smart_job(params):
         )
 
         use_omni_lora = None
+        char_box = head_box = None
+        wear_prompt = ""
+        h3_swap = False
         if use_native_omni:
             # v11.0 黄金配方：默认精绘 26 步真 CFG 模式（仅当检测到无限制/擦边意图时挂 Omni v0.2 LoRA，常规/二次元/换角直走纯原版 Qwen 2.1，解剖与物理准确率大幅领先且快一倍！）
             wants_hq = (omni_quality != "turbo8")
@@ -2082,52 +2358,57 @@ def run_smart_job(params):
             inferred_size = ""
             with STATE_LOCK:
                 STATE["stage"] = 1
-                STATE["msg"] = f"Qwen-Image 2.1 多模态引擎准备中（{q_label}）..."
+                STATE["msg"] = f"正在准备绘图引擎（{q_label}）..."
             if ref_rel and ref_mode == "swap_char" and char_ref_rel:
-                extra = f"额外要求：{raw_text}。" if raw_text else ""
-                # v12.0 视觉读图规划：高精模式下由纯 CPU 本地破甲 Qwen3-VL-8B 先真实看懂 <image1> 姿态/道具与 <image2> 角色确切发长/标志特征（0显存）
-                pose_cue = ""
-                char_cue = ""
-                vlm_planned = False
-                if is_hq_mode and llm_provider != "direct" and os.path.isfile(LOCAL_VLM_GGUF) and os.path.isfile(LOCAL_VLM_MMPROJ):
-                    p1_abs = _resolve_ref_abs_path(ref_rel)
-                    p2_abs = _resolve_ref_abs_path(char_ref_rel)
-                    if p1_abs and p2_abs:
-                        try:
-                            with STATE_LOCK:
-                                STATE["msg"] = "本地破甲视觉大脑正在双图读图规划（提取真实姿态、道具与确切发长 · 0显存）..."
-                            if ensure_local_llm_started(local_url):
-                                vp = prompt_harness.plan_qwen_swap_with_vlm(
-                                    p1_abs, p2_abs, raw_text=raw_text, swap_scope=swap_scope, swap_style=swap_style, base_url=local_url
-                                )
-                                if vp.get("ok"):
-                                    pose_cue = vp.get("pose_summary") or ""
-                                    char_cue = vp.get("char_summary") or ""
-                                    vlm_planned = bool(pose_cue or char_cue)
-                        except Exception:
-                            pass
-                pose_anchor = f"（图1真实姿态与道具：{pose_cue}）" if pose_cue else ""
-                char_anchor = f"（图2角色准确特征：{char_cue}）" if char_cue else ""
-                vlm_tag = " · 视觉规划" if vlm_planned else ""
-                sheet_guard = "仅绘制单人完整画面（若<image2>是多视角三视图或表情表，只提取其中单个角色形象，不复制多视角排版），严格保持正常人体两条手臂与两只手（绝不把设定图的垂袖画成多余手臂），双手五指清晰自然。"
-                if swap_style == "real":
-                    style_clause = "整体统一为真实三次元电影级真人写实摄影与Cosplay面料质感，人脸清晰精致、全身受光与场景完全融合。"
-                    style_tag = " · 统一真人"
-                elif swap_style == "anime":
-                    style_clause = "整体统一为精致日系二次元插画画风，线条、肤色与环境光影和谐统一。"
-                    style_tag = " · 统一二次元"
+                pose = char = None
+                plan_notes = []
+                p1_abs, p2_abs = _resolve_ref_abs_path(ref_rel), _resolve_ref_abs_path(char_ref_rel)
+                if not p1_abs or not p2_abs:
+                    raise RuntimeError("底图或角色参考图文件已经不在了，请重新选择")
+                if not is_hq_mode or llm_provider == "direct":
+                    plan_notes.append("未启用读图")
                 else:
-                    style_clause = "渲染质感与光影完全融入整体画面，自然统一无贴头感。"
-                    style_tag = ""
-                if swap_scope == "face":
-                    final_prompt = f"保持<image1>中的身体姿势{pose_anchor}、服装、镜头景别与背景一致，仅将<image1>人物的脸部五官、神态与发色发型发长替换为<image2>中的角色{char_anchor}。{style_clause}{sheet_guard}{extra}"
-                    reason_txt = f"Qwen 2.1 · 双图只换脸 ({q_label}{vlm_tag}{style_tag})"
-                elif swap_scope == "outfit":
-                    final_prompt = f"让<image2>中的角色穿上<image1>中人物的服装并100%保持<image1>的身体姿态、手势、道具与镜头景别构图{pose_anchor}：头部的五官、瞳色、神态以及发色发型和实际发长100%按<image2>还原{char_anchor}（绝不沿用<image1>的旧发长），同时保持<image1>的服装穿着逻辑、环境逆光与前后遮挡关系自然合理。{style_clause}{sheet_guard}{extra}"
-                    reason_txt = f"Qwen 2.1 · 换角穿原图衣 ({q_label}{vlm_tag}{style_tag})"
+                    with STATE_LOCK:
+                        STATE["msg"] = "正在读懂底图和角色图（读过的角色会直接复用）..."
+                    if swap_engine.is_planned(p1_abs, p2_abs, raw_text, VISION_CACHE_PATH) or _ensure_vlm(local_url):
+                        with STATE_LOCK:
+                            STATE["msg"] = "正在分析底图的动作、道具和角色设定..."
+                        pose, char, plan_notes = swap_engine.plan_swap(p1_abs, p2_abs, raw_text, _vlm_caller(local_url), VISION_CACHE_PATH)
+                    else:
+                        pose, char = swap_engine.cached_swap_parts(p1_abs, p2_abs, raw_text, VISION_CACHE_PATH)
+                        plan_notes.append("视觉模型没有启动")
+                ref_kind, char_box = swap_engine.pick_reference(char, swap_scope)
+                if char_box and not _ref_crop_ok(p2_abs, char_box):
+                    ref_kind, char_box = "", None
+                # 不换衣服时只重画头部，身体、衣服和背景保留原图像素；要统一画风时仍整图重画
+                if swap_scope in ("outfit", "face") and swap_style not in ("real", "anime"):
+                    head_box = (pose or {}).get("head_box")
+                    with Image.open(p1_abs) as _im:
+                        if not swap_engine.head_crop_box(head_box, _im.size):
+                            head_box = None
+                # 换整个人分两步：先换头，再换衣服；写在一条提示词里时常常顾此失彼
+                two_step = swap_scope == "full" and swap_style not in ("real", "anime") and ref_kind == "body"
+                # 优先用现成的 H3 换角色模型：更像、更清楚也更快；没装或需要无限制 LoRA 时走 Qwen
+                h3_swap = not needs_uncensored and bool(_h3_swap_files())
+                if h3_swap:
+                    release_local_llm()
+                    char_box = (char or {}).get("face_box") if (char or {}).get("is_sheet") else None
+                    if char_box and not _ref_crop_ok(p2_abs, char_box):
+                        char_box = None
+                    final_prompt = swap_engine.build_h3_prompt(swap_scope, swap_style, raw_text, pose, char, swap_expr, bool(char_box))
+                    q_label = "H3 换角色模型"
+                elif two_step:
+                    final_prompt = swap_engine.build_head_prompt(raw_text, pose, char, "body", "full", whole=True, expr=swap_expr)
+                    wear_prompt = swap_engine.build_wear_prompt(char)
+                elif head_box:
+                    final_prompt = swap_engine.build_head_prompt(raw_text, pose, char, ref_kind, swap_scope, expr=swap_expr)
                 else:
-                    final_prompt = f"将<image1>中的人物完全替换为<image2>中的角色，并换穿<image2>角色自己的完整服装、配饰与鞋袜：100%严格保持<image1>的身体姿态与镜头景别构图{pose_anchor}（原图是仰躺、坐姿、俯身还是站姿均严格保持，绝不擅自改成站姿或坐姿），同时100%忠实还原<image2>角色原本的发色发型发长、独特瞳孔特征、神态以及所有标志性造型细节{char_anchor}。{style_clause}{sheet_guard}{extra}"
-                    reason_txt = f"Qwen 2.1 · 双图换角色 ({q_label}{vlm_tag}{style_tag})"
+                    final_prompt = swap_engine.build_swap_prompt(swap_scope, swap_style, raw_text, pose, char, ref_kind, swap_expr)
+                fallback = "已保留底图动作" if pose else ("已保留角色特征" if char else "按通用要求生成")
+                vlm_tag = " · 已读图" if (pose and char) else f" · 读图不完整，{'、'.join(plan_notes)}，{fallback}"
+                style_tag = {"real": " · 统一真人", "anime": " · 统一二次元"}.get(swap_style, "")
+                scope_zh = {"face": "双图只换脸", "outfit": "换角穿原图衣"}.get(swap_scope, "双图换角色")
+                reason_txt = f"{'MiniMax H3' if h3_swap else 'Qwen 2.1'} · {scope_zh} ({q_label}{vlm_tag}{style_tag})"
                 und_txt = f"双图换角色（底图 <image1> + 角色 <image2>{vlm_tag}{style_tag} · {q_label}）{(' · ' + raw_text[:28]) if raw_text else ''}"
             elif ref_rel and ref_mode == "omni_edit":
                 if "<image1>" in raw_text:
@@ -2143,7 +2424,7 @@ def run_smart_job(params):
                 if llm_provider == "local" and len(raw_text) <= 80:
                     try:
                         with STATE_LOCK:
-                            STATE["msg"] = f"本地破甲大脑正在做中文结构化导演增强（防克隆/防手部物理穿帮）..."
+                            STATE["msg"] = "正在把你的描述补充完整..."
                         ensure_local_llm_started(local_url)
                         en = prompt_harness.enrich_qwen_chinese_prompt(
                             raw_text, ethnicity=ethnicity, provider="local", model=local_model, base_url=local_url
@@ -2179,7 +2460,7 @@ def run_smart_job(params):
                 "reason": reason_txt,
                 "understanding": und_txt,
                 "prompt": final_prompt,
-                "negative": ("多余手臂，四条手臂，多余肢体，多指，畸形手，肢体融合" if is_hq_mode else ""),
+                "negative": ((swap_engine.swap_negative() if ref_mode == "swap_char" else swap_engine.NEG_ANATOMY) if is_hq_mode else ""),
             }
         else:
             # 仅 local 模式或纯破甲路由才拉起本地破甲 8B；direct 模式 100% 零 LLM 真正直连透传！
@@ -2265,8 +2546,8 @@ def run_smart_job(params):
             "provider": routed.get("provider", llm_provider),
             "llm_model": routed.get("model", ""),
             "target": target,
-            "target_name": MODEL_MAP.get(target, {"name": "MiniMax H3 视频 5 段式"})["name"],
-            "size_label": SIZE_MAP[size_id]["label"],
+            "target_name": "MiniMax-H3-Image 换角色" if h3_swap else MODEL_MAP.get(target, {"name": "MiniMax H3 视频 5 段式"})["name"],
+            "size_label": "按底图比例" if ref_mode == "swap_char" else SIZE_MAP[size_id]["label"],
             "reason": routed.get("reason", ""),
             "understanding": routed.get("understanding", ""),
             "prompt": routed.get("prompt", ""),
@@ -2288,6 +2569,7 @@ def run_smart_job(params):
 
         final_neg = override_neg or routed.get("negative", "")
         LAST_RUN = {
+            "char_box": char_box, "swap_scope": swap_scope, "swap_style": swap_style, "head_box": head_box, "wear_prompt": wear_prompt, "h3_swap": h3_swap,
             "target": target, "prompt": routed["prompt"], "neg": final_neg,
             "size_id": size_id, "raw_text": raw_text, "ref_rel": ref_rel, "ref_mode": ref_mode,
             "char_ref_rel": char_ref_rel,
@@ -2300,7 +2582,7 @@ def run_smart_job(params):
             raw_text=raw_text, ref_rel=ref_rel, denoise=denoise, route_meta=route_info, loras=safe_loras,
             fixed_seed=fixed_seed, override_steps=override_steps, override_cfg=override_cfg,
             use_pag=is_spicy_route, auto_face_fix=auto_face_fix, ref_mode=ref_mode, char_ref_rel=char_ref_rel,
-            use_omni_lora=use_omni_lora,
+            use_omni_lora=use_omni_lora, char_box=char_box, swap_scope=swap_scope, swap_style=swap_style, head_box=head_box, wear_prompt=wear_prompt, h3_swap=h3_swap,
         )
     except Exception as e:
         with STATE_LOCK:
@@ -2309,116 +2591,152 @@ def run_smart_job(params):
             STATE["msg"] = "执行出错"
 
 
+def _submit_and_wait(wf, t0):
+    """提交工作流并等待首张输出；取消返回空串，没有出图则报错。"""
+    res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID})
+    pid = res.get("prompt_id")
+    if not pid:
+        raise RuntimeError(f"提交失败: {res}")
+    while not CANCEL_EVENT.is_set():
+        h = comfy_request(f"/api/history/{pid}")
+        if pid in h:
+            st = h[pid].get("status", {})
+            if st.get("status_str") == "error":
+                raise RuntimeError(json.dumps(st.get("messages", st), ensure_ascii=False)[:400])
+            rel = _first_output(h[pid])
+            _sync_comfy_output(rel)
+            return rel
+        with STATE_LOCK:
+            STATE["elapsed"] = round(time.time() - t0, 1)
+        time.sleep(0.8)
+    return ""
+
+
+def _finish_check(t0, rel_file, status, msg, defects=()):
+    _reset_progress()
+    with STATE_LOCK:
+        STATE["stage"] = 3
+        STATE["busy"] = False
+        STATE["last_file"] = rel_file
+        STATE["elapsed"] = round(time.time() - t0, 1)
+        STATE["msg"] = msg
+        STATE["error"] = ""
+        STATE["check"] = {"status": status, "defects": [d["what"] for d in defects], "file": rel_file}
+
+
 def run_vision_repair_existing(rel_file):
-    """v12.0 AI 视觉自检微创修图：由纯 CPU 本地破甲 Qwen3-VL-8B 放大审片挑刺，再直连 Qwen-Image 2.1 做定点局部精修。"""
+    """自检修图：没有问题就原样返回；有明确缺陷时只重画缺陷所在的小块，再贴回原图。"""
     t0 = time.time()
+    tmp = []
     try:
-        full = _safe_join(OUT_DIR, rel_file)
-        if not full or not os.path.isfile(full):
-            raise RuntimeError("找不到需要自检修图的原图片")
-        hist = load_history()
-        meta = hist.get(rel_file) or {}
-        user_goal = str(meta.get("raw_text") or "").strip()
+        full = _resolve_ref_abs_path(rel_file)
+        if not full:
+            raise RuntimeError("找不到需要自检的图片")
+        meta = load_history().get(rel_file) or {}
         with STATE_LOCK:
             STATE["stage"] = 1
-            STATE["msg"] = "本地破甲视觉大脑正在全分辨率挑刺审片（检查手指/肢体/镜影/道具 · 0显存）..."
-        if not ensure_local_llm_started(None):
-            raise RuntimeError("本地视觉大脑服务未就绪（请确认 8080 端口 llama-server 可用）")
-        crit = prompt_harness.critique_image_with_vlm(full, user_goal=user_goal)
-        if not crit.get("ok"):
-            raise RuntimeError(crit.get("error") or "视觉质检失败")
-        defects = crit.get("defects") or []
-        rep_inst = crit.get("repair_instruction") or ""
-        score = crit.get("score", 7)
-        defect_summary = "；".join(defects[:3]) if defects else "细节微调"
-        edit_prompt = f"基于<image1>做极精准的局部微创精修：{rep_inst}。严格保持<image1>其余所有完好人物身份、表情、构图、服饰与环境光影100%不变，双手五指自然准确。"
-        neg_anat = "多余手臂，四条手臂，多余肢体，多指，畸形手，肢体融合"
-        with STATE_LOCK:
-            STATE["stage"] = 2
-            STATE["msg"] = f"视觉质检 {score}/10（发现：{defect_summary[:26]}），Qwen 2.1 微创精修中..."
+            STATE["check"] = None
+            STATE["msg"] = "正在检查手指、肢体、五官和道具..."
+        if not _ensure_vlm(None):
+            raise RuntimeError("视觉模型没有启动，无法检查这张图")
+        vlm = _vlm_caller(None)
+        inp_dir = os.path.join(COMFY_DIR, "input")
+        status, defects, why = swap_engine.inspect_image(full, vlm, inp_dir)
+        if CANCEL_EVENT.is_set():
+            CANCEL_EVENT.clear()
+            _finish_check(t0, rel_file, "cancelled", "已取消自检，原图未改动")
+            return
+        if status == "pass":
+            _finish_check(t0, rel_file, "pass", "检查完成：没有发现明显问题，原图未改动")
+            return
+        if status == "unsure":
+            _finish_check(t0, rel_file, "unsure", f"需要你确认：{why[:60]}。原图未改动")
+            return
         if not ensure_comfy_started():
-            raise RuntimeError("未能启动本机 ComfyUI 引擎")
-        inp = _stage_ref_image(rel_file)
-        if not inp:
-            raise RuntimeError("参考图暂存失败")
-        seed = random.randint(1, 2_000_000_000)
-        needs_uncensored = _needs_uncensored_omni_lora(user_goal)
-        wf = build_workflow(
-            "qwen_omni", edit_prompt, neg_anat, 1024, 1024, seed,
-            22, 4.0 if not needs_uncensored else 4.5,
-            ref_input_name=inp, ref_mode="omni_edit", use_omni_lora=needs_uncensored,
-        )
-        res = comfy_request("/api/prompt", {"prompt": wf, "client_id": _COMFY_CLIENT_ID})
-        pid = res.get("prompt_id")
-        if not pid:
-            raise RuntimeError(f"微创精修提交失败: {res}")
-        last_out = ""
-        while True:
-            if CANCEL_EVENT.is_set():
-                CANCEL_EVENT.clear()
-                with STATE_LOCK:
-                    STATE["stage"] = 3
-                    STATE["busy"] = False
-                    STATE["msg"] = "已取消 AI 自检修图"
-                return
-            h = comfy_request(f"/api/history/{pid}")
-            if pid in h:
-                entry = h[pid]
-                st = entry.get("status", {})
-                if st.get("status_str") == "error":
-                    raise RuntimeError(json.dumps(st.get("messages", st), ensure_ascii=False)[:400])
-                for _nid, out in entry.get("outputs", {}).items():
-                    for img in out.get("images", []):
-                        sub = img.get("subfolder", "")
-                        fn = img.get("filename", "")
-                        last_out = f"{sub}/{fn}" if sub else fn
-                break
+            raise RuntimeError("绘图引擎没有启动成功，请重试")
+        with Image.open(full) as im:
+            current = im.convert("RGB")
+        fixed, seeds = [], []
+        for i, d in enumerate(defects):
             with STATE_LOCK:
-                STATE["elapsed"] = round(time.time() - t0, 1)
-            time.sleep(1.0)
-        _sync_comfy_output(last_out)
-        save_history_entry(last_out, {
-            "ts": int(time.time()),
-            "raw_text": user_goal,
-            "prompt": edit_prompt,
-            "negative": neg_anat,
-            "target": "qwen_omni",
-            "target_name": "Qwen 2.1 · AI视觉自检修图",
-            "size_label": meta.get("size_label", "原图比例"),
-            "seed": seed,
-            "ref_file": rel_file,
-            "understanding": f"VLM 审片({score}/10) 发现：{defect_summary}",
-            "reason": "Qwen3-VL 挑刺 + Qwen 2.1 微创精修",
+                STATE["stage"] = 2
+                STATE["msg"] = f"正在局部修复 {i + 1}/{len(defects)}：{d['what'][:24]}"
+            crop_box = swap_engine.expand_box(d["box"], current.size)
+            name = f"studio_fix_{int(time.time() * 1000)}_{i}.png"
+            before = os.path.join(inp_dir, name)
+            tmp.append(before)
+            source, order = swap_engine.repair_input(current, d)
+            source.crop(crop_box).save(before)
+            seed = random.randint(1, 2_000_000_000)
+            wf = build_workflow(
+                "qwen_omni", order, swap_engine.NEG_ANATOMY,
+                1024, 1024, seed, 22, 4.0, ref_input_name=name, ref_mode="omni_edit", use_omni_lora=False,
+            )
+            rel = _submit_and_wait(wf, t0)
+            if not rel:
+                CANCEL_EVENT.clear()
+                _finish_check(t0, rel_file, "cancelled", "已取消自检修图，原图未改动")
+                return
+            crop_full = _safe_join(OUT_DIR, rel)
+            tmp.append(crop_full)
+            with Image.open(crop_full) as im:
+                cand, _mask = swap_engine.paste_repair(current, im, crop_box, d["box"])
+            after = before[:-4] + "_after.png"
+            tmp.append(after)
+            cand.crop(crop_box).save(after)
+            with STATE_LOCK:
+                STATE["msg"] = "正在复查修复结果..."
+            if swap_engine.closeup_error(after, vlm) == "":
+                current = cand
+                fixed.append(d)
+                seeds.append(seed)
+        if not fixed:
+            _finish_check(t0, rel_file, "no_gain", f"发现问题但修复后没有变好，已保留原图：{'；'.join(d['what'] for d in defects)[:60]}", defects)
+            return
+        out_rel = f"Auto_LocalFix_{int(time.time() * 1000)}.png"
+        current.save(os.path.join(OUT_DIR, out_rel))
+        entry = dict(meta)
+        entry.update({
+            "ts": int(time.time()), "target": meta.get("target") or "qwen_omni", "target_name": "Qwen 2.1 · 局部修复",
+            "seed": seeds[0], "ref_file": rel_file, "parent_file": rel_file,
+            "understanding": "局部修复：" + "；".join(d["what"] for d in fixed), "reason": "只重画缺陷区域，其余像素不变",
+            "repairs": [{**d, "seed": sd} for d, sd in zip(fixed, seeds)],
         })
-        _reset_progress()
-        with STATE_LOCK:
-            STATE["stage"] = 3
-            STATE["busy"] = False
-            STATE["last_file"] = last_out
-            STATE["elapsed"] = round(time.time() - t0, 1)
-            STATE["msg"] = f"AI 自检修图完成（{STATE['elapsed']}s · 已修复：{defect_summary[:24]}）"
-            STATE["error"] = ""
+        save_history_entry(out_rel, entry)
+        left = len(defects) - len(fixed)
+        _finish_check(t0, out_rel, "repaired", f"已局部修复 {len(fixed)} 处{f'，另有 {left} 处没修好' if left else ''}，请对比确认", fixed)
     except Exception as e:
+        CANCEL_EVENT.clear()
         _reset_progress()
         with STATE_LOCK:
             STATE["busy"] = False
             STATE["error"] = str(e)
-            STATE["msg"] = "AI 自检修图失败"
+            STATE["msg"] = "自检没有完成，原图未改动"
+    finally:
+        for p in tmp:
+            try:
+                os.remove(p)
+            except OSError:
+                pass
 
 
-def run_reroll_job():
+def run_reroll_job(cfg=None):
     t0 = time.time()
     try:
-        cfg = LAST_RUN
+        cfg = cfg or LAST_RUN
         if not cfg:
             raise RuntimeError("还没有可复用的生成记录")
+        with STATE_LOCK:
+            STATE["route_info"] = cfg.get("route_meta")
         _run_comfy_batch(
             cfg["target"], cfg["prompt"], cfg["neg"], cfg["size_id"], 1, t0,
             raw_text=cfg.get("raw_text", ""), ref_rel=cfg.get("ref_rel"),
             denoise=cfg.get("denoise", 0.58), route_meta=cfg.get("route_meta"), loras=cfg.get("loras"),
             override_steps=cfg.get("override_steps"), override_cfg=cfg.get("override_cfg"),
+            use_pag=cfg.get("use_pag", False), auto_face_fix=cfg.get("auto_face_fix", False),
             ref_mode=cfg.get("ref_mode", "omni_edit"), char_ref_rel=cfg.get("char_ref_rel"),
-            use_omni_lora=cfg.get("use_omni_lora"),
+            use_omni_lora=cfg.get("use_omni_lora"), char_box=cfg.get("char_box"),
+            swap_scope=cfg.get("swap_scope", ""), swap_style=cfg.get("swap_style", ""), head_box=cfg.get("head_box"), wear_prompt=cfg.get("wear_prompt", ""), h3_swap=cfg.get("h3_swap", False),
         )
     except Exception as e:
         with STATE_LOCK:
@@ -2432,7 +2750,7 @@ def _run_cutout_rgba(src_full_path, inp_name, src_rel=""):
     t0 = time.time()
     try:
         if not ensure_comfy_started():
-            raise RuntimeError("未能启动本机 ComfyUI 引擎")
+            raise RuntimeError("绘图引擎没有启动成功，请重试")
         wf = {
             "1": {"class_type": "LoadImage", "inputs": {"image": inp_name}},
             "2": {"class_type": "LoadBackgroundRemovalModel", "inputs": {"bg_removal_name": "birefnet_v2_dis5k_bf16.safetensors"}},
@@ -2549,7 +2867,7 @@ def run_refine_existing(rel_path):
         if not full or not os.path.isfile(full):
             raise RuntimeError("原图不存在")
         if not ensure_comfy_started():
-            raise RuntimeError("未能启动本机 ComfyUI 引擎")
+            raise RuntimeError("绘图引擎没有启动成功，请重试")
         src_meta = load_history().get(rel_path) or {}
         cat = _classify_gallery_item(rel_path, src_meta)
         target = "anime25d" if cat == "anime" else "realvisxl"
@@ -2659,7 +2977,7 @@ def run_inpaint_job(body):
         if not full or not os.path.isfile(full):
             raise RuntimeError("原图不存在")
         if not ensure_comfy_started():
-            raise RuntimeError("未能启动本机 ComfyUI 引擎")
+            raise RuntimeError("绘图引擎没有启动成功，请重试")
 
         src_meta = load_history().get(rel_path) or {}
         cat = _classify_gallery_item(rel_path, src_meta)
@@ -2901,7 +3219,7 @@ def run_face_fix_existing(rel_path):
         if not full or not os.path.isfile(full):
             raise RuntimeError("原图不存在")
         if not ensure_comfy_started():
-            raise RuntimeError("未能启动本机 ComfyUI 引擎")
+            raise RuntimeError("绘图引擎没有启动成功，请重试")
         mode = _detect_face_detailer_mode(_get_comfy_node_keys(use_cache=False))
         if mode == "refine":
             run_refine_existing(rel_path)
@@ -3101,7 +3419,7 @@ def run_upscale_existing(rel_path):
         if not full or not os.path.isfile(full):
             raise RuntimeError("原图不存在")
         if not ensure_comfy_started():
-            raise RuntimeError("未能启动本机 ComfyUI 引擎")
+            raise RuntimeError("绘图引擎没有启动成功，请重试")
         _cleanup_old_temp_inputs()
         inp_name = f"studio_up_{int(time.time())}.png"
         inp_path = os.path.join(COMFY_DIR, "input", inp_name)
@@ -3428,7 +3746,7 @@ class Handler(BaseHTTPRequestHandler):
             os.makedirs(os.path.dirname(inp_path), exist_ok=True)
             with open(inp_path, "wb") as f:
                 f.write(raw)
-            threading.Thread(target=_run_cutout_rgba, args=(inp_path, inp_name), daemon=True).start()
+            threading.Thread(target=_run_job_then_drain, args=(_run_cutout_rgba, inp_path, inp_name), daemon=True).start()
             self._send_json({"ok": True})
             return
 
@@ -3502,8 +3820,21 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json({"ok": True, "queued": False, "queue_len": 0})
             return
         if self.path == "/api/reroll":
-            if not LAST_RUN:
-                self._send_json({"ok": False, "error": "请先生成一次，之后即可一键再来一张"})
+            rel = (body.get("file") or "").strip()
+            reroll_cfg = (load_history().get(rel) or {}).get("job") if rel else LAST_RUN
+            if not reroll_cfg:
+                self._send_json({"ok": False, "error": "这张图没有保存完整参数，无法原样重绘" if rel else "请先生成一次，之后即可一键再来一张"})
+                return
+            with STATE_LOCK:
+                is_busy = STATE["busy"]
+            if is_busy:
+                with QUEUE_LOCK:
+                    if len(JOB_QUEUE) >= 10:
+                        self._send_json({"ok": False, "error": "队列已满（最多排队 10 条任务）"})
+                        return
+                    JOB_QUEUE.append({"_reroll": reroll_cfg, "prompt": "再来一张：" + str(reroll_cfg.get("raw_text") or "")})
+                    qlen = len(JOB_QUEUE)
+                self._send_json({"ok": True, "queued": True, "queue_len": qlen})
                 return
             CANCEL_EVENT.clear()
             with STATE_LOCK:
@@ -3517,8 +3848,8 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["started_at"] = time.time()
                 STATE["completed"] = 0
                 STATE["batch_total"] = 1
-                STATE["msg"] = "复用上次精炼词，极速重绘中..."
-            threading.Thread(target=run_reroll_job, daemon=True).start()
+                STATE["msg"] = "换个种子再来一张..."
+            threading.Thread(target=_run_job_then_drain, args=(run_reroll_job, reroll_cfg), daemon=True).start()
             self._send_json({"ok": True})
             return
         if self.path == "/api/cutout":
@@ -3533,7 +3864,7 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["elapsed"] = 0.0
                 STATE["started_at"] = time.time()
                 STATE["msg"] = "准备透明抠图..."
-            threading.Thread(target=run_cutout_existing, args=(body.get("file", ""),), daemon=True).start()
+            threading.Thread(target=_run_job_then_drain, args=(run_cutout_existing, body.get("file", "")), daemon=True).start()
             self._send_json({"ok": True})
             return
         if self.path == "/api/refine":
@@ -3549,7 +3880,7 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["elapsed"] = 0.0
                 STATE["started_at"] = time.time()
                 STATE["msg"] = "准备低噪二遍精修..."
-            threading.Thread(target=run_refine_existing, args=(body.get("file", ""),), daemon=True).start()
+            threading.Thread(target=_run_job_then_drain, args=(run_refine_existing, body.get("file", "")), daemon=True).start()
             self._send_json({"ok": True})
             return
         if self.path == "/api/vision_repair":
@@ -3565,7 +3896,7 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["elapsed"] = 0.0
                 STATE["started_at"] = time.time()
                 STATE["msg"] = "准备 AI 视觉自检修图..."
-            threading.Thread(target=run_vision_repair_existing, args=(body.get("file", ""),), daemon=True).start()
+            threading.Thread(target=_run_job_then_drain, args=(run_vision_repair_existing, body.get("file", "")), daemon=True).start()
             self._send_json({"ok": True})
             return
         if self.path == "/api/face_fix":
@@ -3581,7 +3912,7 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["elapsed"] = 0.0
                 STATE["started_at"] = time.time()
                 STATE["msg"] = "准备局部人脸精修（FaceDetailer）..."
-            threading.Thread(target=run_face_fix_existing, args=(body.get("file", ""),), daemon=True).start()
+            threading.Thread(target=_run_job_then_drain, args=(run_face_fix_existing, body.get("file", "")), daemon=True).start()
             self._send_json({"ok": True})
             return
         if self.path == "/api/free_vram":
@@ -3602,7 +3933,7 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["elapsed"] = 0.0
                 STATE["started_at"] = time.time()
                 STATE["msg"] = "准备 2× 高清超分..."
-            threading.Thread(target=run_upscale_existing, args=(body.get("file", ""),), daemon=True).start()
+            threading.Thread(target=_run_job_then_drain, args=(run_upscale_existing, body.get("file", "")), daemon=True).start()
             self._send_json({"ok": True})
             return
         if self.path == "/api/inpaint":
@@ -3660,10 +3991,22 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    url = f"http://{HOST}:{PORT}"
+    open_page = os.environ.get("AURA_OPEN_BROWSER") == "1"
+    if open_page:
+        try:
+            with socket.create_connection((HOST, PORT), timeout=1):
+                pass
+            webbrowser.open(url)    # 已经开着，直接打开页面，不重复启动
+            return
+        except OSError:
+            pass
     _start_comfy_ws_watcher()
     print(f"[Aura Studio · Local Creative Atelier] 启动成功: http://{HOST}:{PORT}", flush=True)
     print(f"[存储分层] 热模型: D盘固态  |  作品与透明抠图: {OUT_DIR}", flush=True)
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
+    if open_page:       # 服务就绪后再开页面，不会先看到“无法访问”
+        webbrowser.open(url)
     srv.serve_forever()
 
 

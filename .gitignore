@@ -13,3 +13,7 @@ config.local.json
 *.log
 .DS_Store
 Thumbs.db
+
+# 本机成片、原图素材和学习笔记不公开
+docs/成片_*/
+docs/换角色学习笔记_*.md

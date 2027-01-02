@@ -719,6 +719,42 @@
   }
   .char-slot.filled { border-style: solid; border-color: var(--accent); }
   .char-slot.drag { background: var(--accent-soft); border-color: var(--accent); transform: scale(1.06); }
+  .recent-chars { display: flex; align-items: center; gap: 5px; }
+  .recent-char {
+    width: 34px; height: 34px; padding: 0; border-radius: 8px; overflow: hidden; cursor: pointer; flex-shrink: 0;
+    border: 1.5px solid var(--line); background: var(--surface); transition: border-color 0.14s, transform 0.14s;
+  }
+  .recent-char img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; display: block; }
+  .recent-char:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .recent-char.on { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent); }
+  .char-peek {
+    position: fixed; z-index: 60; display: none; padding: 5px; border-radius: 14px; pointer-events: none;
+    background: var(--white); border: 1px solid var(--line-strong); box-shadow: var(--shadow-lg);
+  }
+  .char-peek img { display: block; max-width: 300px; max-height: 260px; border-radius: 10px; }
+  .run-strip {
+    position: absolute; left: 16px; top: 14px; z-index: 12; display: none; flex-direction: column; gap: 6px;
+    padding: 7px; border-radius: 14px; background: var(--panel-strong); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
+    max-height: calc(100% - 90px); overflow-y: auto;
+  }
+  .run-strip.show { display: flex; }
+  .run-strip b { font-size: 11px; color: var(--ink-2); text-align: center; }
+  .run-strip button { width: 52px; height: 68px; padding: 0; border-radius: 9px; overflow: hidden; border: 2px solid transparent; background: var(--surface); cursor: pointer; flex-shrink: 0; }
+  .run-strip button.on { border-color: var(--accent); }
+  .run-strip img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; display: block; }
+  .act-more-wrap { position: relative; display: inline-flex; }
+  .act-more {
+    display: none; position: absolute; right: 0; bottom: calc(100% + 10px); min-width: 196px; padding: 6px; border-radius: 14px;
+    flex-direction: column; background: var(--white); border: 1px solid var(--line); box-shadow: var(--shadow-lg); z-index: 30;
+  }
+  .act-more.open { display: flex; }
+  .act-more .act { justify-content: flex-start; border-radius: 9px; height: 32px; gap: 8px; width: 100%; }
+  .hero-swap {
+    display: flex; align-items: center; justify-content: center; gap: 8px; height: 42px; margin-top: 4px; border-radius: 12px;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-line); font-size: 13.5px; font-weight: 600; cursor: pointer;
+  }
+  .hero-swap:hover { background: var(--white); }
+  .swap-opt-label { font-size: 11.5px; color: var(--ink-2); font-weight: 600; white-space: nowrap; }
   .char-swap-opts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .q-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 2px; }
   .q-pill {
@@ -1086,7 +1122,7 @@
   .gal-grid {
     flex: 1; min-height: 0; overflow-y: auto; padding: 10px;
     display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-    grid-auto-rows: auto; gap: 8px;
+    grid-auto-rows: max-content; gap: 8px;
     align-content: start;
     user-select: none; -webkit-user-select: none;
   }
@@ -1108,7 +1144,7 @@
   .thumb:hover { box-shadow: var(--shadow-md); }
   .thumb.active { border-color: var(--ink); }
   .thumb.selected { border-color: var(--accent); }
-  .thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.34s var(--ease); }
+  .thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; display: block; transition: transform 0.34s var(--ease); }
   .thumb:hover img, .thumb:hover video { transform: scale(1.055); }
   /* 平时零遮挡，仅悬停柔和浮现分类标签 */
   .thumb-tag {
@@ -1229,6 +1265,12 @@
     .sidebar.mobile-open { display: flex; position: fixed; right: 0; top: 0; bottom: 0; width: 268px; z-index: 50; box-shadow: var(--shadow-lg); }
   }
 
+  .busy-label, .busy-prog-text { white-space: normal; overflow: visible; line-height: 1.45; }
+  /* 图片高度按舞台实际剩余空间算，面板变高时也不会把头和脚切掉 */
+  .viewport { container-type: size; }
+  .stage-col .viewport .stage-img.stage-img, .viewport .sbs-pane img { max-height: 100cqh; }
+  .viewport .stage-img { max-width: 100%; }
+  .viewport.has-run { padding-left: 100px; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
@@ -1290,7 +1332,7 @@
         <button class="q-pill" data-oq="turbo8" onclick="setOmniQuality('turbo8')" title="8 步 Turbo LoRA 极速草图（~6s），适合快速试构图">极速 8 步</button>
       </div>
       <button id="autoFaceFixBtn" class="facefix-toggle" onclick="toggleAutoFaceFix()">
-        <span>出图自动修脸 (YOLO)</span><span id="autoFaceFixState">关</span>
+        <span>出图后自动修脸</span><span id="autoFaceFixState">关</span>
       </button>
     </div>
 
@@ -1359,7 +1401,7 @@
       </div>
 
       <div class="top-actions">
-        <button class="btn-soft" onclick="openCanvasPage()" title="打开独立 Konva 局部重绘与无缝扩图画布">
+        <button class="btn-soft" onclick="openCanvasPage()" title="涂抹局部修改、消除和扩图">
           <svg viewBox="0 0 24 24"><path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/></svg>
           画布
         </button>
@@ -1376,9 +1418,6 @@
         <button class="btn-soft" onclick="openOutDir()" title="打开输出文件夹">
           <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
         </button>
-        <a class="btn-soft" href="http://127.0.0.1:7801" target="_blank" title="打开进阶工作台">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
-        </a>
         <button id="sideToggle" class="btn-soft on" onclick="toggleSidebar()" title="展开/收起右侧图库">
           <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
           图库
@@ -1396,60 +1435,71 @@
           <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           收藏
         </button>
-        <button class="act" onclick="reroll()" title="同词换随机种子重绘">
+        <button class="act" onclick="reroll()" title="同样的图和要求，换个随机结果再出一张；出图中也可以点，会自动排队">
           <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-          重绘
+          再来一张
         </button>
-        <button class="act" onclick="faceFixImg()" title="YOLO FaceDetailer 局部人脸精修">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2"/></svg>
-          修脸
-        </button>
-        <button class="act" onclick="visionRepairImg()" title="v12 本地破甲视觉大脑（Qwen3-VL-8B）全图挑刺并自动微创修复手指/镜影/服饰穿帮">
-          <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-          自检修图
-        </button>
-        <button class="act" onclick="openCanvasPage(currentRel)" title="在独立画布涂抹局部重绘 / 消除 / 扩图">
-          <svg viewBox="0 0 24 24"><path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/></svg>
-          局绘
-        </button>
-        <button class="act" onclick="refineImg()" title="全图低噪二遍精修">
-          <svg viewBox="0 0 24 24"><path d="M12 2l2.4 7.2H22l-6 4.4 2.3 7.2-6.3-4.6L5.7 20.8 8 13.6 2 9.2h7.6Z"/></svg>
-          精修
+        <button class="act" onclick="quickSwapCurrent()" title="保留当前图的动作和场景，把人物换成另一个角色">
+          <svg viewBox="0 0 24 24"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg>
+          换角色
         </button>
         <button id="actCompareBtn" class="act" style="display:none;" onclick="toggleCompare()" title="并排对比修改前后（点击切换并排 / 滑块 / 单图）">
           <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
           <span id="actCompareLabel">对比</span>
         </button>
-        <button class="act" onclick="upscale2x()" title="2× 锐利高清放大">
+        <button class="act" onclick="faceFixImg()" title="只把脸重新画清楚">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2"/></svg>
+          修脸
+        </button>
+        <button class="act" onclick="upscale2x()" title="放大到 2 倍">
           <svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
           超分
         </button>
-        <button class="act" onclick="quickSwapCurrent()" title="双图一键换角色：保留当前图动作/场景，从图库或本地选新角色替换">
-          <svg viewBox="0 0 24 24"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg>
-          换角色
+        <button class="act" onclick="downloadCurrent()" title="下载原图">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          下载
         </button>
-        <button class="act" onclick="useAsRef()" title="设为参考图（Img2Img）">
-          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-          参考
+        <div class="act-sep"></div>
+        <div class="act-more-wrap">
+          <button id="actMoreBtn" class="act" onclick="toggleActMore()" title="更多操作">更多 ▴</button>
+          <div id="actMore" class="act-more" onclick="toggleActMore(false)">
+        <button class="act" onclick="visionRepairImg()" title="检查手指、肢体、五官和道具；没有问题就不改图，有问题只重画那一小块">
+          <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+          自检修图
         </button>
-        <button class="act" onclick="cutout()" title="生成透明通道 PNG">
+        <button class="act" onclick="openCanvasPage(currentRel)" title="涂抹一块区域重画、消除，或向外扩图">
+          <svg viewBox="0 0 24 24"><path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/></svg>
+          涂抹局部修改
+        </button>
+        <button class="act" onclick="refineImg()" title="整张图轻微重画一遍，增加细节">
+          <svg viewBox="0 0 24 24"><path d="M12 2l2.4 7.2H22l-6 4.4 2.3 7.2-6.3-4.6L5.7 20.8 8 13.6 2 9.2h7.6Z"/></svg>
+          整图精修
+        </button>
+        <button class="act" onclick="cutout()" title="生成透明背景的 PNG">
           <svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
           抠图
         </button>
-        <div class="act-sep"></div>
-        <button class="act icon-only" onclick="reuseMetaPrompt()" title="复用提示词">
+        <button class="act" onclick="useAsRef()" title="拿这张图当参考，继续改图">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          设为参考图
+        </button>
+        <button class="act" onclick="reuseMetaPrompt()" title="复用提示词">
           <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          再用这段描述
         </button>
-        <button class="act icon-only" onclick="copyRoutePrompt()" title="复制英文提示词">
+        <button class="act" onclick="copyRoutePrompt()" title="复制英文提示词">
           <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          复制完整提示词
         </button>
-        <button class="act icon-only" onclick="downloadCurrent()" title="下载原图">
-          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        </button>
-        <button class="act icon-only danger" onclick="deleteCurrent()" title="删除当前作品">
+        <button class="act danger" onclick="deleteCurrent()" title="删除当前作品">
           <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          删除
         </button>
+          </div>
+        </div>
       </div>
+
+      <div id="runStrip" class="run-strip"></div>
 
       <div id="busyVeil" class="busy-veil" title="后台渲染中：你可自由切图、点「生成新图」准备下一张并排队">
         <div class="busy-head">
@@ -1470,8 +1520,8 @@
           </div>
         </div>
         <div class="busy-meta">
-          <span id="st1">路由</span>
-          <span id="st2">渲染</span>
+          <span id="st1">准备</span>
+          <span id="st2">画图</span>
           <span id="st3">保存</span>
           <span id="busyTime" style="margin-left:auto;">0.0s</span>
         </div>
@@ -1604,47 +1654,64 @@
               <img id="refThumb" class="ref-thumb" src="" />
               <span id="refLabel" style="font-size:12px;color:var(--ink);font-weight:600;white-space:nowrap;">智能改图</span>
               <div class="seg" style="grid-template-columns:repeat(5,auto);width:auto;">
-                <button class="seg-b on" data-rm="omni_edit" onclick="setRefMode('omni_edit')" title="Qwen 2.1 Omni 原生多模态指令改图（Nano Banana 级精准遵循，无需调噪）">智能改图</button>
+                <button class="seg-b on" data-rm="omni_edit" onclick="setRefMode('omni_edit')" title="用一句话说要改哪里，其他地方保持不变">智能改图</button>
                 <button class="seg-b" data-rm="swap_char" onclick="setRefMode('swap_char')" title="双图一键换角色：保留当前图动作与环境，替换为第二张图的角色">换角色</button>
-                <button class="seg-b" data-rm="img2img" onclick="setRefMode('img2img')" title="经典重绘幅度控制（SDXL / Krea2）">传统重绘</button>
-                <button class="seg-b" data-rm="pose" onclick="setRefMode('pose')" title="ControlNet OpenPose 锁姿势">锁姿势</button>
-                <button class="seg-b" data-rm="face" onclick="setRefMode('face')" title="IP-Adapter Plus Face 锁人脸">锁人脸</button>
+                <button class="seg-b" data-rm="img2img" onclick="setRefMode('img2img')" title="按幅度重画整张图">传统重绘</button>
+                <button class="seg-b" data-rm="pose" onclick="setRefMode('pose')" title="保留原图姿势，其他内容重画">锁姿势</button>
+                <button class="seg-b" data-rm="face" onclick="setRefMode('face')" title="保留原图的脸，其他内容重画">锁人脸</button>
               </div>
               <div id="refDenoiseSeg" class="seg" style="display:none;grid-template-columns:repeat(3,auto);width:auto;">
                 <button class="seg-b" data-d="0.42" onclick="setDenoise(0.42)" title="轻度修改，最大程度保留原图构图">轻改</button>
                 <button class="seg-b on" data-d="0.58" onclick="setDenoise(0.58)" title="平衡原图结构与新指令改动">推荐</button>
                 <button class="seg-b" data-d="0.78" onclick="setDenoise(0.78)" title="较大幅度重绘画面与构图">大改</button>
               </div>
+              <button id="swapBaseBtn" class="ref-next-btn" style="display:none;" onclick="toggleSwapBase()"></button>
               <button id="refNextBtn" class="ref-next-btn" style="display:none;" onclick="onRefNextStep()"></button>
             </div>
             <button id="refExitBtn" class="btn-soft" style="height:26px;padding:0 10px;white-space:nowrap;flex-shrink:0;" onclick="onRefStripExit()">＋ 生成新图</button>
           </div>
           <div id="charSwapRow" class="char-swap-row">
             <div class="char-swap-left">
-              <span style="font-size:11.5px;color:var(--ink-2);font-weight:600;">替换为角色：</span>
+              <span class="swap-opt-label">换成</span>
               <div id="charSlot" class="char-slot" onclick="startPickCharRef()"
                    ondragover="event.preventDefault();event.stopPropagation();this.classList.add('drag');"
                    ondragleave="this.classList.remove('drag');"
-                   ondrop="onDropCharSlot(event)"
+                   ondrop="onDropCharSlot(event)" onmouseenter="peekChar(this, charRefRel)" onmouseleave="peekChar(this, '')"
                    title="点击后在右侧图库选新角色，或直接把角色图片拖进这里">+</div>
-              <button id="pickCharGalBtn" class="swap-pick-btn" onclick="startPickCharRef()">从图库点选</button>
-              <button class="swap-pick-btn" onclick="openAssetPickerForChar()" title="从本地「角色素材图」文件夹一键选角色设定表">素材包选角</button>
+              <div id="recentChars" class="recent-chars"></div>
+              <button id="pickCharGalBtn" class="swap-pick-btn" onclick="startPickCharRef()" title="在右侧图库里点一张当新角色">图库选</button>
+              <button class="swap-pick-btn" onclick="openAssetPickerForChar()" title="从本地「角色素材图」文件夹一键选角色设定表">素材包</button>
               <label class="swap-pick-btn" title="上传本地角色参考图">
-                上传角色图
+                上传
                 <input type="file" accept="image/*" style="display:none;" onchange="uploadCharRef(this.files[0]);this.value=''" />
               </label>
-              <button id="swapPairBtn" class="swap-pick-btn" style="display:none;" onclick="swapSceneAndChar()" title="互换场景底图与新角色图">⇄ 互换</button>
+              <button id="swapPairBtn" class="swap-pick-btn" style="display:none;" onclick="swapSceneAndChar()" title="底图和角色图放反了，点这里对调">⇄ 对调</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="swap-opt-label">出</span>
+              <div class="seg" style="grid-template-columns:repeat(3,auto);width:auto;" title="一次多出几张，挑最好的">
+                <button class="seg-b on" data-b="1" onclick="setBatch(1)">1张</button>
+                <button class="seg-b" data-b="2" onclick="setBatch(2)">2张</button>
+                <button class="seg-b" data-b="4" onclick="setBatch(4)">4张</button>
+              </div>
             </div>
             <div class="char-swap-opts">
+              <span class="swap-opt-label">范围</span>
               <div class="seg" style="grid-template-columns:repeat(3,auto);width:auto;">
                 <button class="seg-b on" data-sw="full" onclick="setSwapScope('full')" title="保留底图动作与构图，换上新角色外貌与新角色自身服装">换整个人</button>
                 <button class="seg-b" data-sw="face" onclick="setSwapScope('face')" title="仅替换五官与发型，保留原图身材与服装">只换脸</button>
                 <button class="seg-b" data-sw="outfit" onclick="setSwapScope('outfit')" title="让新角色穿上原图衣服摆原图姿势并统一光影">穿原图衣</button>
               </div>
+              <span class="swap-opt-label">画风</span>
               <div class="seg" style="grid-template-columns:repeat(3,auto);width:auto;" title="跨次元换角色时可强制统一成图画风">
                 <button class="seg-b on" data-ss="scene" onclick="setSwapStyle('scene')" title="跟随场景底图自然融合">沿用底图</button>
                 <button class="seg-b" data-ss="real" onclick="setSwapStyle('real')" title="统一转为真人写实 Cosplay 质感（二次元换入真人照推荐）">统一真人</button>
                 <button class="seg-b" data-ss="anime" onclick="setSwapStyle('anime')" title="整张画面统一为日系二次元画风">统一二次元</button>
+              </div>
+              <span class="swap-opt-label">神态</span>
+              <div class="seg" style="grid-template-columns:repeat(2,auto);width:auto;">
+                <button class="seg-b on" data-se="char" onclick="setSwapExpr('char')" title="换上新角色自己的表情和气质，动作和构图不变">新角色神态</button>
+                <button class="seg-b" data-se="scene" onclick="setSwapExpr('scene')" title="保留底图人物的表情，例如眨眼、大笑">保留原表情</button>
               </div>
             </div>
           </div>
@@ -1764,11 +1831,11 @@
 <div id="helpPop" class="help-pop">
   <div class="help-title">操作指南</div>
   <div class="help-list">
-    <div class="help-item"><b>v12 本地视觉大脑与自检修图：</b>纯 CPU 零显存的破甲 <b>Qwen3-VL-8B</b> 会在换角色前先真实读懂姿势图与角色三视图（精准锁定躺姿/木衣架/短发丸子头/项圈拉环）；成图后也可点下方 <b>自检修图</b> 让视觉大脑自动挑刺并定点修复手指/镜影/穿帮。</div>
+    <div class="help-item"><b>换角色与自检修图：</b>换角前会先认出要换的是哪个人，画面里的其他人和动物保持不变；多格设定图会自动裁出单个全身或头像作参考，读过的角色下次直接复用。「AI 自检」没发现问题就不改图，确认有缺陷时只重画那一小块。</div>
     <div class="help-item"><b>Qwen 2.1 全能旗舰：</b>默认 <b>精绘 26 步真 CFG</b>（常规走原版 Qwen 2.1、擦边自动破甲 Omni v0.2），左栏可一键切 <b>极速 8 步 (~6s)</b> 草图模式；短口语词自动中文导演增强防克隆。</div>
-    <div class="help-item"><b>双图一键换角色：</b>看任意作品时点下方 <b>换角色</b>，从右侧图库点选或拖入第二张角色图，支持 <b>换整个人 / 只换脸 / 穿原图衣</b> 与 <b>沿用底图 / 统一真人 / 统一二次元</b> 画风融合。</div>
+    <div class="help-item"><b>换角色：</b>打开一张图，点下方 <b>换角色</b>，再选新角色（最近用过的会排在前面；也可以 Ctrl+V 粘贴）。接着换别的角色时，默认还是从<b>最初的原图</b>开始。不满意就点 <b>再来一张</b>，或一次出 2、4 张，在左上角挑。</div>
     <div class="help-item"><b>非阻塞悬浮出图与队列：</b>出图期间进度卡轻悬右上角不遮挡画布，点左栏 <b>生成新图（Alt+N）</b> 可一边渲染一边写下一张自动排队。</div>
-    <div class="help-item"><b>离线语音与独立局绘画布：</b>按 <b>Alt+V</b> 离线 Whisper 语音输入；点顶栏 <b>画布</b> 或作品下方 <b>局绘</b> 进入 Konva 画布涂抹重绘、智能消除与扩图。</div>
+    <div class="help-item"><b>离线语音与独立局绘画布：</b>按 <b>Alt+V</b> 离线 Whisper 语音输入；点顶栏 <b>画布</b> 或作品下方 <b>更多 → 涂抹局部修改</b> 进入画布涂抹重绘、智能消除与扩图。</div>
     <div class="help-item"><b>图库与快捷操作：</b>拖动图库左边缘可调宽多列，长按拖动框选批量移入回收站；<b>Ctrl+V</b> 贴图改图、<b>Shift+拖图</b> 透明抠图、全屏按 <b>F</b> 收藏。</div>
   </div>
 </div>
@@ -1897,6 +1964,7 @@ let refMode = "omni_edit";
 let charRefRel = "";
 let swapScope = "full";
 let swapStyle = "scene";
+let swapExpr = "char";
 let omniQuality = "hq24";
 let pickingCharRef = false;
 let pickingAssetForChar = false;
@@ -2049,6 +2117,7 @@ function showWelcomeHero() {
   compareView = "off";
   compareBeforeRel = "";
   document.getElementById("actionBar").classList.remove("show");
+  renderRunStrip();
   document.getElementById("metaBar").style.display = "none";
   document.querySelectorAll(".thumb").forEach(el => el.classList.remove("active"));
   document.getElementById("mascotDock")?.classList.add("hidden-hero");
@@ -2058,7 +2127,11 @@ function showWelcomeHero() {
   stage.className = "hero-welcome";
   stage.innerHTML = `<div class="hero-copy">
       <h2 class="hero-title"><em>Aura</em>安静专注的本地画室</h2>
-      <p class="hero-lead">离线破甲语义路由、9 套官方 Blueprint 工作流、YOLO 局部修脸与实时潜空间预览。直接输入画面描述生成新图，或点选右侧图库作品进入改图对比模式。</p>
+      <p class="hero-lead">全部在这台电脑上出图。输入画面描述生成新图，或点右侧图库里的作品来改图、换角色。</p>
+      <label class="hero-swap" title="先选要改的那张图，再选新角色">
+        换角色：先选一张要改的图
+        <input type="file" accept="image/*" style="display:none" onchange="startSwapFromFile(this.files[0]);this.value=''" />
+      </label>
       <div class="hero-chips">
         ${AURA_IDEAS.slice(0, 4).map((t) => `<button class="hero-chip" onclick="quick('${escHtml(t).replace(/'/g, "\\'")}')"><span>${escHtml(t.slice(0, 22))}…</span></button>`).join("")}
       </div>
@@ -2073,8 +2146,138 @@ function showWelcomeHero() {
   syncComposerContext();
 }
 
+// 换角色结果 -> 它的原图。接着换别的角色时默认仍用原图，不在结果上越叠越走样
+const swapBaseOf = {};
+let swapFromResult = false;
+let runKey = "";
+let runFiles = [];
+let lastRunSeen = "";
+let recentChars = [];
+try { recentChars = JSON.parse(localStorage.getItem("aura_recent_chars_v1") || "[]").filter(x => typeof x === "string"); } catch (e) {}
+
+function rememberChar(rel) {
+  if (!rel) return;
+  recentChars = [rel, ...recentChars.filter(x => x !== rel)].slice(0, 5);
+  saveRecentChars();
+}
+
+function forgetChar(rel) {
+  recentChars = recentChars.filter(x => x !== rel);
+  saveRecentChars();
+}
+
+function saveRecentChars() {
+  try { localStorage.setItem("aura_recent_chars_v1", JSON.stringify(recentChars)); } catch (e) {}
+  renderRecentChars();
+}
+
+function renderRecentChars() {
+  const box = document.getElementById("recentChars");
+  if (!box) return;
+  box.replaceChildren(...recentChars.map(rel => {
+    const b = document.createElement("button");
+    b.className = "recent-char" + (rel === charRefRel ? " on" : "");
+    b.setAttribute("aria-label", "最近用过的角色，点一下直接选");
+    b.onmouseenter = () => peekChar(b, rel);
+    b.onmouseleave = () => peekChar(b, "");
+    const im = document.createElement("img");
+    im.alt = "最近用过的角色";
+    im.onerror = () => forgetChar(rel);
+    im.src = refThumbUrl(rel);
+    b.append(im);
+    b.onclick = () => { peekChar(b, ""); charRefRel = rel; setPickingCharRef(false); syncComposerContext(); };
+    return b;
+  }));
+}
+
+// 设定图缩成小方块看不清是谁，鼠标停上去给一张大的
+function peekChar(el, rel) {
+  let box = document.getElementById("charPeek");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "charPeek";
+    box.className = "char-peek";
+    box.append(document.createElement("img"));
+    document.body.append(box);
+  }
+  if (!rel) { box.style.display = "none"; return; }
+  const r = el.getBoundingClientRect();
+  box.firstChild.src = refThumbUrl(rel);
+  box.style.left = `${Math.max(8, r.left - 60)}px`;
+  box.style.bottom = `${window.innerHeight - r.top + 8}px`;
+  box.style.display = "block";
+}
+
+function toggleSwapBase() {
+  swapFromResult = !swapFromResult;
+  syncComposerContext();
+}
+
+function toggleActMore(on) {
+  document.getElementById("actMore")?.classList.toggle("open", on);
+}
+document.addEventListener("click", (e) => { if (!e.target.closest?.(".act-more-wrap")) toggleActMore(false); });
+
+// 同一组底图和角色出的几张并排放在左上角，方便挑
+function addRunFile(rel) {
+  if (!rel || rel === lastRunSeen || isVideoFile(rel)) return;
+  lastRunSeen = rel;
+  fetch("/api/meta?file=" + encodeURIComponent(rel)).then(r => r.json()).then(res => {
+    const m = res.meta || {};
+    if (!m.char_ref_file) return;
+    swapBaseOf[rel] = m.ref_file;
+    const key = m.ref_file + "|" + m.char_ref_file;
+    if (key !== runKey) { runKey = key; runFiles = []; }
+    if (!runFiles.includes(rel)) runFiles.push(rel);
+    renderRunStrip();
+  }).catch(() => {});
+}
+
+function renderRunStrip() {
+  const box = document.getElementById("runStrip");
+  if (!box) return;
+  const show = runFiles.length > 1 && runFiles.includes(currentRel);
+  box.classList.toggle("show", show);
+  document.getElementById("viewport").classList.toggle("has-run", show);
+  if (!show) return;
+  const head = document.createElement("b");
+  head.textContent = "挑一张";
+  box.replaceChildren(head, ...runFiles.map(rel => {
+    const b = document.createElement("button");
+    b.className = rel === currentRel ? "on" : "";
+    const im = document.createElement("img");
+    im.alt = "这一组的结果";
+    im.onerror = () => { runFiles = runFiles.filter(x => x !== rel); renderRunStrip(); };
+    im.src = refThumbUrl(rel);
+    b.append(im);
+    b.onclick = () => showImage(rel, { autoCompareBefore: compareView === "off" ? "" : swapBaseOf[rel] });
+    return b;
+  }));
+}
+
+async function uploadImage(file) {
+  const res = await fetch("/api/upload_ref", {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: await file.arrayBuffer(),
+  }).then(r => r.json());
+  if (!res.ok || !res.file) { toast(res.error || "上传失败", "err"); return ""; }
+  return res.file;
+}
+
+async function startSwapFromFile(file) {
+  if (!file) return;
+  const rel = await uploadImage(file);
+  if (!rel) return;
+  showImage(rel);
+  setRefMode("swap_char");
+  loadGallery();
+  if (!charRefRel) toast("底图好了。现在选新角色：点图库、上传，或直接 Ctrl+V 粘贴", "ok");
+}
+
 function getEffectiveRef() {
   if (refRel) return refRel;
+  if (refMode === "swap_char" && !swapFromResult && currentRel && swapBaseOf[currentRel]) return swapBaseOf[currentRel];
   if (currentRel && !isVideoFile(currentRel)) return currentRel;
   return "";
 }
@@ -2139,6 +2342,14 @@ function syncComposerContext() {
           slot.textContent = "+";
         }
       }
+      renderRecentChars();
+      const baseBtn = document.getElementById("swapBaseBtn");
+      if (baseBtn) {
+        const canPick = refMode === "swap_char" && !refRel && Boolean(swapBaseOf[currentRel]);
+        baseBtn.style.display = canPick ? "inline-flex" : "none";
+        baseBtn.textContent = swapFromResult ? "底图：这张结果" : "底图：原图";
+        baseBtn.title = swapFromResult ? "现在会在这张结果上继续换。点一下改回用最初的原图" : "现在会从最初的原图重新换，不会越换越走样。点一下改成在这张结果上继续换";
+      }
       if (swapPair) swapPair.style.display = (refMode === "swap_char" && charRefRel) ? "inline-flex" : "none";
       if (exitBtn) {
         exitBtn.textContent = isAutoEdit ? "＋ 生成新图" : "取消参考";
@@ -2166,7 +2377,7 @@ function setPickingCharRef(on) {
   const pb = document.getElementById("pickCharGalBtn");
   if (pb) {
     pb.classList.toggle("picking", pickingCharRef);
-    pb.textContent = pickingCharRef ? "请点右侧图库..." : (charRefRel ? "更换角色图" : "从图库点选");
+    pb.textContent = pickingCharRef ? "请点右侧图库" : "图库选";
   }
 }
 
@@ -2184,6 +2395,11 @@ function setSwapScope(sc) {
 function setSwapStyle(st) {
   swapStyle = st || "scene";
   document.querySelectorAll(".seg-b[data-ss]").forEach(b => b.classList.toggle("on", b.dataset.ss === swapStyle));
+}
+
+function setSwapExpr(ex) {
+  swapExpr = ex || "char";
+  document.querySelectorAll(".seg-b[data-se]").forEach(b => b.classList.toggle("on", b.dataset.se === swapExpr));
 }
 
 function quickSwapCurrent() {
@@ -2356,28 +2572,7 @@ document.addEventListener("paste", async (e) => {
       const file = it.getAsFile();
       if (!file) continue;
       e.preventDefault();
-      try {
-        const buf = await file.arrayBuffer();
-        const res = await fetch("/api/upload_ref", {
-          method: "POST",
-          headers: { "Content-Type": "application/octet-stream" },
-          body: buf,
-        }).then(r => r.json());
-        if (res.ok && res.file) {
-          refRel = res.file;
-          refNextTarget = "styles";
-          const nextBtn = document.getElementById("refNextBtn");
-          nextBtn.textContent = "去套画风 →";
-          nextBtn.style.display = "inline-flex";
-          syncComposerContext();
-          toast("已粘贴剪贴板图片为参考图", "ok");
-          promptEl.focus();
-        } else {
-          toast(res.error || "粘贴图片失败", "err");
-        }
-      } catch (err) {
-        toast("粘贴图片失败", "err");
-      }
+      try { await uploadForRef(file); } catch (err) { toast("粘贴图片失败", "err"); }
       return;
     }
   }
@@ -2573,7 +2768,7 @@ function renderHealthPanel(h) {
           <span class="vram-gpu">显卡引擎待机中</span>
           <span class="vram-num">0.0 GB</span>
         </div>
-        <div class="vram-sub"><span>生成时将自动静默拉起 ComfyUI</span><span>零常驻占用</span></div>
+        <div class="vram-sub"><span>点生成时自动在后台启动</span><span>零常驻占用</span></div>
       </div>`;
 
   const actionsHtml = `<div class="health-actions">
@@ -2586,8 +2781,8 @@ function renderHealthPanel(h) {
   const enginesHtml = `<div class="health-sec"><span>核心引擎与工具</span></div>
     <div class="health-list">
       <div class="health-row">
-        <div class="health-row-left"><span class="led ${h.comfy_ok ? "ok" : ""}"></span><span class="health-row-name">ComfyUI 绘图引擎</span></div>
-        <span class="health-row-note">${h.comfy_ok ? ("v" + escHtml(g?.comfy_version || "在线")) : "待机"}</span>
+        <div class="health-row-left"><span class="led ${h.comfy_ok ? "ok" : ""}"></span><span class="health-row-name">绘图引擎</span></div>
+        <span class="health-row-note">${h.comfy_ok ? "运行中" : "待机"}</span>
       </div>
       <div class="health-row">
         <div class="health-row-left"><span class="led ${h.llm_ok ? "ok" : (h.llm_gguf_ready ? "" : "err")}"></span><span class="health-row-name">本地破甲 LLM (CPU)</span></div>
@@ -2628,7 +2823,7 @@ async function freeVramNow() {
 }
 
 async function shutdownEnginesNow() {
-  if (!confirm("确定关闭后台 ComfyUI (8188) 和本地破甲 LLM (8080) 以释放全部显存与内存吗？\n\n下次点击生成时会自动重新拉起。")) return;
+  if (!confirm("确定关闭后台的绘图引擎和读图助手，释放显存和内存吗？\n\n下次点击生成时会自动重新拉起。")) return;
   try {
     const res = await fetch("/api/shutdown_engines", {
       method: "POST",
@@ -2719,7 +2914,7 @@ function toggleAutoFaceFix() {
   autoFaceFix = !autoFaceFix;
   syncSpicyControls();
   updateOverrideBadge();
-  toast(autoFaceFix ? "已开启出图自动 YOLO 局部修脸" : "已关闭自动修脸（极速直出）", "ok");
+  toast(autoFaceFix ? "已开启：出图后自动修脸" : "已关闭自动修脸", "ok");
 }
 function syncPresetRail() {
   const cur = document.getElementById("ovModel")?.value || "auto";
@@ -2992,7 +3187,7 @@ function updatePromptPlaceholder() {
   } else if (effRef && refMode === "swap_char") {
     promptEl.placeholder = charRefRel
       ? "可留空直接按 Enter 开始换角色，或补充微调要求（如：改为微笑、背景更暗）"
-      : "先点上方「从图库点选」或「上传角色图」选定新角色，再点「开始换角色」";
+      : "先点上方「图库选」或「上传」选定新角色，再点「开始换角色」";
   } else if (effRef) {
     promptEl.placeholder = refMode === "omni_edit"
       ? "输入对当前图的精准修改指令（如：换黑色连裤袜、改为雨夜背景、左手拿咖啡），Enter 智能改图"
@@ -3269,7 +3464,7 @@ function applyMyAsset(id) {
       nextBtn.style.display = "inline-flex";
     }
     syncComposerContext();
-    toast("已载入姿势参考图！点「素材包选角」或右侧图库选新角色即可一键换角", "ok");
+    toast("已载入姿势参考图！点「素材包」或右侧图库选新角色即可一键换角", "ok");
   } else if (pickingAssetForChar || refMode === "swap_char" || Boolean(getEffectiveRef())) {
     pickingAssetForChar = false;
     charRefRel = assetKey;
@@ -3473,7 +3668,9 @@ function showImage(rel, opts = {}) {
   if (!rel) return;
   if (isServerBusy && !opts.fromGeneration) userNavigatedWhileBusy = true;
   if (rel === doneBannerFile) hideDoneBanner();
+  if (rel !== currentRel) swapFromResult = false;
   currentRel = rel;
+  renderRunStrip();
   if (!opts.keepManualRef) {
     refRel = "";
     refNextTarget = "";
@@ -3498,6 +3695,10 @@ function showImage(rel, opts = {}) {
   fetch("/api/meta?file=" + encodeURIComponent(rel)).then(r => r.json()).then(res => {
     if (currentRel !== rel) return;
     currentMeta = res.meta || null;
+    if (currentMeta && currentMeta.char_ref_file && currentMeta.ref_file && !swapBaseOf[rel]) {
+      swapBaseOf[rel] = currentMeta.ref_file;
+      syncComposerContext();
+    }
     if (!compareBeforeRel && currentMeta && currentMeta.ref_file) {
       compareBeforeRel = currentMeta.ref_file;
     }
@@ -3761,6 +3962,7 @@ function reuseMetaPrompt() {
 const GAL_CAT_ORDER = [
   ["all", "全部"],
   ["fav", "已收藏"],
+  ["swap", "换角色"],
   ["anime", "二次元"],
   ["real", "真人写实"],
   ["video", "视频"],
@@ -4279,7 +4481,7 @@ async function generate() {
   const effectiveRef = getEffectiveRef();
   const isSwap = Boolean(effectiveRef && refMode === "swap_char");
   if (isSwap && !charRefRel) {
-    toast("请先点击上方「从图库点选」或「上传角色图」选定要替换的新角色", "err");
+    toast("请先点击上方「图库选」或「上传」选定要替换的新角色", "err");
     startPickCharRef();
     return;
   }
@@ -4303,6 +4505,7 @@ async function generate() {
       char_ref_file: isSwap ? charRefRel : "",
       swap_scope: swapScope,
       swap_style: swapStyle,
+      swap_expr: swapExpr,
       omni_quality: omniQuality,
       denoise: refDenoise,
       loras: selectedLoras,
@@ -4314,6 +4517,7 @@ async function generate() {
     })
   }).then(r => r.json());
   if (!res.ok) { toast(res.error || "提交失败", "err"); return; }
+  if (isSwap) rememberChar(charRefRel);
   if (!res.queued) {
     pendingCompareBefore = effectiveRef || "";
     userNavigatedWhileBusy = false;
@@ -4333,9 +4537,15 @@ async function generate() {
 }
 
 async function reroll() {
-  const res = await fetch("/api/reroll", { method: "POST" }).then(r => r.json());
+  const res = await fetch("/api/reroll", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({file: currentRel || ""}) }).then(r => r.json());
   if (!res.ok) { toast(res.error || "请先生成一次", "err"); return; }
-  toast("已复用精炼词，换种子重绘中", "ok");
+  if (res.queued) toast(`已排队，画完这张就再来一张（排队 ${res.queue_len} 条）`, "ok");
+  else {
+    pendingCompareBefore = (currentMeta && currentMeta.ref_file) || "";
+    userNavigatedWhileBusy = false;
+    hideDoneBanner();
+    toast("同样的要求，再来一张", "ok");
+  }
   poll();
 }
 
@@ -4350,8 +4560,8 @@ async function visionRepairImg() {
     body: JSON.stringify({file: currentRel})
   }).then(r => r.json());
   if (!res.ok) { pendingCompareBefore = ""; toast(res.error || "提交失败", "err"); return; }
-  setMascotMood("thinking", "视觉大脑正在放大检查手指、镜面与道具穿帮，马上帮你微创修好…", "AI自检中", 0);
-  toast("已启动本地破甲视觉大脑（Qwen3-VL-8B）全图挑刺 + 定点微创精修", "ok");
+  setMascotMood("thinking", "正在放大检查手指、肢体和道具，没问题就不会动你的图…", "AI自检中", 0);
+  toast("开始自检，只会修改确认有问题的区域", "ok");
   poll();
 }
 
@@ -4364,7 +4574,7 @@ async function faceFixImg() {
     body: JSON.stringify({file: currentRel})
   }).then(r => r.json());
   if (!res.ok) { pendingCompareBefore = ""; toast(res.error || "提交失败", "err"); return; }
-  toast("开始局部人脸精修（FaceDetailer）", "ok");
+  toast("开始修脸", "ok");
   poll();
 }
 
@@ -4419,20 +4629,21 @@ function onDropFile(e) {
 
 async function uploadForRef(file) {
   if (!file) return;
-  const buf = await file.arrayBuffer();
-  const res = await fetch("/api/upload_ref", {
-    method: "POST",
-    headers: {"Content-Type": "application/octet-stream"},
-    body: buf
-  }).then(r => r.json());
-  if (!res.ok || !res.file) { toast(res.error || "上传失败", "err"); return; }
-  refRel = res.file;
-  refNextTarget = "styles";
-  const nextBtn = document.getElementById("refNextBtn");
-  nextBtn.textContent = "去套画风 →";
-  nextBtn.style.display = "inline-flex";
-  syncComposerContext();
-  toast("已设为参考图（按住 Shift 拖入可一键抠图）", "ok");
+  if (refMode === "swap_char" && getEffectiveRef() && (pickingCharRef || !charRefRel)) { await uploadCharRef(file); return; }
+  const rel = await uploadImage(file);
+  if (!rel) return;
+  showImage(rel);
+  loadGallery();
+  if (refMode === "swap_char") {
+    toast("已换成这张底图", "ok");
+  } else {
+    refNextTarget = "styles";
+    const nextBtn = document.getElementById("refNextBtn");
+    nextBtn.textContent = "去套画风 →";
+    nextBtn.style.display = "inline-flex";
+    updatePromptPlaceholder();
+    toast("图片已放好：直接说要改哪里，或点「换角色」", "ok");
+  }
   promptEl.focus();
 }
 
@@ -4498,6 +4709,11 @@ function setStageDots(stage) {
   s3.className = stage >= 3 ? "done" : "";
 }
 
+function fmtElapsed(sec) {
+  const t = Math.floor(Number(sec || 0));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+}
+
 async function poll() {
   try {
     const s = await fetch("/api/status").then(r => r.json());
@@ -4505,7 +4721,7 @@ async function poll() {
     const txt = document.getElementById("engineText");
     if (s.busy) {
       dot.className = "led busy";
-      txt.textContent = (s.progress_max > 0) ? `采样 ${s.progress_val}/${s.progress_max} (${s.progress_pct}%)` : "生成中";
+      txt.textContent = (s.progress_max > 0) ? `正在画 ${s.progress_pct}%` : "生成中";
     } else if (s.comfy_ok) {
       dot.className = "led ok";
       txt.textContent = s.gpu ? s.gpu.name : "引擎已就绪";
@@ -4542,7 +4758,7 @@ async function poll() {
     const spin = document.getElementById("busySpinner");
     if (s.busy) {
       document.getElementById("busyLabel").textContent = s.msg || "正在生成...";
-      document.getElementById("busyTime").textContent = `${Number(s.elapsed || 0).toFixed(1)}s`;
+      document.getElementById("busyTime").textContent = fmtElapsed(s.elapsed);
       const pw = document.getElementById("busyProgWrap");
       const pf = document.getElementById("busyProgFill");
       const pt = document.getElementById("busyProgText");
@@ -4558,12 +4774,12 @@ async function poll() {
       if (s.progress_max > 0) {
         pw.classList.add("show");
         pf.style.width = `${s.progress_pct}%`;
-        pt.textContent = `采样 ${s.progress_val}/${s.progress_max} 步 · ${s.progress_pct}%`;
+        pt.textContent = `正在画 ${s.progress_val}/${s.progress_max} · ${s.progress_pct}%`;
         setMascotMood("painting", `后台渲染中 · ${s.progress_val}/${s.progress_max} 步（${s.progress_pct}%），可自由切图或新建入队`, "绘制中", 0);
       } else {
         pw.classList.remove("show");
         pf.style.width = "0%";
-        pt.textContent = s.stage === 1 ? "提示词解析与选模中..." : "正在加载模型权重...";
+        pt.textContent = /读懂|读图/.test(s.msg || "") ? "第一次用的图要先看懂，约 2–3 分钟；同样的图和要求下次直接跳过" : s.stage === 1 ? "正在准备..." : "正在加载模型...";
         if (s.stage === 1) setMascotMood("thinking", "后台正在处理提示词，你可继续浏览或准备下一张…", "思考中", 0);
       }
       setStageDots(s.stage || 1);
@@ -4571,9 +4787,13 @@ async function poll() {
       // 批量/队列连出期间每完成 1 张即刷新图库，并给出非阻塞提示
       if (s.last_file && s.last_file !== lastSeenFile) {
         lastSeenFile = s.last_file;
+        addRunFile(s.last_file);
         loadGallery();
         if (userNavigatedWhileBusy || promptEl.value.trim()) {
           showDoneBanner(s.last_file, "");
+        } else if (!isVideoFile(s.last_file)) {
+          // 一次出几张或后面还有排队时，先出来的先看，不用等全部画完
+          showImage(s.last_file, { fromGeneration: true });
         }
       }
     } else {
@@ -4588,11 +4808,14 @@ async function poll() {
         toast(s.msg || "完成", "ok");
         playChime("done");
         burstSparkles();
-        setMascotMood("done", "绘制完成，已收入右侧图库首位。", "已完成", 5000);
+        if (s.check && s.check.file === s.last_file) setMascotMood("done", s.msg, "自检结果", 12000);
+        else setMascotMood("done", "绘制完成，已收入右侧图库首位。", "已完成", 5000);
         if (s.last_file) {
-          const autoBefore = pendingCompareBefore;
+          // 自检后原图未改动时，不展示左右对比
+          const autoBefore = pendingCompareBefore === s.last_file ? "" : pendingCompareBefore;
           pendingCompareBefore = "";
           lastSeenFile = s.last_file;
+          addRunFile(s.last_file);
           loadGallery();
           const userDrafting = Boolean(promptEl.value.trim());
           if (userNavigatedWhileBusy || userDrafting) {

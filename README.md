@@ -29,6 +29,41 @@
 
 ---
 
+## v13.0：换角色改用现成的 H3 换角色模型
+
+换角色默认使用 [MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image) 和 [akatz-ai 的角色替换 LoRA](https://huggingface.co/akatz-ai/MiniMax-H3-Image-Character-Swap-LoRA)，按作者的 6 步工作流出图；读图得到的发型、瞳色和眨眼仍会补进提示词。没有下载这些文件，或要求里触发了无限制 LoRA 时，自动退回下面的 Qwen 流程。
+
+| 文件 | 目录 | 大小 |
+| --- | --- | --- |
+| `minimax_h3_image_pruned_w4a8.safetensors`（或 `int8_convrot`） | `diffusion_models/` | 12.5 GB |
+| `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` | `text_encoders/` | 15.7 GB |
+| `minimax_h3_image_vae_fp16.safetensors` | `vae/` | 1.2 GB |
+| `h3_image_character_swap_v1.safetensors` | `loras/` | 0.16 GB |
+
+可以放在 `ComfyUI/models/`，也可以放在 `extra_model_paths.yaml` 指定的目录。模型使用 MiniMax 社区许可证：不适用于欧盟、英国、韩国和美国；年收入超过 100 万美元或对外提供在线服务需另行申请授权。
+
+### v13.1：更顺手的换角色页面
+
+- **神态跟新角色**：表情和气质默认用新角色自己的，也可以选“保留原表情”；有设定图时会另给一张头部特写作参考。
+- **最近用过的角色**一点就选；接着换别的角色时默认从最初的原图出发，不会越换越走样。
+- 一次可出 1 / 2 / 4 张，先画好的先显示，同组结果在左上角挑；“再来一张”在出图时也能点，会自动排队。
+- 绘图引擎只在后台运行，不再打开 ComfyUI 网页；读图助手读完即退出，把内存让给出图。
+
+## v12.2：Qwen 换角色流程（备用）
+
+- **穿原图衣 / 只换脸**：只重画头部再贴回原图，身体、衣服、背景与原图一致，成图保持原图分辨率。
+- **换整个人分两步**：先换头，再换衣服，最后把没变的背景贴回原图；动作、表情和眨眼跟随底图。角色图裁不出全身时，仍用一步完成。
+- **发型和眼睛单独确认**：辫子和发髻数个数，头部放大后再判断睁眼、闭眼，避免把整图里的误读写进提示词。
+- **先认人，再换人**：视觉模型只负责认出要换谁、旁边还有谁；姿势和发型直接看参考图，不再转成文字，减少凭空多出的道具和走样的姿势。
+- **自动裁角色参考**：换整个人时裁出设定图里的单个全身，只换脸或保留原衣服时裁脸部，作为第三张参考图。
+- **读过的图直接复用**：同一张底图和角色图再次使用时，不用重新启动视觉模型。
+- **自检不乱改图**：没有确认缺陷就不生成；有缺陷时只重画那一小块，选区外的像素与原图相同，原图始终保留。
+- **每张图可复现**：保存两张参考图的校验值、完整参数和工作流；「再来一张」按所选图片自己的参数重绘，重启后仍可用。
+
+核心逻辑在 `swap_engine.py`，测试命令：`python -m unittest discover -s tests`
+
+---
+
 ## 🏆 v10.0 实机 8 场景压测与 8 步 / 24 步画质对比（RTX 5070 Ti 16GB）
 
 ### 1. 原生中文复杂指令直出（6.0s / 张 · 零外部翻译）
@@ -135,7 +170,9 @@ cp config.example.json config.local.json
   "comfy_py": "C:/ComfyUI_windows_portable/python_embeded/python.exe",
   "comfy_dir": "C:/ComfyUI_windows_portable/ComfyUI",
   "llama_server_exe": "C:/llm/llama-server.exe",
-  "local_gguf_path": "C:/llm/Huihui-Qwen3-8B-abliterated-v2.Q4_K_M.gguf"
+  "local_gguf_path": "C:/llm/Huihui-Qwen3-8B-abliterated-v2.Q4_K_M.gguf",
+  "local_vlm_gguf": "C:/llm/Huihui-Qwen3-VL-8B-Instruct-abliterated.Q4_K_M.gguf",
+  "local_vlm_mmproj": "C:/llm/Huihui-Qwen3-VL-8B-Instruct-abliterated.mmproj-Q8_0.gguf"
 }
 ```
 > 也支持环境变量覆盖：`AURA_PORT`、`AURA_COMFY_DIR`、`AURA_OUT_DIR`、`AURA_LLM_GGUF`、`AURA_LLAMA_EXE`。
@@ -168,6 +205,8 @@ pythonw start_silent.py
 aura-studio/
 ├── simple_studio.py        # 后端 HTTP 服务 v10.0、Qwen 2.1 Omni 双图换角色、1024 FaceDetailer 与软删除回收站
 ├── prompt_harness.py       # 三引擎提示词路由、破甲翻译、反投毒护盾与 H3 视频分镜编译
+├── swap_engine.py          # 换角色提示词、读图缓存、自检与局部修复合成
+├── tests/                  # 单元测试（不需要显卡）
 ├── studio_ui.html          # 单文件暖石美术馆 / 徕卡暗房前端（含看板娘、双图换角色、离线语音、悬浮进度卡）
 ├── canvas_ui.html          # 独立 Konva.js v9 涂抹局绘 / 智能消除 / 无缝扩图画布 (/canvas)
 ├── assets/                 # 看板娘透明立绘、Q 版头像、圆角 Favicon 与离线字体
